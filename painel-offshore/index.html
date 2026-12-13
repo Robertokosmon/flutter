@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Painel de Oportunidades Offshore — Roberto C. de Mello Jr.</title>
+<style>
+:root{--bg:#0f1b2d;--panel:#16263d;--panel2:#1d3250;--ink:#e8eef7;--mute:#9fb2cc;--acc:#2ec4b6;--warn:#ffb703;--bad:#ef6f6c;--ok:#52d273;--line:#2a4166}
+*{box-sizing:border-box}body{margin:0;font:15px/1.5 system-ui,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+header{padding:20px 24px;background:linear-gradient(135deg,#0b3a5b,#0f1b2d);border-bottom:1px solid var(--line)}
+h1{margin:0 0 4px;font-size:22px}h2{font-size:18px;margin:0 0 10px}h3{font-size:15px;margin:14px 0 6px;color:var(--acc)}
+.sub{color:var(--mute);font-size:13px}
+main{padding:20px 24px;max-width:1300px;margin:auto}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:18px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
+.kpi b{display:block;font-size:26px;color:var(--acc)}.kpi span{font-size:12px;color:var(--mute)}
+nav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}
+nav button,.btn{background:var(--panel2);color:var(--ink);border:1px solid var(--line);padding:8px 14px;border-radius:8px;cursor:pointer;font-size:14px}
+nav button.on,.btn.pri{background:var(--acc);color:#04201d;border-color:var(--acc);font-weight:600}
+.btn:hover,nav button:hover{filter:brightness(1.15)}
+section{display:none}section.on{display:block}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px}
+.filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:14px}
+label{font-size:12px;color:var(--mute);display:block}
+select,input[type=text],input[type=number]{width:100%;padding:7px;border-radius:7px;border:1px solid var(--line);background:#0c1727;color:var(--ink)}
+.vaga{display:grid;grid-template-columns:70px 1fr;gap:14px}
+.score{width:62px;height:62px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:20px;border:4px solid var(--acc)}
+.tag{display:inline-block;font-size:11px;padding:2px 8px;border-radius:99px;margin:2px 4px 2px 0;background:var(--panel2);border:1px solid var(--line)}
+.t-open{color:var(--ok)}.t-bank{color:var(--warn)}.t-exp{color:var(--bad)}.t-est{color:#8ab4ff}.t-no{color:var(--bad)}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}th{color:var(--mute);font-weight:600}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
+details{margin-top:8px}summary{cursor:pointer;color:var(--acc)}
+dl{display:grid;grid-template-columns:170px 1fr;gap:3px 12px;margin:8px 0;font-size:13px}dt{color:var(--mute)}dd{margin:0}
+.nd{color:#c3a35b;font-style:italic}
+a{color:#7cc4ff}
+.bar{height:14px;background:var(--acc);border-radius:4px}
+.note{font-size:12px;color:var(--mute)}
+.warn{border-left:4px solid var(--warn);padding:8px 12px;background:#2a2410;border-radius:6px;margin-bottom:12px;font-size:13px}
+ul.chk{list-style:none;padding:0}ul.chk li{padding:5px 0;border-bottom:1px dashed var(--line)}
+@media print{body{background:#fff;color:#000}header{background:#fff;color:#000}nav,.filters,.btn,.noprint{display:none!important}section{display:block!important;page-break-inside:avoid}.card,.kpi{background:#fff;border-color:#999}a{color:#000}.kpi b,h3{color:#000}.nd{color:#555}}
+</style>
+</head>
+<body>
+<header>
+<h1>Painel de Oportunidades Offshore</h1>
+<div class="sub">Roberto Corrêa de Mello Junior · Campinas/SP · disponível a partir de 01/03/2027 · <b>Última atualização: 13/12/2026</b></div>
+</header>
+<main>
+<div class="warn"><b>Leia antes:</b> só entram aqui anúncios que li em páginas públicas. O que a página não informa aparece como <span class="nd">Não divulgado</span>; não inventei salário, benefício ou requisito. Valores marcados como <b>estimativa</b> não vêm de anúncio. Nenhum currículo foi enviado: o botão "Candidatar-se" só abre o link oficial para você decidir.</div>
+<div class="kpis" id="kpis"></div>
+<nav id="nav"></nav>
+
+<section id="s-vagas" class="on">
+<div class="filters">
+ <div><label>Busca</label><input type="text" id="f-q" placeholder="empresa, cargo..."></div>
+ <div><label>Categoria</label><select id="f-tipo"><option value="">Todas</option><option value="vaga">Vaga aberta/publicada</option><option value="banco">Banco de talentos</option><option value="expirada">Expirada</option><option value="estimativa">Estimativa de mercado</option></select></div>
+ <div><label>Função</label><select id="f-func"></select></div>
+ <div><label>Região</label><select id="f-reg"></select></div>
+ <div><label>Escala</label><select id="f-esc"><option value="">Todas</option><option value="14x14">14x14</option><option value="nd">Não divulgada</option></select></div>
+ <div><label>Escolaridade máx. exigida</label><select id="f-esco"><option value="">Qualquer</option><option value="1">Fundamental</option><option value="2">Médio</option><option value="3">Técnico/superior</option></select></div>
+ <div><label>Exige experiência offshore?</label><select id="f-exp"><option value="">Qualquer</option><option value="n">Não exige</option><option value="s">Exige</option></select></div>
+ <div><label>Nota mínima</label><input type="number" id="f-min" value="0" min="0" max="100"></div>
+ <div><label>Somente</label><select id="f-only"><option value="">Todas</option><option value="fav">Favoritas</option><option value="app">Currículo enviado</option><option value="elig">Compatíveis (nota ≥ 55)</option></select></div>
+</div>
+<div class="card noprint">
+ <button class="btn pri" id="b-cmp">Comparar selecionadas</button>
+ <button class="btn" id="b-csv">Exportar CSV</button>
+ <button class="btn" id="b-xls">Exportar Excel</button>
+ <button class="btn" id="b-pdf">Exportar PDF</button>
+ <button class="btn" id="b-new">Pesquisar novas vagas</button>
+ <span class="note" id="cnt"></span>
+</div>
+<div id="list"></div>
+</section>
+
+<section id="s-cmp"><div class="card"><h2>Comparação entre oportunidades</h2><p class="note">Marque até 4 vagas na lista e clique em "Comparar selecionadas".</p><div id="cmp" style="overflow:auto"></div></div></section>
+
+<section id="s-painel">
+ <div class="grid2">
+  <div class="card"><h2>Vagas por região</h2><div id="ch-reg"></div></div>
+  <div class="card"><h2>Empresas que aceitam iniciantes</h2><div id="l-ini"></div></div>
+  <div class="card"><h2>Melhores salários / benefícios</h2><div id="l-sal"></div></div>
+  <div class="card"><h2>Treinamento pago pela empresa</h2><p>Nenhuma página lida informa treinamento pago pela empresa. Trate como <b>não divulgado</b> e pergunte no processo seletivo.</p></div>
+ </div>
+ <div class="card"><h2>Calculadora de salário líquido (estimativa)</h2>
+  <div class="filters"><div><label>Bruto mensal (R$)</label><input type="number" id="c-b" value="4500"></div></div>
+  <div id="c-out"></div>
+  <p class="note">Cálculo simplificado: INSS progressivo (tabela 2025, teto R$ 8.157,41) e IRRF com isenção até R$ 5.000 e redução até R$ 7.350 (regra vigente desde 2026, conforme meu conhecimento). Não considera dependentes, adicionais, vale-transporte, coparticipação nem descontos de benefícios. Confirme com o RH.</p></div>
+</section>
+
+<section id="s-cursos">
+ <div class="card"><h2>Cursos de embarque</h2>
+ <div style="overflow:auto"><table><thead><tr><th>Curso / pacote</th><th>Preço</th><th>Duração</th><th>Validade</th><th>Local</th><th>Turmas</th><th>Reconhecimento</th><th>Inscrição</th></tr></thead><tbody>
+ <tr><td><b>Shelter — CBSP + HUET</b></td><td>R$ 1.490,00 (de R$ 1.780,00), pessoa física</td><td>48 h, semipresencial (EAD + prática)</td><td>5 anos</td><td><b>Santos/SP</b> (Rua João Pessoa, 329, Paquetá); também São Paulo (semipresencial) e Rio</td><td class="nd">Não divulgadas</td><td>CBSP homologado pela DPC. A própria página diz: HUET não homologado pela OPITO</td><td><a href="https://sheltermar.com.br/cursos/pacote-cbsp-huet-santos/" target="_blank" rel="noopener">Página do curso</a></td></tr>
+ <tr><td><b>IPETEC — CBSP + HUET</b></td><td>R$ 890,00 (10% à vista; até 10x sem juros)</td><td>48 h (CBSP 40 h + HUET 8 h), 5 dias, seg–sex 8h30–17h30</td><td>5 anos</td><td>Rio de Janeiro (semipresencial)</td><td>Início <b>22/02/2027</b> (termina 26/02, antes do seu compromisso de 27–28/02)</td><td>Endossado pela Autoridade Marítima; HUET sem homologação OPITO</td><td><a href="https://www.ipetec.com.br/inscricao-offshore/?cursoid=2723&curso=Pacote%20CBSP%20+%20HUET" target="_blank" rel="noopener">Inscrição</a></td></tr>
+ <tr><td><b>FCO Offshore — CBSP + T-HUET</b></td><td>R$ 2.680,00 à vista (12x de R$ 282,03)</td><td>48 h (CBSP 40 h + T-HUET 8 h), presencial</td><td class="nd">Não divulgada</td><td>Centro de treinamento em Itaboraí/RJ</td><td>Sem turma aberta ("pré-venda", lista de espera)</td><td>Diz ser homologada na Marinha (NORMAM 104)</td><td><a href="https://fcooffshore.online/combo/cbspthuet" target="_blank" rel="noopener">Lista de espera</a></td></tr>
+ </tbody></table></div>
+ <h3>O que isso significa para você</h3>
+ <ul>
+  <li><b>Nenhuma das três páginas lista turma em Campinas.</b> A opção mais próxima é Santos (Shelter), mas sem datas publicadas: peça as datas pelo link da página.</li>
+  <li>O anúncio do Sodexo (banco de talentos, 09/10/2026) cita CBSP, HUET e THUET sem dizer qual é obrigatório por cargo. Pergunte à empresa se aceita HUET ou exige T-HUET antes de pagar.</li>
+  <li>Um resultado de busca citou um curso de qualificação de taifeiro de 64 h em outro anúncio. Não consegui abrir o anúncio nem confirmar preço, escola ou obrigatoriedade. <b>Verificar.</b></li>
+  <li>Não pesquisei e <b>não divulgado aqui</b>: exame médico (ASO) para embarque, preço de NR-33/NR-35/NR-37 e documentação marítima (CIR). Peça a lista exata à empresa antes de pagar qualquer curso extra.</li>
+  <li>Já vi pacotes com NR-33/35 (ex.: IPETEC) em resultados de busca, mas só são necessários para funções de área/altura, não para hotelaria ou administrativo.</li>
+ </ul></div>
+</section>
+
+<section id="s-plano">
+ <div class="card"><h2>Plano de preparação: dezembro/2026 → março/2027</h2>
+ <p class="note">Marque o que concluiu. O progresso fica salvo neste navegador.</p><div id="plano"></div><p id="prog" class="note"></p></div>
+</section>
+
+<section id="s-rel">
+ <div class="card"><h2>Relatório final</h2><div id="rel"></div></div>
+</section>
+
+<section id="s-fontes">
+ <div class="card"><h2>Metodologia e fontes</h2>
+ <ul>
+  <li>Pesquisa feita em 13/12/2026 por buscas na web e leitura das páginas listadas em cada vaga.</li>
+  <li>Datas de publicação são as das páginas (portais de notícias de vagas); a data do anúncio original pode ser anterior.</li>
+  <li><b>Não consegui</b> abrir ou verificar: LinkedIn, Indeed e Gupy (login/bloqueio), sites de carreira de Petrobras, Transpetro, MODEC, SBM, Blue Sea, GranEnergia, CIS Brasil, DOF, Wilson Sons, Bram, Subsea7, TechnipFMC, Halliburton, SLB e Baker Hughes. Para essas, não tenho vaga verificada para você.</li>
+  <li>Os portais monitordomercado.com.br bloquearam a leitura (403); por isso não uso os números salariais deles.</li>
+  <li>Pontuação (0–100): compatibilidade 30 + sem experiência offshore 25 + salário e benefícios 20 + escala 15 + deslocamento de Campinas 10. As notas são julgamento meu, aplicado sobre os dados acima.</li>
+  <li>O botão "Pesquisar novas vagas" não faz varredura automática (não há backend e portais como LinkedIn/Indeed/Gupy restringem automação). Ele abre buscas prontas nas fontes oficiais.</li>
+ </ul></div>
+</section>
+</main>
+
+<script>
+const ND="Não divulgado";
+const base={empresa:"",cargo:"",tipo:"vaga",status:"",pub:ND,prazo:ND,local:ND,embarque:ND,salBase:ND,adic:ND,bruto:ND,liq:ND,va:ND,vr:ND,saude:ND,odonto:ND,vida:ND,plr:ND,outros:ND,escala:ND,horas:ND,contrato:ND,escol:ND,escolN:2,exp:ND,expOff:"n",cursos:ND,treino:ND,idade:ND,compat:"",link:null,fonte:"",sc:[0,0,0,0,0],why:"",regiao:"",funcao:"",ini:false};
+const V=[
+{id:"sodexo-bt",empresa:"Sodexo",cargo:"Banco de Talentos Offshore: Taifeiro, Paioleiro, Saloneiro, Padeiro, Cozinheiro Marítimo, Chefe de Cozinha",tipo:"banco",status:"Banco de talentos (20 posições exibidas; o texto diz que não significam admissões imediatas)",pub:"09/10/2026",prazo:"Sem prazo informado",local:"Macaé/RJ (presencial)",outros:"\"Pacote de benefícios compatível com o mercado\", sem itens",contrato:"CLT, período integral",escol:"Fundamental completo (médio desejável; técnico para Cozinheiro Marítimo e Chefe de Cozinha)",escolN:1,exp:"Sem mínimo; experiência inferior a 1 ano é valorizada",cursos:"Cita CBSP, HUET e THUET, sem dizer quais são obrigatórios por cargo; certificados marítimos conforme a função",compat:"Alta para taifeiro/saloneiro/paioleiro (atendimento e organização). Disponibilidade para viajar é exigida.",link:"https://sodexoonsiteoperacao.pandape.infojobs.com.br/Detail/3568367",fonte:"https://clickpetroleoegas.com.br/sodexo-anuncia-vagas-offshore-em-macae-para-nas-areas-da-cozinha-e-hotelaria-com-ensino-fundamental-e-contratacao-clt-no-setor-de-petroleo-e-gas-nmb91/",sc:[24,20,6,6,5],why:"Única fonte lida que aceita fundamental e não fixa experiência mínima. Perde pontos: salário, escala e benefícios não divulgados, e embarque por Macaé.",regiao:"Macaé/RJ",funcao:"Hotelaria",ini:true},
+{id:"sodexo-hot",empresa:"Sodexo",cargo:"Hotelaria Marítima: Taifeiro, Saloneiro, Estoquista, Padeiro, Auxiliar de Cozinha, Chefe de Cozinha",tipo:"vaga",status:"Publicada em 08/07/2026, prazo não divulgado. Pode já estar preenchida: confirme antes",pub:"08/07/2026",local:"Bacia de Campos / Macaé/RJ",salBase:"Não divulgado (\"compatível com o mercado\")",outros:"\"Benefícios corporativos compatíveis com o mercado\", sem itens",escala:"14x14",exp:"Exige experiência comprovada embarcada",expOff:"s",compat:"Cargos certos, mas exige experiência embarcada, que você não tem.",link:null,fonte:"https://empregosmacae.com.br/vagas-offshore-em-macae-sodexo-hotelaria/",sc:[22,3,6,13,5],why:"Cargos compatíveis, mas exige experiência embarcada. O canal indicado é um WhatsApp de recrutadora numa página de terceiros, sem link oficial: confirme no site da Sodexo antes de enviar dados pessoais.",regiao:"Macaé/RJ",funcao:"Hotelaria"},
+{id:"actemium-trein",empresa:"Actemium (VINCI Energies)",cargo:"Auxiliar de Treinamento",pub:"23/10/2026",status:"Publicada na Gupy (req. 12555135). Prazo não divulgado: confirmar se segue aberta",local:"Macaé/RJ (presencial)",embarque:"Não divulgado (o texto diz que a função pode envolver embarque)",va:"Sim (alimentação e refeição)",vr:"Incluído em alimentação e refeição",saude:"Unimed, com coparticipação",odonto:"Sim",vida:"Sim",outros:"Convênio farmácia, Totalpass, atendimento remoto de saúde, incentivo ao aprendizado, programa de aquisição de ações",escol:"Fundamental completo",escolN:1,exp:"Não divulgada. Obrigatório: Pacote Office e organização de prazos; diferencial: Drake, Moodle e regras de treinamento de contratos Petrobras",compat:"Alta: rotina administrativa, organização, informática. Pode ser porta de entrada no setor, possivelmente onshore.",link:"https://vinci-energies.gupy.io/job/eyJqb2JJZCI6MTI1NTUxMzUsInNvdXJjZSI6Imd1cHlfcG9ydGFsIn0%3D",fonte:"https://clickpetroleoegas.com.br/vagas-na-industria-offshore-em-macae-para-ensino-fundamental-medio-e-tecnico-nos-cargos-de-analistas-caldeireiro-pintor-e-mais-fcmo87/",sc:[24,20,12,6,3],why:"Melhor aderência ao seu perfil: administrativo/tecnologia, sem exigência de experiência offshore, benefícios listados. Perde por salário e escala não divulgados e por exigir morar/estar em Macaé.",regiao:"Macaé/RJ",funcao:"Administrativo",ini:true},
+{id:"vinci-adm",empresa:"VINCI Energies",cargo:"Auxiliar Administrativo",pub:"23/10/2026",status:"Citada na lista de Macaé; prazo não divulgado",local:"Macaé/RJ",escol:"Médio completo (técnico/superior em andamento é desejável)",exp:"Rotinas administrativas e Excel; diferencial: documentos de fornecedores, contratos, logística ou serviços de petróleo e gás",compat:"Alta: bate com sua experiência administrativa e comercial.",link:"https://vinci-energies.gupy.io/",fonte:"https://clickpetroleoegas.com.br/vagas-na-industria-offshore-em-macae-para-ensino-fundamental-medio-e-tecnico-nos-cargos-de-analistas-caldeireiro-pintor-e-mais-fcmo87/",sc:[26,20,8,6,3],why:"Pede experiência administrativa, que você tem, e não pede experiência offshore. O link vai à página geral da Gupy da VINCI, sem URL direto da vaga. Benefícios específicos não divulgados.",regiao:"Macaé/RJ",funcao:"Administrativo",ini:true},
+{id:"baru",empresa:"Baru Offshore",cargo:"Assistente de Almoxarifado",status:"Só manchete lida (\"inscrições até janeiro de 2027\"); anúncio NÃO verificado",prazo:"Janeiro/2027 (não confirmado)",local:"Rio de Janeiro/RJ (cidade informada na manchete)",escol:"Ensino médio completo (segundo a descrição de uma imagem, não confirmado)",outros:"Descrição da imagem cita previdência privada, seguro de vida e assistência médica (não confirmado)",compat:"Provável (almoxarifado/controle de materiais), mas não verifiquei o anúncio.",fonte:"https://clickpetroleoegas.com.br/oceanica-abre-nova-vaga-offshore-para-2026-oportunidade-para-trabalhar-embarcado-em-escala-14x14-com-direito-a-vale-alimentacao-plano-de-saude-seguro-de-vida-e-mais-hl1402-2-hl1402/",sc:[18,10,10,5,5],why:"Nota provisória: não li o anúncio. Busque \"Assistente de Almoxarifado Baru Offshore\" e confirme requisitos antes de contar com ela.",regiao:"Rio de Janeiro/RJ",funcao:"Almoxarifado/Logística",ini:false},
+{id:"ocyan-pintor",empresa:"Ocyan",cargo:"MSO – Pintor(a) Hidrojatista – Offshore",pub:"29/09/2026 (anúncio oficial); página de 09/11/2026",prazo:"01/01/2027",status:"Aberta até 01/01/2027",local:"Macaé/RJ",va:"Sim",vr:"Sim, conforme condições da empresa",saude:"Sim",odonto:"Sim",vida:"Sim",outros:"Previdência privada opcional; Gympass opcional",contrato:"Efetiva (aceita PcD)",escol:"Médio completo",exp:"Experiência consolidada em hidrojateamento offshore, de preferência em sondas internacionais",expOff:"s",cursos:"CBSP, T-HUET, NR-33, NR-35, certificação de pintura com hidrojato Flow, pintura airless e certificado de pintura",compat:"Baixa: função técnica de pintura.",link:"https://ocyan.gupy.io/jobs/12634647",fonte:"https://clickpetroleoegas.com.br/ocyan-abre-vaga-offshore-em-macae-para-pintor-hidrojatista-com-ensino-medio-completo-oferece-plano-de-saude-e-previdencia-privada-com-inscricoes-ate-1o-de-janeiro-de-2027-fpsv/",sc:[3,2,12,4,3],why:"Não elegível hoje: exige experiência e certificações específicas. Serve só como referência de benefícios da Ocyan.",regiao:"Macaé/RJ",funcao:"Operacional/técnico"},
+{id:"ocyan-and",empresa:"Ocyan",cargo:"MSO – Montador(a) de Andaimes – Onshore",pub:"18/11/2026",prazo:"15/02/2027",status:"Aberta até 15/02/2027",local:"Macaé/RJ (base, presencial, onshore)",embarque:"Não se aplica (onshore)",va:"Sim (alimentação e refeição)",saude:"Sim",odonto:"Sim",vida:"Sim",outros:"Previdência privada opcional",contrato:"Efetiva",escol:"Médio completo",exp:"Experiência com estruturas metálicas tubulares",expOff:"n",cursos:"Certificado de montagem de andaimes",compat:"Baixa: função operacional técnica.",link:"https://ocyan.gupy.io/job/eyJqb2JJZCI6MTI5MTcwOTgsInNvdXJjZSI6Imd1cHlfcG9ydGFsIn0=?jobBoardSource=gupy_portal",fonte:"https://clickpetroleoegas.com.br/ocyan-abre-vaga-de-emprego-em-macae-para-montador-de-andaimes-com-ensino-medio-completo-contratacao-efetiva-plano-de-saude-vale-alimentacao-e-previdencia-privada-opcional-caes/",sc:[4,5,12,4,3],why:"Não elegível hoje: exige experiência e certificado de montagem. É onshore.",regiao:"Macaé/RJ",funcao:"Operacional/técnico"},
+{id:"constellation",empresa:"Constellation",cargo:"Eletroeletrônico offshore",pub:"Citada em página de 24/11/2026",prazo:"30/12/2026",status:"Aberta até 30/12/2026",local:"Offshore, base em Rio das Ostras/RJ",va:"Sim",saude:"Assistência médica",odonto:"Sim",vida:"Sim",outros:"Previdência privada",escala:"14x14",escol:"Médio com formação técnica (eletrotécnica, eletrônica, automação etc.)",escolN:3,exp:"Experiência em perfuração offshore é diferencial, não exigência",cursos:"CBSP e NR-10 válidos",compat:"Nenhuma: exige formação técnica.",link:"https://theconstellation.gupy.io/jobs/12447661",fonte:"https://clickpetroleoegas.com.br/vagas-industria-offshore-raizen-constellation-ocyan-2026-rss94/",sc:[2,3,14,15,5],why:"Não elegível: exige técnico. Mostra o padrão da escala 14x14 e dos benefícios de sondas.",regiao:"Rio das Ostras/RJ",funcao:"Operacional/técnico"},
+{id:"oceanica",empresa:"Oceânica",cargo:"Vaga offshore (cargo não divulgado; atribuições técnicas e de planejamento)",pub:"01/05/2026",status:"Prazo não divulgado. Provavelmente antiga: confirmar",local:"Offshore, cidade não divulgada",va:"Sim",saude:"Sim, extensivo a dependentes",odonto:"Sim, extensivo a dependentes",vida:"Sim",outros:"Wellhub e curso de inglês",escala:"14x14",escol:"Técnico ou superior completo",escolN:3,exp:"Experiência offshore valorizada, não exigida",compat:"Baixa: exige formação técnica/superior; atribuições com AutoCAD, MS Project.",link:"https://www.linkedin.com/jobs/view/4407358875",fonte:"https://clickpetroleoegas.com.br/oceanica-abre-nova-vaga-offshore-para-2026-oportunidade-para-trabalhar-embarcado-em-escala-14x14-com-direito-a-vale-alimentacao-plano-de-saude-seguro-de-vida-e-mais-hl1402-2-hl1402/",sc:[3,2,14,15,4],why:"Não elegível: exige formação técnica ou superior.",regiao:"Não divulgada",funcao:"Operacional/técnico"},
+{id:"sodexo-bebee",empresa:"Sodexo",cargo:"Auxiliar de Cozinha Offshore",tipo:"expirada",status:"Expirada (prazo 23/09/2026, segundo resultado de busca). Detalhes não lidos na fonte",prazo:"23/09/2026",local:"Macaé/RJ",exp:"Experiência comprovada como auxiliar de cozinha, de preferência offshore (segundo resultado de busca)",compat:"Média.",fonte:"https://bebee.com/br/jobs/auxiliar-de-cozinha-offshore-sodexo-vagas-operacionais-macae--ss-br-1xtvts7",sc:[15,8,5,5,5],why:"Expirada. Mantida só como histórico.",regiao:"Macaé/RJ",funcao:"Hotelaria"},
+{id:"petro-conc",empresa:"Petrobras / subsidiárias",cargo:"Concursos nível médio/técnico (previsão)",tipo:"estimativa",status:"Sem edital nacional aberto confirmado; matérias de jan–fev/2026 falavam em ~1.100 a 1.400 vagas via Cesgranrio. Verificar sites da Petrobras e da banca",local:"Nacional",salBase:"Estimativa de imprensa: R$ 3.446 a R$ 5.878 (nível médio/técnico). Não confirmado",escol:"Médio completo para nível médio/técnico",escolN:2,exp:"Concurso: sem experiência exigida (confirmar no edital)",compat:"Possível via concurso; exige estudo para a prova.",fonte:"https://www.estrategiaconcursos.com.br/blog/concurso-petrobras-2026-medio/",sc:[15,22,16,10,4],why:"Estimativa, não é vaga. Concurso de 2023 de nível técnico seria válido até 06/2027, segundo uma fonte (não confirmado). Acompanhe os editais oficiais.",regiao:"Nacional",funcao:"Concurso"},
+{id:"mercado-taif",empresa:"Mercado (estimativa)",cargo:"Taifeiro/cozinheiro embarcado: faixa de mercado",tipo:"estimativa",status:"Estimativa de portais de divulgação, sem fonte de acordo coletivo. Confiança baixa",local:"Brasil",salBase:"R$ 4.000 a R$ 6.000 (portais citados em busca; um deles dá R$ 4.500 inicial)",escol:"Fundamental/médio",escolN:1,compat:"Referência de faixa para hotelaria offshore.",fonte:"https://clickpetroleoegas.com.br/5-profissoes-a-bordo-de-taifeiro-a-moco-de-maquinas-tst-homologa-acordo-que-define-salario-horas-extras-embarque-e-folga-dos-maritimos-da-cabotagem-ate-2027-btl96-mhbb01/",sc:[0,0,0,0,0],why:"A página do TST/cabotagem que li não traz valores. Confirme o piso no acordo coletivo da empresa (sistema Mediador do MTE).",regiao:"Nacional",funcao:"Hotelaria"}
+].map(v=>Object.assign({},base,v));
+V.forEach(v=>{v.nota=v.sc.reduce((a,b)=>a+b,0)});
+V.sort((a,b)=>b.nota-a.nota);
+const LS=k=>JSON.parse(localStorage.getItem(k)||"{}");
+let fav=LS("fav"),app=LS("app"),sel={};
+const sv=()=>{localStorage.setItem("fav",JSON.stringify(fav));localStorage.setItem("app",JSON.stringify(app))};
+const $=s=>document.querySelector(s);
+const nd=x=>x===ND?`<span class="nd">${ND}</span>`:x;
+const TIPO={vaga:["Vaga publicada","t-open"],banco:["Banco de talentos","t-bank"],expirada:["Expirada","t-exp"],estimativa:["Estimativa","t-est"]};
+const tabs=[["vagas","Vagas"],["cmp","Comparação"],["painel","Painel e salário"],["cursos","Cursos"],["plano","Preparação até mar/2027"],["rel","Relatório final"],["fontes","Metodologia"]];
+$("#nav").innerHTML=tabs.map((t,i)=>`<button data-t="${t[0]}" class="${i?"":"on"}">${t[1]}</button>`).join("");
+$("#nav").onclick=e=>{const t=e.target.dataset.t;if(!t)return;document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b===e.target));document.querySelectorAll("section").forEach(s=>s.classList.toggle("on",s.id==="s-"+t))};
+function opts(id,arr,first){$(id).innerHTML=`<option value="">${first}</option>`+[...new Set(arr)].sort().map(x=>`<option>${x}</option>`).join("")}
+opts("#f-func",V.map(v=>v.funcao),"Todas");opts("#f-reg",V.map(v=>v.regiao),"Todas");
+function filt(){const q=$("#f-q").value.toLowerCase(),t=$("#f-tipo").value,f=$("#f-func").value,r=$("#f-reg").value,es=$("#f-esc").value,eo=$("#f-esco").value,ex=$("#f-exp").value,mn=+$("#f-min").value||0,on=$("#f-only").value;
+return V.filter(v=>(!q||(v.empresa+v.cargo).toLowerCase().includes(q))&&(!t||v.tipo===t)&&(!f||v.funcao===f)&&(!r||v.regiao===r)&&(!es||(es==="nd"?v.escala===ND:v.escala===es))&&(!eo||v.escolN<=+eo)&&(!ex||v.expOff===ex)&&v.nota>=mn&&(!on||(on==="fav"?fav[v.id]:on==="app"?app[v.id]:v.nota>=55)))}
+function row(k,val){return `<dt>${k}</dt><dd>${nd(val)}</dd>`}
+function render(){const L=filt();$("#cnt").textContent=` ${L.length} de ${V.length} itens`;
+$("#list").innerHTML=L.map(v=>{const [tl,tc]=TIPO[v.tipo];return `<div class="card vaga"><div><div class="score" title="Nota 0–100">${v.nota||"—"}</div></div><div>
+<div><span class="tag ${tc}">${tl}</span>${v.ini?'<span class="tag t-open">Aceita iniciante</span>':''}${v.expOff==="s"?'<span class="tag t-no">Exige experiência</span>':''}${app[v.id]?'<span class="tag t-bank">Currículo enviado</span>':''}</div>
+<h2 style="margin:6px 0 2px">${v.cargo}</h2><div class="sub">${v.empresa} · ${v.local} · publicação: ${v.pub} · prazo: ${v.prazo}</div>
+<p style="margin:8px 0"><b>Compatibilidade:</b> ${v.compat||ND}</p>
+<p class="note" style="margin:4px 0">Por que esta nota (${v.sc.join(" + ")} = ${v.nota}; compat+sem exp+salário+escala+deslocamento): ${v.why}</p>
+<details><summary>Ficha completa</summary><dl>${row("Status",v.status)}${row("Local de embarque",v.embarque)}${row("Salário-base",v.salBase)}${row("Adicionais",v.adic)}${row("Bruto total estimado",v.bruto)}${row("Líquido estimado",v.liq)}${row("Vale-alimentação",v.va)}${row("Vale-refeição",v.vr)}${row("Plano de saúde",v.saude)}${row("Plano odontológico",v.odonto)}${row("Seguro de vida",v.vida)}${row("PLR",v.plr)}${row("Outros benefícios",v.outros)}${row("Escala",v.escala)}${row("Horas por dia",v.horas)}${row("Contratação",v.contrato)}${row("Escolaridade",v.escol)}${row("Experiência",v.exp)}${row("Cursos obrigatórios",v.cursos)}${row("Treinamento pago",v.treino)}${row("Restrição de idade",v.idade)}</dl></details>
+<div class="noprint" style="margin-top:8px"><label style="display:inline"><input type="checkbox" data-s="${v.id}" ${sel[v.id]?"checked":""}> comparar</label>
+<button class="btn" data-f="${v.id}">${fav[v.id]?"★ Favorita":"☆ Favoritar"}</button>
+<button class="btn" data-a="${v.id}">${app[v.id]?"✔ Currículo enviado":"Marcar currículo enviado"}</button>
+${v.link?`<a class="btn pri" href="${v.link}" target="_blank" rel="noopener" style="text-decoration:none">Candidatar-se (link oficial)</a>`:`<span class="note">Sem link de candidatura verificado</span>`}
+<a href="${v.fonte}" target="_blank" rel="noopener" class="note">fonte</a></div></div></div>`}).join("")||"<p>Nenhum item com esses filtros.</p>"}
+$("#list").onclick=e=>{const d=e.target.dataset;if(d.f){fav[d.f]=!fav[d.f];sv();render()}if(d.a){app[d.a]=!app[d.a];sv();render();kpis()}};
+$("#list").onchange=e=>{const s=e.target.dataset.s;if(s)sel[s]=e.target.checked};
+document.querySelectorAll(".filters input,.filters select").forEach(x=>x.oninput=render);
+function kpis(){const o=V.filter(v=>v.tipo==="vaga"),c=V.filter(v=>v.nota>=55&&v.tipo!=="estimativa");
+$("#kpis").innerHTML=[[V.length,"itens catalogados"],[o.length,"vagas publicadas"],[V.filter(v=>v.tipo==="banco").length,"banco de talentos"],[V.filter(v=>v.tipo==="expirada").length,"expiradas"],[c.length,"compatíveis (nota ≥ 55)"],[V.filter(v=>v.ini).length,"aceitam iniciante"],[Object.keys(app).filter(k=>app[k]).length,"currículos enviados"],[Object.keys(fav).filter(k=>fav[k]).length,"favoritas"]].map(k=>`<div class="kpi"><b>${k[0]}</b><span>${k[1]}</span></div>`).join("")}
+$("#b-cmp").onclick=()=>{const L=V.filter(v=>sel[v.id]).slice(0,4);if(L.length<2){alert("Marque pelo menos 2 vagas.");return}
+const F=[["Empresa","empresa"],["Cargo","cargo"],["Nota","nota"],["Local","local"],["Escala","escala"],["Salário-base","salBase"],["Saúde","saude"],["Odonto","odonto"],["Seguro de vida","vida"],["VA","va"],["Escolaridade","escol"],["Experiência","exp"],["Cursos","cursos"],["Prazo","prazo"],["Status","status"]];
+$("#cmp").innerHTML=`<table><thead><tr><th></th>${L.map(v=>`<th>${v.empresa}</th>`).join("")}</tr></thead><tbody>${F.map(f=>`<tr><th>${f[0]}</th>${L.map(v=>`<td>${nd(v[f[1]])}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+document.querySelector('[data-t="cmp"]').click()};
+const COLS=["empresa","cargo","tipo","status","pub","prazo","local","embarque","salBase","adic","bruto","liq","va","vr","saude","odonto","vida","plr","outros","escala","horas","contrato","escol","exp","cursos","treino","idade","nota","link","fonte"];
+function data(){return filt().map(v=>COLS.map(c=>String(v[c]==null?"Sem link verificado":v[c])))}
+function dl(name,mime,txt){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([txt],{type:mime}));a.download=name;a.click()}
+$("#b-csv").onclick=()=>dl("vagas-offshore.csv","text/csv;charset=utf-8","﻿"+[COLS,...data()].map(r=>r.map(x=>`"${x.replace(/"/g,'""')}"`).join(";")).join("\r\n"));
+$("#b-xls").onclick=()=>dl("vagas-offshore.xls","application/vnd.ms-excel","﻿<html><head><meta charset='utf-8'></head><body><table border='1'>"+[COLS,...data()].map((r,i)=>"<tr>"+r.map(x=>`<${i?"td":"th"}>${x.replace(/&/g,"&amp;").replace(/</g,"&lt;")}</${i?"td":"th"}>`).join("")+"</tr>").join("")+"</table></body></html>");
+$("#b-pdf").onclick=()=>window.print();
+$("#b-new").onclick=()=>{if(!confirm("Isto abre 5 buscas prontas em abas novas (Gupy, Indeed, LinkedIn, Sodexo, Petrobras). Nada é enviado. Continuar?"))return;
+["https://portal.gupy.io/job-search/term=offshore%20macae","https://br.indeed.com/jobs?q=offshore+sem+experi%C3%AAncia&l=Maca%C3%A9%2C+RJ","https://www.linkedin.com/jobs/search/?keywords=offshore%20hotelaria&location=Brasil","https://www.google.com/search?q=sodexo+vagas+offshore+hotelaria+maca%C3%A9","https://www.google.com/search?q=petrobras+concurso+edital+cesgranrio"].forEach(u=>window.open(u,"_blank","noopener"))};
+// painel
+(function(){const m={};V.filter(v=>v.tipo!=="estimativa").forEach(v=>m[v.regiao]=(m[v.regiao]||0)+1);const mx=Math.max(...Object.values(m));
+$("#ch-reg").innerHTML=Object.entries(m).sort((a,b)=>b[1]-a[1]).map(([k,n])=>`<div style="margin:6px 0">${k} (${n})<div class="bar" style="width:${n/mx*100}%"></div></div>`).join("");
+$("#l-ini").innerHTML="<ul>"+V.filter(v=>v.ini).map(v=>`<li><b>${v.empresa}</b>: ${v.cargo.split(":")[0]}</li>`).join("")+"</ul><p class='note'>Só incluí quem não exige experiência offshore/mínima na página lida.</p>";
+$("#l-sal").innerHTML="<p><b>Salários confirmados em anúncio: nenhum.</b> Todos os anúncios lidos omitem valor.</p><p>Benefícios mais completos listados: Actemium/VINCI (Unimed, odonto, vida, farmácia, Totalpass, ações), Ocyan (saúde, odonto, vida, previdência), Oceânica e Constellation (14x14, saúde, odonto, vida) — estas duas exigem formação técnica ou superior.</p>"})();
+// calculadora
+function liq(b){let ins=0,p=0;[[1518,.075],[2793.88,.09],[4190.83,.12],[8157.41,.14]].forEach(([t,a])=>{if(b>p){ins+=(Math.min(b,t)-p)*a;p=t}});
+const base=b-ins;let ir=0;if(b>5000){const T=[[2428.8,0],[2826.65,.075],[3751.05,.15],[4664.68,.225],[1e9,.275]],D=[0,182.16,394.16,675.49,908.73];for(let i=T.length-1;i>=0;i--){const lo=i?T[i-1][0]:0;if(base>lo){ir=base*T[i][1]-D[i];break}}ir=Math.max(0,ir);if(b<=7350)ir=Math.max(0,ir-Math.max(0,978.62-.133145*b))}
+return{ins,ir,net:b-ins-ir}}
+function calc(){const b=+$("#c-b").value||0,r=liq(b),f=n=>n.toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
+$("#c-out").innerHTML=`<table><tr><th>Bruto</th><td>${f(b)}</td></tr><tr><th>INSS (aprox.)</th><td>${f(r.ins)}</td></tr><tr><th>IRRF (aprox.)</th><td>${f(r.ir)}</td></tr><tr><th>Líquido estimado</th><td><b>${f(r.net)}</b></td></tr><tr><th>Ano 1 bruto (12 salários + 13º + 1/3 de férias, sem adicionais)</th><td>${f(b*(13+1/3))}</td></tr></table>`}
+$("#c-b").oninput=calc;
+// plano
+const P=[["Dezembro/2026",["Atualizar currículo com foco em atendimento, logística/administrativo e tecnologia (versão curta e versão em inglês)","Cadastrar-se no banco de talentos da Sodexo (link na vaga) e nos portais Gupy de VINCI, Ocyan e Constellation","Perguntar às empresas que cursos exigem antes da contratação e se pagam treinamento","Pedir datas de turma à Shelter (Santos) e decidir entre Santos e a turma IPETEC de 22/02/2027 no Rio","Reservar o valor do curso (R$ 890 a R$ 2.680) e agendar exame médico de embarque se a empresa exigir"]],["Janeiro/2027",["Matricular-se no CBSP + HUET (ou T-HUET, se a empresa pedir)","Retomar o inglês: 30 min por dia, vocabulário de segurança e rotina de bordo","Acompanhar as vagas com prazo em janeiro (Baru, Ocyan, Constellation) e os editais da Petrobras","Candidatar-se, com sua autorização, às vagas compatíveis"]],["Fevereiro/2027",["22 a 26/02: fazer o curso se escolher o IPETEC (termina antes do compromisso de 27 e 28/02)","Reunir documentos: certificados, ASO, carteira de trabalho, vacinas conforme exigência da empresa","27 e 28/02: compromisso profissional já agendado"]],["Março/2027",["A partir de 01/03: disponível para entrevistas e embarque","Atualizar candidaturas com os certificados novos","Reavaliar: se não houver retorno em 30 dias, ampliar a busca para onshore (Macaé, Rio das Ostras) e terceirizadas"]]];
+const PS=LS("plano");
+$("#plano").innerHTML=P.map((m,i)=>`<h3>${m[0]}</h3><ul class="chk">${m[1].map((t,j)=>`<li><label style="font-size:14px;color:inherit"><input type="checkbox" data-p="${i}-${j}" ${PS[i+"-"+j]?"checked":""}> ${t}</label></li>`).join("")}</ul>`).join("");
+function prog(){const n=P.reduce((a,m)=>a+m[1].length,0),d=Object.values(PS).filter(Boolean).length;$("#prog").textContent=`Progresso: ${d} de ${n} tarefas`}
+$("#plano").onchange=e=>{const p=e.target.dataset.p;if(p){PS[p]=e.target.checked;localStorage.setItem("plano",JSON.stringify(PS));prog()}};prog();
+// relatório
+$("#rel").innerHTML=`
+<p class="note">Respostas baseadas nos dados verificados acima. Onde uso julgamento meu ou conhecimento geral do setor, marco como <b>[análise]</b>.</p>
+<h3>1. Melhor porta de entrada aos 47 anos, sem experiência offshore</h3>
+<p>Entre o que consegui verificar, duas portas: (a) <b>hotelaria marítima</b> pelo banco de talentos da Sodexo (fundamental completo, sem experiência mínima, CLT, Macaé); e (b) <b>funções administrativas/de treinamento em empresas de serviços de óleo e gás</b>, como a vaga de Auxiliar de Treinamento da Actemium/VINCI (fundamental completo, Pacote Office). [análise] A segunda tem melhor aderência à sua experiência e pode ser onshore, o que reduz o investimento e os riscos iniciais, mas fica em Macaé.</p>
+<h3>2. Sua experiência administrativa e comercial é aproveitável?</h3>
+<p>Sim, em vagas como Auxiliar Administrativo e Auxiliar de Treinamento (VINCI/Actemium), que pedem rotinas administrativas, Excel e Office. O Auxiliar Administrativo da VINCI cita como diferencial documentos de fornecedores e contratos. [análise] Seu histórico em corretagem e eventos conta bem para contratos, logística e atendimento.</p>
+<h3>3. Quais empresas oferecem as melhores possibilidades?</h3>
+<p>Das que verifiquei: <b>Sodexo</b> (hotelaria, banco de talentos) e <b>VINCI/Actemium</b> (administrativo/treinamento). Ocyan, Constellation e Oceânica têm bons benefícios listados, mas as vagas lidas exigem técnico, superior ou experiência. Não consegui verificar vagas de Petrobras, Transpetro, MODEC, SBM, CIS, Blue Sea, GranEnergia, DOF, Wilson Sons, Bram, Subsea7, TechnipFMC, Halliburton, SLB e Baker Hughes: não há dado para recomendar ou descartar.</p>
+<h3>4. Quanto posso ganhar no primeiro ano?</h3>
+<p><b>Não há salário confirmado em nenhum anúncio lido.</b> Portais de divulgação citam R$ 4.000 a R$ 6.000 para taifeiro/cozinheiro embarcado (confiança baixa; um dá R$ 4.500 inicial). [estimativa] Com R$ 4.500 bruto, o líquido fica perto de R$ 4.060 antes de benefícios (cálculo simplificado na aba Painel), e o ano soma cerca de R$ 60 mil bruto com 13º e férias, sem adicionais. A faixa inicial pode ser menor: confirme na proposta.</p>
+<h3>5. Investimento mínimo para começar</h3>
+<p>CBSP + HUET: <b>R$ 890</b> (IPETEC, Rio, 22–26/02/2027) a R$ 1.490 (Shelter, Santos) e R$ 2.680 (FCO, sem turma aberta). Somam-se hospedagem/deslocamento ao Rio se escolher o IPETEC, exame médico e documentação marítima, cujos preços não pesquisei. Cursos adicionais (curso de taifeiro de 64 h, NRs) dependem do cargo: não pague antes de confirmar com a empresa.</p>
+<h3>6. Funções com maior potencial de crescimento salarial</h3>
+<p>[análise] No seu perfil: logística/almoxarifado, controle de materiais, planejamento e fiscalização de contratos, coordenação administrativa e hotelaria com chefia (Chefe de Cozinha exige técnico). Funções técnicas (instrumentação, eletroeletrônica, inspeção) pagam mais, mas exigem formação que você não tem hoje. A Petrobras tem concurso de nível médio com salários citados pela imprensa de R$ 3,4 mil a R$ 5,9 mil (não confirmado em edital).</p>
+<h3>7. É possível chegar a R$ 8.000–10.000 por mês?</h3>
+<p>[análise] É possível, mas não é o resultado típico do primeiro cargo de entrada. Não encontrei fonte confiável com esses valores para cargos de hotelaria ou auxiliares; portais citam mais de R$ 10 mil para técnicos, o que não consegui confirmar (acesso bloqueado). Chegar lá exige mudar de função (coordenação, supervisão, técnico) e anos de experiência. Não prometo prazo.</p>
+<h3>8. Caminho profissional sugerido</h3>
+<p>[análise] Entrar (hotelaria ou administrativo onshore/offshore) → acumular 1 a 2 anos com bom histórico → migrar para almoxarifado/logística/contratos ou supervisão de hotelaria → complementar com cursos técnicos de logística ou administração e inglês → buscar coordenação ou fiscalização de contratos. Concursos da Petrobras são um caminho paralelo.</p>
+<h3>9. Dificuldades reais na sua idade</h3>
+<p>Nenhum anúncio lido declara restrição de idade (todos: não divulgado). A lei brasileira proíbe discriminação por idade na admissão (Lei 9.029/1995) [conhecimento geral, confira]. As dificuldades concretas que as fontes mostram: a maioria das vagas de hotelaria exige experiência embarcada; muitas listam cursos e certificados antes da contratação; os processos concentram-se em Macaé, longe de Campinas; os anúncios omitem salário. Exame médico de embarque pode ser exigente [análise].</p>
+<h3>10. O que fazer entre dezembro/2026 e março/2027</h3>
+<p>Siga o plano da aba "Preparação": cadastro nos bancos de talentos agora, curso em fevereiro (IPETEC 22–26/02 não conflita com seu compromisso de 27–28/02), documentos prontos e candidaturas com sua autorização a partir de 01/03.</p>`;
+kpis();render();calc();
+</script>
+</body>
+</html>
