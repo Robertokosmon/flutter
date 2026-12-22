@@ -7,9 +7,10 @@ import { loadAtlas } from "./render/atlas";
 import { Camera } from "./render/camera";
 import { UnitViews } from "./render/unitViews";
 import { BattleSim } from "./sim/battle";
-import { WarView } from "./render/warView";
+import { HordeView, MAP } from "./render/hordeView";
 import { TICK, WORLD } from "./sim/config";
-import { WAR, WarSim } from "./sim/war";
+import { HORDE } from "./sim/horde";
+import { War } from "./warController";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -39,10 +40,10 @@ async function main(): Promise<void> {
   const views = new UnitViews(textures, shadows, actors, bars);
   const camera = new Camera(world, app.canvas);
 
-  const warView = await WarView.create(textures);
-  warView.root.visible = false;
-  app.stage.addChild(warView.root);
-  let war: WarSim | null = null;
+  const hordeView = await HordeView.create(textures);
+  hordeView.root.visible = false;
+  app.stage.addChild(hordeView.root);
+  let war: War | null = null;
   const sound = new Sound();
   sound.suspendWhenHidden();
   const startButton = $<HTMLButtonElement>("start");
@@ -63,13 +64,18 @@ async function main(): Promise<void> {
   function reset(): void {
     const seed = (Math.random() * 2 ** 32) >>> 0;
     const wasWar = war !== null;
-    war = size.value === "war" ? new WarSim(seed) : null;
+    war?.dispose();
+    war = size.value === "war" ? new War(seed, onWarUpdate) : null;
     // no modo guerra a arena fica vazia e parada
     sim = new BattleSim({ seed, perSide: war ? 0 : Number(size.value) });
     world.visible = !war;
-    warView.root.visible = !!war;
+    hordeView.root.visible = !!war;
     $("front").hidden = !war;
-    if (war) camera.setMap(warView.root, WAR.width, WAR.height, 1.4);
+    if (war) {
+      // o retrato anterior não pode ficar na tela enquanto a nova tropa é montada
+      hordeView.update(war.cells);
+      camera.setMap(hordeView.root, MAP.width, MAP.height, 1.6);
+    }
     else if (wasWar) camera.setMap(world, WORLD.width, WORLD.height, 2.2);
     prev = new Float32Array(sim.units.length * 2);
     savePositions();
@@ -78,8 +84,17 @@ async function main(): Promise<void> {
     accumulator = 0;
     $("result").hidden = true;
     startButton.textContent = "Iniciar batalha";
-    startButton.disabled = false;
+    startButton.disabled = !!war;
+    if (war) startButton.textContent = "Reunindo 1 milhão…";
     updateHud();
+  }
+
+  function onWarUpdate(): void {
+    hordeView.update(war!.cells);
+    if (war!.tick === 0) {
+      startButton.textContent = "Iniciar batalha";
+      startButton.disabled = false;
+    }
   }
 
   function updateHud(): void {
@@ -145,11 +160,20 @@ async function main(): Promise<void> {
   // leva a câmera ao combate (ou à vanguarda) mais próximo do centro do mapa
   $("front").onclick = () => {
     if (!war) return;
-    const live = war.regiments.filter((r) => r.state !== "gone");
-    const fighting = live.filter((r) => r.state === "fight");
-    const from = (r: { x: number; y: number }) => Math.hypot(r.x - WAR.width / 2, r.y - WAR.height / 2);
-    const [best] = (fighting.length ? fighting : live).sort((a, b) => from(a) - from(b));
-    if (best) camera.focus(best.target && fighting.length ? (best.x + best.target.x) / 2 : best.x, best.y, 0.5);
+    const { columns, rows, cell } = HORDE;
+    let best = -1;
+    let bestScore = Infinity;
+    for (let i = 0; i < war.cells.length; i++) {
+      const c = war.cells[i];
+      if (!c) continue;
+      const fighting = ((c >> 2) & 3) === 2;
+      const score = Math.abs((i % columns) - columns / 2) + Math.abs(((i / columns) | 0) - rows / 2) / 4 + (fighting ? 0 : 10_000);
+      if (score < bestScore) {
+        best = i;
+        bestScore = score;
+      }
+    }
+    if (best >= 0) camera.focus(((best % columns) + 0.5) * cell, (((best / columns) | 0) + 0.5) * cell, 0.55);
   };
 
   reset();
@@ -159,31 +183,30 @@ async function main(): Promise<void> {
   app.ticker.add(({ deltaMS }) => {
     const dt = Math.min(deltaMS / 1000, 0.1);
     camera.update(dt);
-    if (running) {
-      // Depois da vitória a simulação segue um instante para os derrotados sumirem.
-      accumulator += dt * speed;
-      const step = war ? WAR.tick : TICK;
-      while (accumulator >= step) {
-        if (war) {
-          war.step();
-        } else {
-          savePositions();
-          sim.step();
-          sound.playEvents(sim.events);
-          // passos da tropa em marcha
-          if (sim.tick % 9 === 0) {
-            const walker = sim.units.find((u) => u.action === "walk");
-            if (walker) sound.play("step", walker.x);
-          }
-        }
-        accumulator -= step;
-      }
-      if (war && war.winner === null) {
-        if (war.regiments.some((r) => r.state === "fight")) {
+    if (running && war) {
+      war.advance(dt * speed);
+      if (war.winner === null) {
+        if (war.fighting > 0) {
           sound.play("hit");
           if (Math.random() < 0.05) sound.play("death");
         } else sound.play("step");
       }
+    } else if (running) {
+      // Depois da vitória a simulação segue um instante para os derrotados sumirem.
+      accumulator += dt * speed;
+      while (accumulator >= TICK) {
+        savePositions();
+        sim.step();
+        sound.playEvents(sim.events);
+        // passos da tropa em marcha
+        if (sim.tick % 9 === 0) {
+          const walker = sim.units.find((u) => u.action === "walk");
+          if (walker) sound.play("step", walker.x);
+        }
+        accumulator -= TICK;
+      }
+    }
+    if (running) {
       updateHud();
       const current = war ?? sim;
       if (current.winner !== null && announced !== current) {
@@ -191,7 +214,7 @@ async function main(): Promise<void> {
         showResult();
       }
     }
-    if (war) warView.sync(war, running ? accumulator / WAR.tick : 1, camera.rect(), performance.now() / 1000);
+    if (war) hordeView.draw(war.cells, running ? war.alpha : 1, camera.rect(), performance.now() / 1000);
     else views.sync(sim.units, prev, running ? accumulator / TICK : 1);
     $("fps").textContent = `${Math.round(app.ticker.FPS)} fps`;
   });

@@ -27,7 +27,7 @@ Controles: arrastar ou WASD/setas movem a câmera; roda do mouse ou pinça dão 
 
 ## Guerra com 1 milhão de soldados
 
-Na opção **Tropas > Guerra: 1 milhão**, cada lado tem 500 regimentos de 1.000 homens (`src/sim/war.ts`). O combate é calculado por regimento; os soldados não pensam individualmente. De longe aparecem blocos sobre um mapa estilizado inspirado em Campinas (não é cartografia real). Aproximando, os soldados são desenhados um a um, no máximo 7.000 por vez.
+Na opção **Tropas > Guerra: 1 milhão**, cada um dos 1.000.000 de soldados é individual (`src/sim/horde.ts`): tem posição e vida próprias, golpeia um vizinho inimigo ou avança. A simulação roda num Web Worker. De longe cada soldado é um ponto; aproximando, vira o personagem. As regras são mais simples que as da praça (2 golpes para cair, sem giro). O mapa é inspirado em Campinas, não é cartografia real.
 
 ## Multiplayer no futuro
 
