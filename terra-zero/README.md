@@ -25,6 +25,10 @@ Controles: arrastar ou WASD/setas movem a câmera; roda do mouse ou pinça dão 
 | `src/render/` | sprites, animações, arena e câmera |
 | `tests/` | término, reprodutibilidade e equilíbrio entre as facções |
 
+## Guerra com 1 milhão de soldados
+
+Na opção **Tropas > Guerra: 1 milhão**, cada lado tem 500 regimentos de 1.000 homens (`src/sim/war.ts`). O combate é calculado por regimento; os soldados não pensam individualmente. De longe aparecem blocos sobre um mapa estilizado inspirado em Campinas (não é cartografia real). Aproximando, os soldados são desenhados um a um, no máximo 7.000 por vez.
+
 ## Multiplayer no futuro
 
 `src/sim/` pode rodar num servidor Node sem alterações. Uma partida é definida por `BattleSetup` (semente e tamanho). A recomendação é o servidor ser a autoridade e enviar o estado, porque cálculos de ponto flutuante podem divergir entre máquinas. Comandos do jogador ainda não existem.

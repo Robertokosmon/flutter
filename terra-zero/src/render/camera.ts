@@ -1,10 +1,11 @@
 import type { Container } from "pixi.js";
 import { WORLD } from "../sim/config";
 
-const MAX_ZOOM = 2.2;
-
 /** Zoom (roda, pinça) e movimentação (arrastar, WASD, setas). */
 export class Camera {
+  private width: number = WORLD.width;
+  private height: number = WORLD.height;
+  private maxZoom = 2.2;
   private x = WORLD.width / 2;
   private y = WORLD.height / 2;
   private zoom = 1;
@@ -35,23 +36,47 @@ export class Camera {
     new ResizeObserver(() => (this.fitted ? this.fit() : this.apply())).observe(view);
   }
 
+  /** Troca o mapa que a câmera enquadra. */
+  setMap(world: Container, width: number, height: number, maxZoom: number): void {
+    this.world = world;
+    this.width = width;
+    this.height = height;
+    this.maxZoom = maxZoom;
+    this.fit();
+  }
+
+  focus(x: number, y: number, zoom: number): void {
+    this.x = x;
+    this.y = y;
+    this.zoom = zoom;
+    this.fitted = false;
+    this.apply();
+  }
+
+  /** Área do mapa visível na tela. */
+  rect(): { x0: number; y0: number; x1: number; y1: number; zoom: number } {
+    const w = this.view.clientWidth / 2 / this.zoom;
+    const h = this.view.clientHeight / 2 / this.zoom;
+    return { x0: this.x - w, y0: this.y - h, x1: this.x + w, y1: this.y + h, zoom: this.zoom };
+  }
+
   private fitZoom(): number {
-    return Math.min(this.view.clientWidth / WORLD.width, this.view.clientHeight / WORLD.height);
+    return Math.min(this.view.clientWidth / this.width, this.view.clientHeight / this.height);
   }
 
   fit(): void {
     // Em telas estreitas, aproxima o centro em vez de encolher o campo inteiro.
     const narrow = this.view.clientWidth < this.view.clientHeight;
-    this.zoom = narrow ? this.view.clientWidth / (WORLD.width * 0.74) : this.fitZoom();
-    this.x = WORLD.width / 2;
-    this.y = WORLD.height / 2;
+    this.zoom = narrow ? this.view.clientWidth / (this.width * 0.74) : this.fitZoom();
+    this.x = this.width / 2;
+    this.y = this.height / 2;
     this.fitted = true;
     this.apply();
   }
 
   zoomAt(factor: number, sx = this.view.clientWidth / 2, sy = this.view.clientHeight / 2): void {
     const before = this.zoom;
-    this.zoom = Math.max(this.fitZoom() * 0.8, Math.min(MAX_ZOOM, before * factor));
+    this.zoom = Math.max(this.fitZoom() * 0.8, Math.min(this.maxZoom, before * factor));
     const k = 1 / before - 1 / this.zoom;
     this.x += (sx - this.view.clientWidth / 2) * k;
     this.y += (sy - this.view.clientHeight / 2) * k;
@@ -90,8 +115,8 @@ export class Camera {
   }
 
   private apply(): void {
-    this.x = Math.max(0, Math.min(WORLD.width, this.x));
-    this.y = Math.max(0, Math.min(WORLD.height, this.y));
+    this.x = Math.max(0, Math.min(this.width, this.x));
+    this.y = Math.max(0, Math.min(this.height, this.y));
     this.world.scale.set(this.zoom);
     this.world.position.set(this.view.clientWidth / 2 - this.x * this.zoom, this.view.clientHeight / 2 - this.y * this.zoom);
   }

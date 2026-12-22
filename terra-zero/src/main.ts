@@ -7,7 +7,9 @@ import { loadAtlas } from "./render/atlas";
 import { Camera } from "./render/camera";
 import { UnitViews } from "./render/unitViews";
 import { BattleSim } from "./sim/battle";
-import { TICK } from "./sim/config";
+import { WarView } from "./render/warView";
+import { TICK, WORLD } from "./sim/config";
+import { WAR, WarSim } from "./sim/war";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -33,9 +35,14 @@ async function main(): Promise<void> {
   app.stage.addChild(world);
   await buildArena(ground, actors);
 
-  const views = new UnitViews(await loadAtlas(), shadows, actors, bars);
+  const textures = await loadAtlas();
+  const views = new UnitViews(textures, shadows, actors, bars);
   const camera = new Camera(world, app.canvas);
 
+  const warView = await WarView.create(textures);
+  warView.root.visible = false;
+  app.stage.addChild(warView.root);
+  let war: WarSim | null = null;
   const sound = new Sound();
   sound.suspendWhenHidden();
   const startButton = $<HTMLButtonElement>("start");
@@ -54,7 +61,16 @@ async function main(): Promise<void> {
   };
 
   function reset(): void {
-    sim = new BattleSim({ seed: (Math.random() * 2 ** 32) >>> 0, perSide: Number(size.value) });
+    const seed = (Math.random() * 2 ** 32) >>> 0;
+    const wasWar = war !== null;
+    war = size.value === "war" ? new WarSim(seed) : null;
+    // no modo guerra a arena fica vazia e parada
+    sim = new BattleSim({ seed, perSide: war ? 0 : Number(size.value) });
+    world.visible = !war;
+    warView.root.visible = !!war;
+    $("front").hidden = !war;
+    if (war) camera.setMap(warView.root, WAR.width, WAR.height, 1.4);
+    else if (wasWar) camera.setMap(world, WORLD.width, WORLD.height, 2.2);
     prev = new Float32Array(sim.units.length * 2);
     savePositions();
     running = false;
@@ -67,16 +83,17 @@ async function main(): Promise<void> {
   }
 
   function updateHud(): void {
-    const [blue, red] = sim.alive;
-    $("blue").textContent = String(blue);
-    $("red").textContent = String(red);
+    const [blue, red] = (war ?? sim).alive;
+    $("blue").textContent = blue.toLocaleString("pt-BR");
+    $("red").textContent = red.toLocaleString("pt-BR");
     $("balance").style.width = `${(blue / Math.max(1, blue + red)) * 100}%`;
   }
 
   function showResult(): void {
     const names = ["A facção Azul venceu!", "A facção Vermelha venceu!"];
-    $("result-text").textContent = sim.winner === "draw" ? "Empate!" : names[sim.winner as number];
-    $("result").dataset.winner = String(sim.winner);
+    const { winner } = war ?? sim;
+    $("result-text").textContent = winner === "draw" ? "Empate!" : names[winner as number];
+    $("result").dataset.winner = String(winner);
     $("result").hidden = false;
     startButton.textContent = "Batalha encerrada";
     startButton.disabled = true;
@@ -86,7 +103,7 @@ async function main(): Promise<void> {
 
   startButton.onclick = () => {
     sound.unlock();
-    const first = sim.tick === 0;
+    const first = (war ?? sim).tick === 0;
     running = !running;
     sound.setMusic(running);
     if (running && first) sound.play("start");
@@ -125,34 +142,57 @@ async function main(): Promise<void> {
   $("frames").onclick = () => (inspector.hidden = false);
   $("close-frames").onclick = () => (inspector.hidden = true);
 
+  // leva a câmera ao combate (ou à vanguarda) mais próximo do centro do mapa
+  $("front").onclick = () => {
+    if (!war) return;
+    const live = war.regiments.filter((r) => r.state !== "gone");
+    const fighting = live.filter((r) => r.state === "fight");
+    const from = (r: { x: number; y: number }) => Math.hypot(r.x - WAR.width / 2, r.y - WAR.height / 2);
+    const [best] = (fighting.length ? fighting : live).sort((a, b) => from(a) - from(b));
+    if (best) camera.focus(best.target && fighting.length ? (best.x + best.target.x) / 2 : best.x, best.y, 0.5);
+  };
+
   reset();
   camera.fit();
 
-  let announced: BattleSim | null = null;
+  let announced: object | null = null;
   app.ticker.add(({ deltaMS }) => {
     const dt = Math.min(deltaMS / 1000, 0.1);
     camera.update(dt);
     if (running) {
       // Depois da vitória a simulação segue um instante para os derrotados sumirem.
       accumulator += dt * speed;
-      while (accumulator >= TICK) {
-        savePositions();
-        sim.step();
-        sound.playEvents(sim.events);
-        // passos da tropa em marcha
-        if (sim.tick % 9 === 0) {
-          const walker = sim.units.find((u) => u.action === "walk");
-          if (walker) sound.play("step", walker.x);
+      const step = war ? WAR.tick : TICK;
+      while (accumulator >= step) {
+        if (war) {
+          war.step();
+        } else {
+          savePositions();
+          sim.step();
+          sound.playEvents(sim.events);
+          // passos da tropa em marcha
+          if (sim.tick % 9 === 0) {
+            const walker = sim.units.find((u) => u.action === "walk");
+            if (walker) sound.play("step", walker.x);
+          }
         }
-        accumulator -= TICK;
+        accumulator -= step;
+      }
+      if (war && war.winner === null) {
+        if (war.regiments.some((r) => r.state === "fight")) {
+          sound.play("hit");
+          if (Math.random() < 0.05) sound.play("death");
+        } else sound.play("step");
       }
       updateHud();
-      if (sim.winner !== null && announced !== sim) {
-        announced = sim;
+      const current = war ?? sim;
+      if (current.winner !== null && announced !== current) {
+        announced = current;
         showResult();
       }
     }
-    views.sync(sim.units, prev, running ? accumulator / TICK : 1);
+    if (war) warView.sync(war, running ? accumulator / WAR.tick : 1, camera.rect(), performance.now() / 1000);
+    else views.sync(sim.units, prev, running ? accumulator / TICK : 1);
     $("fps").textContent = `${Math.round(app.ticker.FPS)} fps`;
   });
 }
