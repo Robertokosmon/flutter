@@ -19,6 +19,7 @@ Controles: arrastar ou WASD/setas movem a câmera; roda do mouse ou pinça dão 
 | --- | --- |
 | `art/` | folhas de sprites originais |
 | `tools/build_arena.py` | prepara o piso e os objetos da praça |
+| `tools/build_audio.py` | converte os sons escolhidos para MP3 |
 | `tools/build_atlas.py` | recorta os 32 frames, aplica as âncoras dos pés e gera o atlas |
 | `src/sim/` | regras do combate, sem PixiJS; passo fixo de 30 Hz e aleatoriedade com semente |
 | `src/render/` | sprites, animações, arena e câmera |
@@ -38,3 +39,17 @@ Controles: arrastar ou WASD/setas movem a câmera; roda do mouse ou pinça dão 
 6. **Altura:** o recorte vermelho é cerca de 9% mais alto e foi reduzido para igualar.
 
 O piso tem 1536x1024 pixels e é ampliado para o mapa de 2400x1600, então perde um pouco de nitidez no zoom máximo.
+
+## Créditos de áudio
+
+Todos sob CC0 (domínio público), sem exigência de crédito.
+
+| Uso | Origem | Obtido em |
+| --- | --- | --- |
+| Golpes, quedas, passos | Kenney, Impact Sounds | github.com/mge372585-png/kenney-audio-packs |
+| Clique | Kenney, Interface Sounds | github.com/mge372585-png/kenney-audio-packs |
+| Movimento do bastão | Kenney, RPG Audio | github.com/Boyquotes/kenney-rpg-audio-for-godot |
+| Vinhetas de início e vitória | Kenney, Music Jingles | github.com/Boyquotes/kenney-music-jingles-for-godot |
+| Música | HydroGene, "16-bit Battle Theme I" (opengameart.org/content/16-bit-battle-theme-i) | github.com/zuujis-cc0/opengameart-music |
+
+Os repositórios do GitHub são cópias feitas por terceiros. Antes de um lançamento comercial, confirme as licenças em kenney.nl e opengameart.org.

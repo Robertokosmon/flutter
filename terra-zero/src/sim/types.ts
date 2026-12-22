@@ -24,6 +24,12 @@ export interface Unit {
   side: 1 | -1;
 }
 
+/** O que aconteceu no passo; só serve para efeitos (som), não muda a partida. */
+export interface SimEvent {
+  type: "swing" | "hit" | "spin" | "death";
+  x: number;
+}
+
 /** Entrada de uma partida. Um servidor multiplayer precisa enviar só isto. */
 export interface BattleSetup {
   seed: number;

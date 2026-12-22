@@ -1,5 +1,6 @@
 import "pixi.js/unsafe-eval";
 import { Application, Container } from "pixi.js";
+import { Sound } from "./audio";
 import { createInspector } from "./inspector";
 import { buildArena } from "./render/arena";
 import { loadAtlas } from "./render/atlas";
@@ -35,6 +36,8 @@ async function main(): Promise<void> {
   const views = new UnitViews(await loadAtlas(), shadows, actors, bars);
   const camera = new Camera(world, app.canvas);
 
+  const sound = new Sound();
+  sound.suspendWhenHidden();
   const startButton = $<HTMLButtonElement>("start");
   const size = $<HTMLSelectElement>("size");
   let sim!: BattleSim;
@@ -55,6 +58,7 @@ async function main(): Promise<void> {
     prev = new Float32Array(sim.units.length * 2);
     savePositions();
     running = false;
+    sound.setMusic(false);
     accumulator = 0;
     $("result").hidden = true;
     startButton.textContent = "Iniciar batalha";
@@ -76,10 +80,16 @@ async function main(): Promise<void> {
     $("result").hidden = false;
     startButton.textContent = "Batalha encerrada";
     startButton.disabled = true;
+    sound.setMusic(false);
+    sound.play("victory");
   }
 
   startButton.onclick = () => {
+    sound.unlock();
+    const first = sim.tick === 0;
     running = !running;
+    sound.setMusic(running);
+    if (running && first) sound.play("start");
     startButton.textContent = running ? "Pausar" : "Continuar";
   };
   $("restart").onclick = reset;
@@ -95,6 +105,21 @@ async function main(): Promise<void> {
       for (const b of speedButtons) b.setAttribute("aria-pressed", String(b === button));
     };
   }
+  const toggle = (id: string, label: string, on: boolean) => {
+    $(id).textContent = `${label}: ${on ? "sim" : "não"}`;
+    $(id).setAttribute("aria-pressed", String(on));
+  };
+  $("music").onclick = () => {
+    sound.unlock();
+    sound.toggleMusic();
+    toggle("music", "Música", sound.musicOn);
+  };
+  $("effects").onclick = () => {
+    sound.unlock();
+    sound.effectsOn = !sound.effectsOn;
+    toggle("effects", "Efeitos", sound.effectsOn);
+  };
+  document.querySelector("footer")!.addEventListener("click", () => sound.play("click"));
   const inspector = $("inspector");
   createInspector(inspector);
   $("frames").onclick = () => (inspector.hidden = false);
@@ -113,6 +138,12 @@ async function main(): Promise<void> {
       while (accumulator >= TICK) {
         savePositions();
         sim.step();
+        sound.playEvents(sim.events);
+        // passos da tropa em marcha
+        if (sim.tick % 9 === 0) {
+          const walker = sim.units.find((u) => u.action === "walk");
+          if (walker) sound.play("step", walker.x);
+        }
         accumulator -= TICK;
       }
       updateHud();

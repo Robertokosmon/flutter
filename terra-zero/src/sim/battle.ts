@@ -1,7 +1,7 @@
 import { OBSTACLES, RULES, TICK, WORLD } from "./config";
 import { Grid } from "./grid";
 import { createRng } from "./rng";
-import type { BattleSetup, Faction, Unit } from "./types";
+import type { BattleSetup, Faction, SimEvent, Unit } from "./types";
 
 const RETARGET_TICKS = 10;
 
@@ -10,6 +10,8 @@ export class BattleSim {
   readonly alive: [number, number];
   winner: Faction | "draw" | null = null;
   tick = 0;
+  /** eventos do último passo */
+  readonly events: SimEvent[] = [];
   private rng: () => number;
   private grid = new Grid();
 
@@ -56,6 +58,7 @@ export class BattleSim {
   /** Avança um passo fixo de simulação. */
   step(): void {
     this.tick++;
+    this.events.length = 0;
     this.grid.rebuild(this.units);
     // A ordem alterna a cada passo para nenhuma facção atacar sempre primeiro.
     const n = this.units.length;
@@ -93,12 +96,14 @@ export class BattleSim {
     if (u.spinCooldown === 0 && dist <= RULES.spinRadius && this.countEnemies(u, RULES.spinRadius) >= RULES.spinMinEnemies) {
       u.spinCooldown = this.range(RULES.spinCooldown);
       u.hitDone = false;
+      this.events.push({ type: "spin", x: u.x });
       return this.setAction(u, "spin");
     }
     if (dist <= RULES.attackRange) {
       this.face(u, dx, dy);
       if (u.cooldown > 0) return this.setAction(u, "idle");
       u.hitDone = false;
+      this.events.push({ type: "swing", x: u.x });
       return this.setAction(u, "attack");
     }
     this.walk(u, dx / dist, dy / dist);
@@ -136,6 +141,7 @@ export class BattleSim {
   private damage(target: Unit, amount: number, from: Unit): void {
     target.hp -= amount;
     target.hurt = RULES.hurtTime;
+    this.events.push({ type: "hit", x: target.x });
     const d = Math.hypot(target.x - from.x, target.y - from.y) || 1;
     target.x += ((target.x - from.x) / d) * RULES.knockback;
     target.y += ((target.y - from.y) / d) * RULES.knockback;
@@ -144,6 +150,7 @@ export class BattleSim {
       target.target = null;
       this.setAction(target, "dead");
       this.alive[target.faction]--;
+      this.events.push({ type: "death", x: target.x });
     }
   }
 
