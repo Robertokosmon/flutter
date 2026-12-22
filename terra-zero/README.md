@@ -18,6 +18,7 @@ Controles: arrastar ou WASD/setas movem a câmera; roda do mouse ou pinça dão 
 | Pasta | Conteúdo |
 | --- | --- |
 | `art/` | folhas de sprites originais |
+| `tools/build_arena.py` | prepara o piso e os objetos da praça |
 | `tools/build_atlas.py` | recorta os 32 frames, aplica as âncoras dos pés e gera o atlas |
 | `src/sim/` | regras do combate, sem PixiJS; passo fixo de 30 Hz e aleatoriedade com semente |
 | `src/render/` | sprites, animações, arena e câmera |
@@ -36,4 +37,4 @@ Controles: arrastar ou WASD/setas movem a câmera; roda do mouse ou pinça dão 
 5. **Dano e derrota:** não há frames próprios; são feitos com cor, achatamento, inclinação e desaparecimento.
 6. **Altura:** o recorte vermelho é cerca de 9% mais alto e foi reduzido para igualar.
 
-O cenário é desenhado por código e é um substituto provisório, não arte pintada à mão.
+O piso tem 1536x1024 pixels e é ampliado para o mapa de 2400x1600, então perde um pouco de nitidez no zoom máximo.

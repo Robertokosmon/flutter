@@ -15,7 +15,7 @@ async function main(): Promise<void> {
   const app = new Application();
   await app.init({
     resizeTo: stage,
-    background: "#4d463f",
+    background: "#6b5c4a",
     antialias: false,
     autoDensity: true,
     resolution: Math.min(devicePixelRatio, 2),
@@ -30,7 +30,7 @@ async function main(): Promise<void> {
   const bars = new Container();
   world.addChild(ground, shadows, actors, bars);
   app.stage.addChild(world);
-  buildArena(ground, actors);
+  await buildArena(ground, actors);
 
   const views = new UnitViews(await loadAtlas(), shadows, actors, bars);
   const camera = new Camera(world, app.canvas);

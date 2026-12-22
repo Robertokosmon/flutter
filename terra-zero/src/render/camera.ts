@@ -1,7 +1,7 @@
 import type { Container } from "pixi.js";
 import { WORLD } from "../sim/config";
 
-const MAX_ZOOM = 2.6;
+const MAX_ZOOM = 2.2;
 
 /** Zoom (roda, pinça) e movimentação (arrastar, WASD, setas). */
 export class Camera {

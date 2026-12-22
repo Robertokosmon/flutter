@@ -1,4 +1,4 @@
-export const WORLD = { width: 2400, height: 1500 } as const;
+export const WORLD = { width: 2400, height: 1600 } as const;
 export const TICK = 1 / 30;
 
 export const RULES = {
@@ -23,26 +23,31 @@ export const RULES = {
 } as const;
 
 export interface Obstacle {
-  kind: "fountain" | "bandstand" | "wreck" | "rubble" | "palm";
+  kind: "fountain" | "bandstand" | "wreck" | "rubble" | "palm" | "bench";
   x: number;
   y: number;
+  /** meia largura da base */
   r: number;
+  /** profundidade da base em relação à largura (a câmera inclinada achata o círculo) */
+  flat: number;
+  /** espelha o desenho */
+  flip?: boolean;
 }
 
-/** Praça abandonada: chafariz seco no centro, coreto, palmeiras e sucata. */
+const pair = (kind: Obstacle["kind"], x: number, y: number, r: number, flat: number): Obstacle[] => [
+  { kind, x, y, r, flat },
+  { kind, x: WORLD.width - x, y, r, flat, flip: true },
+];
+
+/** Praça abandonada, simétrica para nenhum lado levar vantagem. */
 export const OBSTACLES: readonly Obstacle[] = [
-  { kind: "fountain", x: 1200, y: 750, r: 92 },
-  { kind: "bandstand", x: 1200, y: 290, r: 80 },
-  { kind: "wreck", x: 950, y: 1150, r: 52 },
-  { kind: "wreck", x: 1460, y: 1185, r: 52 },
-  { kind: "rubble", x: 900, y: 430, r: 42 },
-  { kind: "rubble", x: 1520, y: 470, r: 42 },
-  { kind: "palm", x: 560, y: 190, r: 18 },
-  { kind: "palm", x: 820, y: 190, r: 18 },
-  { kind: "palm", x: 1580, y: 190, r: 18 },
-  { kind: "palm", x: 1840, y: 190, r: 18 },
-  { kind: "palm", x: 560, y: 1330, r: 18 },
-  { kind: "palm", x: 820, y: 1330, r: 18 },
-  { kind: "palm", x: 1580, y: 1330, r: 18 },
-  { kind: "palm", x: 1840, y: 1330, r: 18 },
+  { kind: "fountain", x: 1200, y: 830, r: 105, flat: 0.65 },
+  { kind: "bandstand", x: 1200, y: 340, r: 112, flat: 0.62 },
+  ...pair("wreck", 910, 1310, 74, 0.6),
+  ...pair("rubble", 890, 510, 62, 0.6),
+  ...pair("bench", 850, 1050, 42, 0.5),
+  ...pair("palm", 520, 270, 18, 0.7),
+  ...pair("palm", 830, 270, 18, 0.7),
+  ...pair("palm", 520, 1480, 18, 0.7),
+  ...pair("palm", 830, 1480, 18, 0.7),
 ];

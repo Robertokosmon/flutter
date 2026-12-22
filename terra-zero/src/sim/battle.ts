@@ -167,7 +167,7 @@ export class BattleSim {
     // Contorna obstáculos deslizando pela tangente quando eles estão à frente.
     for (const o of OBSTACLES) {
       const ox = o.x - u.x;
-      const oy = o.y - u.y;
+      const oy = (o.y - u.y) / o.flat;
       const d = Math.hypot(ox, oy);
       if (d > o.r + 55 || ox * dirX + oy * dirY <= 0) continue;
       const cross = dirX * oy - dirY * ox;
@@ -200,16 +200,16 @@ export class BattleSim {
     });
     for (const o of OBSTACLES) {
       const dx = u.x - o.x;
-      const dy = u.y - o.y;
+      const dy = (u.y - o.y) / o.flat;
       const d = Math.hypot(dx, dy);
       const limit = o.r + RULES.radius;
       if (d < limit && d > 0) {
         u.x = o.x + (dx / d) * limit;
-        u.y = o.y + (dy / d) * limit;
+        u.y = o.y + (dy / d) * limit * o.flat;
       }
     }
-    u.x = Math.max(30, Math.min(WORLD.width - 30, u.x));
-    u.y = Math.max(60, Math.min(WORLD.height - 20, u.y));
+    u.x = Math.max(80, Math.min(WORLD.width - 80, u.x));
+    u.y = Math.max(110, Math.min(WORLD.height - 70, u.y));
   }
 
   private countEnemies(u: Unit, radius: number): number {
