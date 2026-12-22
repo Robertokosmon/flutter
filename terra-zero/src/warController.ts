@@ -4,7 +4,7 @@ import type { FromWorker, ToWorker } from "./sim/horde.worker";
 
 /** Conversa com o worker: pede um passo por vez e guarda o último retrato recebido. */
 export class War {
-  cells = new Uint16Array(HORDE.columns * HORDE.rows);
+  cells = new Uint32Array(HORDE.columns * HORDE.rows);
   ready = false;
   tick = 0;
   alive: [number, number] = [HORDE.perSide, HORDE.perSide];
@@ -30,7 +30,7 @@ export class War {
 
   private receive(data: FromWorker): void {
     const previous = this.cells.buffer as ArrayBuffer;
-    this.cells = new Uint16Array(data.buffer);
+    this.cells = new Uint32Array(data.buffer);
     this.spare = previous;
     const now = performance.now();
     if (this.tick > 0) this.interval = Math.min(500, now - this.arrived);

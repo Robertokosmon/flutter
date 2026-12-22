@@ -17,7 +17,7 @@ onmessage = ({ data }: MessageEvent<ToWorker>) => {
   if (data.type === "new") horde = new Horde(data.seed);
   else horde?.step();
   if (!horde) return;
-  horde.snapshot(new Uint16Array(data.buffer));
+  horde.snapshot(new Uint32Array(data.buffer));
   const reply: FromWorker = { buffer: data.buffer, tick: horde.tick, alive: horde.alive, winner: horde.winner, fighting: horde.fighting };
   postMessage(reply, { transfer: [data.buffer] });
 };

@@ -74,7 +74,9 @@ async function main(): Promise<void> {
     if (war) {
       // o retrato anterior não pode ficar na tela enquanto a nova tropa é montada
       hordeView.update(war.cells);
-      camera.setMap(hordeView.root, MAP.width, MAP.height, 1.6);
+      camera.setMap(hordeView.root, MAP.width, MAP.height, 2.2);
+      // começa na mesma distância da batalha da praça, de frente para a linha de combate
+      camera.focus(MAP.width / 2, MAP.height / 2, Math.max(0.42, Math.min(0.6, stage.clientWidth / 2400)));
     }
     else if (wasWar) camera.setMap(world, WORLD.width, WORLD.height, 2.2);
     prev = new Float32Array(sim.units.length * 2);
@@ -166,7 +168,7 @@ async function main(): Promise<void> {
     for (let i = 0; i < war.cells.length; i++) {
       const c = war.cells[i];
       if (!c) continue;
-      const fighting = ((c >> 2) & 3) === 2;
+      const fighting = ((c >> 2) & 7) === 2;
       const score = Math.abs((i % columns) - columns / 2) + Math.abs(((i / columns) | 0) - rows / 2) / 4 + (fighting ? 0 : 10_000);
       if (score < bestScore) {
         best = i;
@@ -180,17 +182,12 @@ async function main(): Promise<void> {
   camera.fit();
 
   let announced: object | null = null;
+  let heard = 0;
   app.ticker.add(({ deltaMS }) => {
     const dt = Math.min(deltaMS / 1000, 0.1);
     camera.update(dt);
     if (running && war) {
       war.advance(dt * speed);
-      if (war.winner === null) {
-        if (war.fighting > 0) {
-          sound.play("hit");
-          if (Math.random() < 0.05) sound.play("death");
-        } else sound.play("step");
-      }
     } else if (running) {
       // Depois da vitória a simulação segue um instante para os derrotados sumirem.
       accumulator += dt * speed;
@@ -214,7 +211,12 @@ async function main(): Promise<void> {
         showResult();
       }
     }
-    if (war) hordeView.draw(war.cells, running ? war.alpha : 1, camera.rect(), performance.now() / 1000);
+    if (war) {
+      const events = hordeView.draw(war.cells, running ? war.alpha : 0, camera.rect(), war.tick !== heard);
+      heard = war.tick;
+      // no máximo alguns de cada tipo por passo; o áudio já limita a repetição
+      sound.playEvents(events.sort(() => Math.random() - 0.5).slice(0, 12));
+    }
     else views.sync(sim.units, prev, running ? accumulator / TICK : 1);
     $("fps").textContent = `${Math.round(app.ticker.FPS)} fps`;
   });

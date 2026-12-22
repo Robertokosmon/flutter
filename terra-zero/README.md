@@ -27,7 +27,9 @@ Controles: arrastar ou WASD/setas movem a câmera; roda do mouse ou pinça dão 
 
 ## Guerra com 1 milhão de soldados
 
-Na opção **Tropas > Guerra: 1 milhão**, cada um dos 1.000.000 de soldados é individual (`src/sim/horde.ts`): tem posição e vida próprias, golpeia um vizinho inimigo ou avança. A simulação roda num Web Worker. De longe cada soldado é um ponto; aproximando, vira o personagem. As regras são mais simples que as da praça (2 golpes para cair, sem giro). O mapa é inspirado em Campinas, não é cartografia real.
+Na opção **Tropas > Guerra: 1 milhão**, cada um dos 1.000.000 de soldados é individual (`src/sim/horde.ts`) e segue as mesmas regras da batalha da praça: 100 de vida, golpe, golpe giratório, reação ao dano, queda e a mesma velocidade. De perto são desenhados com o mesmo código (`unitViews.ts`), com barra de vida, sobre o mesmo piso e com os mesmos objetos. De longe, cada soldado é um ponto. A simulação roda num Web Worker.
+
+Diferenças que restam: os soldados andam de célula em célula, e o alcance é o das oito células vizinhas. Por causa da escala, a guerra inteira é longa: depois de 15 minutos em 1x ainda restam cerca de 290 mil de cada lado. O 4x fica limitado pelo tempo de cálculo de cada passo (cerca de 2x nos testes).
 
 ## Multiplayer no futuro
 

@@ -1,14 +1,15 @@
-import { Container, Graphics, Sprite, Texture, TilingSprite } from "pixi.js";
+import { Container, Sprite, Texture, TilingSprite } from "pixi.js";
 import groundUrl from "../assets/arena/ground.jpg";
-import oakUrl from "../assets/arena/oak.webp";
-import treeUrl from "../assets/arena/tree.webp";
-import { ACTION, DX, DY, HORDE, TERRAIN } from "../sim/horde";
+import { ACTION, decode, DX, DY, FACING, HORDE, PROPS } from "../sim/horde";
+import type { SimEvent, Unit } from "../sim/types";
+import { loadProps, PROP_SIZES } from "./arena";
+import { UnitViews } from "./unitViews";
 import { createRng } from "../sim/rng";
 
 export const MAP = { width: HORDE.columns * HORDE.cell, height: HORDE.rows * HORDE.cell } as const;
 /** a partir deste zoom os pontos viram personagens */
-export const SOLDIER_ZOOM = 0.27;
-const MAX_SPRITES = 12_000;
+export const SOLDIER_ZOOM = 0.36;
+const MAX_UNITS = 9000;
 /** cores em ABGR, por facção: marchando, golpeando */
 const COLORS = [
   [0xffff6b3d, 0xffffc4a8],
@@ -28,13 +29,6 @@ function canvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContex
   c.width = w;
   c.height = h;
   return [c, c.getContext("2d")!];
-}
-
-async function image(url: string): Promise<HTMLImageElement> {
-  const element = new Image();
-  element.src = url;
-  await element.decode();
-  return element;
 }
 
 /** Mapa estratégico estilizado, inspirado em Campinas (não é cartografia real). */
@@ -70,13 +64,6 @@ function paintMap(): HTMLCanvasElement {
     [0, 1020, 600, 800, 1000, 600, 1400, 400, 2000, 180],
   ]) road(p, 18, "#77706a");
   road([0, 40, 700, 25, 1300, 55, 2000, 30], 22, "#5f5a56"); // rodovia
-  // lagoas e bosques: os mesmos obstáculos da simulação
-  for (const t of TERRAIN) {
-    g.fillStyle = t.kind === "water" ? "#5f8792" : "#5c7339";
-    g.beginPath();
-    g.ellipse(t.x, t.y, t.rx, t.ry, 0, 0, 7);
-    g.fill();
-  }
   g.font = "bold 30px system-ui, sans-serif";
   g.textAlign = "center";
   g.lineWidth = 6;
@@ -114,53 +101,34 @@ async function groundTile(): Promise<HTMLCanvasElement> {
   return c;
 }
 
-/** Lagoas e bosques desenhados sobre o piso, visíveis de perto. */
-async function terrainLayer(): Promise<Container> {
-  const layer = new Container();
-  const trees = [Texture.from(await image(oakUrl)), Texture.from(await image(treeUrl))];
-  const rng = createRng(11);
-  for (const t of TERRAIN) {
-    const [x, y, rx, ry] = [t.x, t.y, t.rx, t.ry].map((v) => v * HORDE.cell);
-    const shape = new Graphics().ellipse(x, y, rx, ry);
-    if (t.kind === "water") shape.fill(0x5f8792).stroke({ width: 90, color: 0xb9a98a });
-    else shape.fill({ color: 0x6f8748, alpha: 0.9 });
-    layer.addChild(shape);
-    if (t.kind !== "wood") continue;
-    const spots = Array.from({ length: 140 }, () => {
-      const angle = rng() * Math.PI * 2;
-      const radius = Math.sqrt(rng()) * 0.92;
-      return { x: x + Math.cos(angle) * radius * rx, y: y + Math.sin(angle) * radius * ry };
-    }).sort((a, b) => a.y - b.y);
-    for (const spot of spots) {
-      const tree = new Sprite(trees[rng() < 0.7 ? 0 : 1]);
-      tree.anchor.set(0.5, 0.92);
-      tree.scale.set((300 + rng() * 160) / tree.texture.width);
-      tree.position.set(spot.x, spot.y);
-      layer.addChild(tree);
-    }
-  }
-  return layer;
-}
+type Visible = Unit;
 
 export class HordeView {
   readonly root = new Container();
   private floor!: TilingSprite;
-  private terrain!: Container;
   private dots: Sprite;
-  private soldiers = new Container();
-  private sprites: Sprite[] = [];
-  private used = 0;
+  private shadows = new Container();
+  private actors = new Container({ sortableChildren: true });
+  private bars = new Container();
+  private views: UnitViews;
+  private props: Sprite[] = [];
+  private propTextures!: Map<string, Texture>;
+  /** unidades visíveis, reaproveitadas entre os quadros */
+  private units: Visible[] = [];
+  private pool: Visible[] = [];
+  private positions = new Float32Array(MAX_UNITS * 2);
   private pixels: ImageData;
   private colors: Uint32Array;
   private dotContext: CanvasRenderingContext2D;
 
-  private constructor(private textures: Map<string, Texture>) {
+  private constructor(textures: Map<string, Texture>) {
     const [c, g] = canvas(HORDE.columns, HORDE.rows);
     this.dotContext = g;
     this.pixels = g.createImageData(HORDE.columns, HORDE.rows);
     this.colors = new Uint32Array(this.pixels.data.buffer);
     this.dots = new Sprite(Texture.from(c));
     this.dots.scale.set(HORDE.cell);
+    this.views = new UnitViews(textures, this.shadows, this.actors, this.bars);
   }
 
   static async create(textures: Map<string, Texture>): Promise<HordeView> {
@@ -168,79 +136,115 @@ export class HordeView {
     const map = new Sprite(Texture.from(paintMap()));
     map.setSize(MAP.width, MAP.height);
     view.floor = new TilingSprite({ texture: Texture.from(await groundTile()), width: MAP.width, height: MAP.height });
-    view.floor.tileScale.set(1.5);
-    view.terrain = await terrainLayer();
-    view.root.addChild(map, view.floor, view.terrain, view.dots, view.soldiers);
+    view.floor.tileScale.set(1.5625);
+    view.propTextures = await loadProps();
+    view.root.addChild(map, view.floor, view.dots, view.shadows, view.actors, view.bars);
     return view;
   }
 
-  /** Um ponto por soldado. Chamado só quando chega um retrato novo. */
-  update(cells: Uint16Array): void {
+  /** Um ponto por soldado, para a visão de longe. */
+  update(cells: Uint32Array): void {
     const colors = this.colors;
     for (let i = 0; i < cells.length; i++) {
       const c = cells[i];
-      colors[i] = c === 0 ? 0 : COLORS[(c & 3) - 1][((c >> 2) & 3) === ACTION.attack ? 1 : 0];
+      const action = (c >> 2) & 7;
+      colors[i] = c === 0 || action === ACTION.dead ? 0 : COLORS[(c & 3) - 1][action === ACTION.attack || action === ACTION.spin ? 1 : 0];
     }
     this.dotContext.putImageData(this.pixels, 0, 0);
     this.dots.texture.source.update();
   }
 
-  /** `alpha` vai de 0 a 1 entre um passo e o próximo, para o movimento ficar suave. */
-  draw(cells: Uint16Array, alpha: number, rect: ViewRect, time: number): void {
+  /**
+   * `alpha` vai de 0 a 1 entre um passo e o próximo.
+   * Devolve os sons do que está acontecendo na tela quando chega um passo novo.
+   */
+  draw(cells: Uint32Array, alpha: number, rect: ViewRect, fresh: boolean): SimEvent[] {
     const close = rect.zoom >= SOLDIER_ZOOM;
     this.floor.alpha = Math.max(0, Math.min(1, (rect.zoom - 0.1) / 0.17));
     this.floor.visible = this.floor.alpha > 0;
-    this.terrain.visible = close;
-    this.soldiers.visible = close;
     this.dots.visible = !close;
-    this.used = 0;
-    if (close) this.drawSoldiers(cells, alpha, rect, time);
-    for (let i = this.used; i < this.sprites.length; i++) this.sprites[i].visible = false;
+    this.shadows.visible = this.actors.visible = this.bars.visible = close;
+    if (!close) return [];
+    const events = this.collect(cells, alpha, rect, fresh);
+    this.views.sync(this.units, this.positions, 1);
+    this.drawProps(rect);
+    return events;
   }
 
-  private drawSoldiers(cells: Uint16Array, alpha: number, rect: ViewRect, time: number): void {
-    const { cell, columns, rows } = HORDE;
+  /** Monta, a partir do retrato, os soldados visíveis no mesmo formato da batalha da praça. */
+  private collect(cells: Uint32Array, alpha: number, rect: ViewRect, fresh: boolean): SimEvent[] {
+    const { cell, columns, rows, tick, stepTicks } = HORDE;
     const x0 = Math.max(0, Math.floor(rect.x0 / cell) - 1);
     const x1 = Math.min(columns - 1, Math.ceil(rect.x1 / cell) + 1);
     const y0 = Math.max(0, Math.floor(rect.y0 / cell) - 1);
     const y1 = Math.min(rows - 1, Math.ceil(rect.y1 / cell) + 2);
-    // linha por linha, de cima para baixo: quem está à frente cobre quem está atrás
+    const events: SimEvent[] = [];
+    this.units.length = 0;
     for (let y = y0; y <= y1; y++) {
       for (let x = x0; x <= x1; x++) {
         const c = cells[y * columns + x];
         if (!c) continue;
-        if (this.used >= MAX_SPRITES) return;
-        const side = (c & 3) - 1;
-        const action = (c >> 2) & 3;
-        const moved = (c >> 4) & 15;
-        const phase = (c >> 8) & 7;
-        const offset = x * 7 + y * 13;
-        let frame = "attack0";
-        if (action === ACTION.walk) frame = `walk${Math.floor(time * 8 + phase) % 4}`;
-        else if (action === ACTION.attack) frame = `attack${Math.floor(time * 6 + phase * 0.6) % 4}`;
-        const texture = this.textures.get(`${side === 0 ? "blue" : "red"}/${frame}`)!;
-        const s = this.sprite();
-        s.texture = texture;
-        s.anchor.set(texture.defaultAnchor!.x, texture.defaultAnchor!.y);
-        s.scale.set(side === 0 ? 0.36 : -0.36, 0.36);
-        const back = moved ? (1 - alpha) * cell : 0;
-        s.position.set(
-          (x + 0.5) * cell - (moved ? DX[moved - 1] * back : 0) + (offset % 5) - 2,
-          (y + 0.8) * cell - (moved ? DY[moved - 1] * back : 0),
-        );
+        const n = this.units.length;
+        if (n >= MAX_UNITS) return events;
+        const s = decode(c);
+        const u = (this.pool[n] ??= {
+          id: 0, faction: 0, x: 0, y: 0, hp: 0, action: "idle", time: 0, facing: "right", turning: 0,
+          hurt: 0, cooldown: 0, spinCooldown: 0, target: null, hitDone: false, side: 1,
+        });
+        u.id = s.phase;
+        u.faction = s.side as 0 | 1;
+        u.action = s.action === ACTION.walk ? "walk" : s.action === ACTION.attack ? "attack" : s.action === ACTION.spin ? "spin" : s.action === ACTION.dead ? "dead" : "idle";
+        u.time = (s.time + alpha) * tick;
+        u.facing = FACING[s.facing];
+        u.turning = s.turning;
+        u.hurt = s.hurt;
+        u.hp = s.hp;
+        let px = (x + 0.5) * cell + ((x * 7 + y * 13) % 7) - 3;
+        let py = (y + 0.5) * cell + ((x * 5 + y * 3) % 5) - 2;
+        if (s.action === ACTION.walk && s.moved) {
+          const d = s.moved - 1;
+          const back = 1 - Math.min(1, (s.time + alpha) / stepTicks[d & 1]);
+          px -= DX[d] * back * cell;
+          py -= DY[d] * back * cell;
+          u.time += s.phase * 0.13;
+        }
+        u.x = px;
+        u.y = py;
+        this.positions[n * 2] = px;
+        this.positions[n * 2 + 1] = py;
+        this.units.push(u);
+        if (fresh && s.time === 0 && s.action === ACTION.attack) events.push({ type: "swing", x: px });
+        if (fresh && s.time === 0 && s.action === ACTION.spin) events.push({ type: "spin", x: px });
+        if (fresh && s.hurt) events.push({ type: "hit", x: px });
+        if (fresh && s.time === 0 && s.action === ACTION.dead) events.push({ type: "death", x: px });
       }
     }
+    return events;
   }
 
-  private sprite(): Sprite {
-    let s = this.sprites[this.used];
-    if (!s) {
-      s = new Sprite();
-      this.sprites.push(s);
-      this.soldiers.addChild(s);
+  private drawProps(rect: ViewRect): void {
+    const { cell } = HORDE;
+    let used = 0;
+    for (const p of PROPS) {
+      const x = (p.x + 0.5) * cell;
+      const y = (p.y + 0.5) * cell;
+      if (x < rect.x0 - 200 || x > rect.x1 + 200 || y < rect.y0 - 100 || y > rect.y1 + 400) continue;
+      let sprite = this.props[used];
+      if (!sprite) {
+        sprite = new Sprite();
+        this.props.push(sprite);
+        this.actors.addChild(sprite);
+      }
+      used++;
+      const [width, anchorY] = PROP_SIZES[p.kind];
+      sprite.texture = this.propTextures.get(p.kind)!;
+      sprite.anchor.set(0.5, anchorY);
+      const scale = width / sprite.texture.width;
+      sprite.scale.set(p.flip ? -scale : scale, scale);
+      sprite.position.set(x, y);
+      sprite.zIndex = y;
+      sprite.visible = true;
     }
-    this.used++;
-    s.visible = true;
-    return s;
+    for (let i = used; i < this.props.length; i++) this.props[i].visible = false;
   }
 }
