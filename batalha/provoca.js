@@ -34,9 +34,9 @@ export const FRASES = { // {r} vira a cor de quem fala em seguida (ou do rival)
     ['Tropa, em fila!', 'De 3 em 3!', 'A minha é melhor!', 'Quero ver!'], ['Quem cai primeiro?', 'O {r}!', 'Cai nada!', 'Caem os três!'], ['Trouxe a escada?', 'Trouxe o machado!', 'Trouxe fogo!', 'Trouxe pena!'], ['Essa torre é minha!', 'Por enquanto!', 'Já era!', 'Silêncio, tropa!'],
   ],
   campo: [
-    ['A estrada é minha!', 'Só até a praça!', 'Minha tropa já saiu!', 'Vai voltar correndo!'], ['Marchem, homens!', 'Venham, venham!', 'Vou pelo bosque!', 'Vai se perder!'], ['O caminho é longo!', 'A queda é rápida!', 'Leva um lanche!', 'Levo a sua torre!'],
-    ['Vou cercar o {r}!', 'Quero ver chegar!', 'Chego primeiro!', 'Chega cansado!'], ['Esse mapa é meu!', 'Inteiro? Nunca!', 'Metade é minha!', 'Fico com o resto!'], ['Minha guarda não dorme!', 'A minha nem pisca!', 'A minha ronca!', 'Percebi, {r}!'],
-    ['Fechem os portões!', 'Eu entro pela janela!', 'Aqui ninguém entra!', 'Já estou na porta!'], ['Quem sai de casa?', 'Eu saio!', 'Eu também!', 'Então eu defendo!'],
+    ['O círculo é meu!', 'Cabe a minha tropa!', 'E a minha também!', 'Vai ficar apertado!'], ['A catapulta é minha!', 'Só se eu deixar!', 'Já escolhi o alvo!', 'Tomara que erre!'], ['Quem manda no meio?', 'Eu mando!', 'Eu também!', 'Vamos ver, então!'],
+    ['Ninguém me empurra!', 'Quer apostar?', 'Eu empurro os dois!', 'Venham, venham!'], ['Cuidado com a pedra!', 'Pedra em quem?', 'Na sua torre, {r}!', 'Na minha não!'], ['Trouxe quantos?', 'Mais que você!', 'Eu trouxe todos!', 'Vai voltar sozinho!'],
+    ['Entrou, não sai mais!', 'Saio só vencendo!', 'Vai sair voando!', 'Quero ver, {r}!'], ['Sem flecha, sem magia!', 'Só no braço!', 'Do jeito que eu gosto!', 'Então vem, {r}!'],
   ],
   pontes: [
     ['Essa ponte é minha!', 'Então vem buscar!'], ['Sua torre cai hoje!', 'A sua cai primeiro!'], ['Trouxe barco, {r}?', 'Vou pela ponte mesmo!'], ['Ninguém atravessa!', 'Já estou do seu lado!'], ['Guardas, atenção!', 'Tropa, derruba tudo!'],

@@ -55,13 +55,16 @@ export class SimTorres extends SimGuerra {
   torre(h, dt) {
     h.treme = Math.max(0, h.treme - dt * 5); h.st += dt; if (!h.vivo || this.over !== null) return;
     if (h.state === 'especial') { if (!h.soltou && h.st > CENA.solta) this.soltar(h); if (h.st > CENA.fim) this.setState(h, 'anda'); return; }
-    if ((h.leva -= dt) <= 0 && this.vivos[h.team] + h.fila.length + this.K.leva > this.K.limite) h.leva = 0; else if (h.leva <= 0) { // campo cheio: espera caber a leva inteira
-      h.leva += this.K.cada * conta.pow(this.K.reforco, this.kills[h.team]); if (!h.rumo?.vivo || h.teima-- <= 0) { h.rumo = this.escolher(h.team); h.teima = this.K.teima - 1; } const { rumo } = h; for (let i = 0; i < this.K.leva; i++) h.fila.push({ t: i * this.K.passo, classe: TIPOS[Math.floor(this.r() * TIPOS.length)], rumo }); this.emit('leva', { x: h.tx, y: h.ty, team: h.team }); }
-    for (const f of h.fila) f.t -= dt; while (h.fila[0]?.t <= 0) { this.nascer(h, h.fila.shift()); }
+    this.levas(h, dt);
     const perto = this.soldados.filter((s) => s.vivo && s.team !== h.team && this.ate(s, h) < this.K.golpe.raio - 60).length; if (h.poder >= 100) { h.cheio += dt; if (perto >= (h.cheio > 3 ? 2 : this.K.golpe.alvos) && !this.torres.some((o) => o.state === 'especial')) { this.setState(h, 'especial'); h.poder = 0; h.soltou = false; this.freeze = Math.max(this.freeze, CENA.carga); this.emit('especial', { x: h.tx, y: h.ty, team: h.team }); return; } }
     if (h.state === 'ataque') { if (!h.deu && h.st > GUERRA.golpe) { h.deu = true; const a = h.mira; if (a.vivo) this.tiros.push({ fogo: true, heroi: true, team: h.team, x0: h.x + h.face * 30, y0: h.y - 70, x1: a.x + a.vx * 0.3, y1: a.y + a.vy * 0.3, t: 0, dur: 0.4, alto: 26 }); this.emit('bola', { x: h.x, y: h.y, team: h.team }); } if (h.st > 0.42) this.setState(h, 'anda'); return; }
     if ((h.cd -= dt) > 0) return; let best = null, bs = this.K.alcance; for (const s of this.soldados) if (s.vivo && s.team !== h.team) { const d = this.ate(s, h); if (d < bs) { bs = d; best = s; } }
     if (best) { h.mira = best; h.deu = false; h.cd = this.K.cad * this.rand(0.9, 1.15); h.aim = conta.atan2(best.y - h.y, best.x - h.x); h.face = best.x > h.x ? 1 : -1; this.setState(h, 'ataque'); }
+  }
+  levas(h, dt) { // solta a tropa
+    const { tipos = TIPOS } = this.K; if ((h.leva -= dt) <= 0 && this.vivos[h.team] + h.fila.length + this.K.leva > this.K.limite) h.leva = 0; else if (h.leva <= 0) { // campo cheio: espera caber a leva inteira
+      h.leva += this.K.cada * conta.pow(this.K.reforco, this.kills[h.team]); if (!h.rumo?.vivo || h.teima-- <= 0) { h.rumo = this.escolher(h.team); h.teima = this.K.teima - 1; } const { rumo } = h; for (let i = 0; i < this.K.leva; i++) h.fila.push({ t: i * this.K.passo, classe: tipos[Math.floor(this.r() * tipos.length)], rumo }); this.emit('leva', { x: h.tx, y: h.ty, team: h.team }); }
+    for (const f of h.fila) f.t -= dt; while (h.fila[0]?.t <= 0) { this.nascer(h, h.fila.shift()); }
   }
   soltar(h) {
     const G = this.K.golpe; h.soltou = true; this.slow = Math.max(this.slow, 16); this.emit('solta', { x: h.tx, y: h.ty, team: h.team, raio: G.raio }); this.paint(h.tx, h.ty, G.raio * 0.8, h.team);
