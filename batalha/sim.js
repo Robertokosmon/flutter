@@ -1,9 +1,13 @@
 // Simulação da batalha. Só regras: não desenha nada e é 100% determinística (mesma seed = mesma luta).
 import { especial, acumula } from './especial.js';
 import { avisar } from './provoca.js';
-export const W = 1080, H = 1920, FPS = 60;
-export const ARENA = { x: 45, y: 330, w: 990, h: 1170 };
-export const CELL = 30, COLS = 33, ROWS = 39;
+export const FPS = 60, CELL = 30;
+// O tamanho do quadro muda com o formato: em pé (TikTok, Reels, Shorts) ou deitado (YouTube). Quem importa sempre lê o valor de agora.
+export let W, H, ARENA, COLS, ROWS, DEITADO;
+export function formato(deitado = false) {
+  DEITADO = deitado; [W, H] = deitado ? [1920, 1080] : [1080, 1920]; ARENA = deitado ? { x: 45, y: 300, w: 1830, h: 750 } : { x: 45, y: 330, w: 990, h: 1170 }; COLS = ARENA.w / CELL; ROWS = ARENA.h / CELL;
+}
+formato();
 
 // Tudo que vale a pena ajustar para mudar o ritmo da luta está aqui.
 export const RULES = {
@@ -33,24 +37,24 @@ const angDiff = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)))
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 export class Sim {
-  constructor(seed) {
-    this.r = rng(seed); this.modo = 'arena';
+  constructor(seed, par = null) { // par: as duas cores pedidas (nas séries de rounds elas não mudam); sem par, a luta sorteia
+    this.r = rng(seed); this.pedido = par; this.modo = 'arena';
     this.frame = 0; this.t = 0; this.freeze = 0; this.slow = 0;
     this.events = []; this.over = null; this.overFrames = 0; this.waves = [];
     const { x, y, w, h } = ARENA;
     // cada luta começa com as cores em cantos sorteados e com outro par de rivais
-    const L = (this.lugar = this.lugares());
+    const L = (this.lugar = this.lugares()); if (par) par.forEach((t, i) => { const j = L.indexOf(t); [L[i], L[j]] = [L[j], L[i]]; });
     this.rival = null; this.duplas();
     // roda em volta do centro com ângulo sorteado: às vezes cantos, às vezes cruz, às vezes torta
-    const giro = this.r() * Math.PI / 2, px = [], py = [];
-    for (let k = 0; k < 4; k++) { const a = giro + (k * Math.PI) / 2; px.push(x + w / 2 + clamp(Math.cos(a) * 488, -350, 350)); py.push(y + h / 2 + 30 + clamp(Math.sin(a) * 610, -425, 425)); }
+    const giro = DEITADO ? 0.3 + this.r() * 0.95 : this.r() * Math.PI / 2, px = [], py = [];
+    for (let k = 0; k < 4; k++) { const a = giro + (k * Math.PI) / 2; const [ex, ey, lx, ly] = DEITADO ? [900, 340, 640, 235] : [488, 610, 350, 425]; px.push(x + w / 2 + clamp(Math.cos(a) * ex, -lx, lx)); py.push(y + h / 2 + 30 + clamp(Math.sin(a) * ey, -ly, ly)); }
     this.warriors = [0, 1, 2, 3].map((i) => ({
-      kind: 'warrior', team: i, x: px[L[i]], y: py[L[i]], vx: 0, vy: 0, hp: RULES.hp, aim: px[L[i]] > 540 ? Math.PI : 0, face: px[L[i]] > 540 ? -1 : 1,
+      kind: 'warrior', team: i, x: px[L[i]], y: py[L[i]], vx: 0, vy: 0, hp: RULES.hp, aim: px[L[i]] > W / 2 ? Math.PI : 0, face: px[L[i]] > W / 2 ? -1 : 1,
       state: 'run', st: 0, cd: 0, chargeCd: 0.2 + this.r() * 0.3, target: null, retarget: 0, big: 0, fury: 0, shield: 0,
       walk: this.r() * 6, hurt: 0, radius: 44, blockDelay: 0, poder: 0, strafe: this.r() < 0.5 ? 1 : -1, alive: true,
     }));
     this.squires = [0, 1, 2, 3].map((i) => ({
-      kind: 'squire', team: i, x: px[L[i]] + (px[L[i]] > 540 ? 80 : -80), y: py[L[i]] + 60, vx: 0, vy: 0, face: px[L[i]] > 540 ? -1 : 1,
+      kind: 'squire', team: i, x: px[L[i]] + (px[L[i]] > W / 2 ? 80 : -80), y: py[L[i]] + 60, vx: 0, vy: 0, face: px[L[i]] > W / 2 ? -1 : 1,
       down: 0, safe: 0, carry: null, walk: 0, radius: 26, alive: true, fade: 1,
     }));
     this.warriors.forEach((w, i) => { w.target = this.warriors[this.rival[i]]; w.retarget = 99; });
@@ -115,7 +119,7 @@ export class Sim {
         return this.cells[r * COLS + c] === v.from;
       });
     }
-    this.waves = this.waves.filter((v) => v.r < 1700);
+    this.waves = this.waves.filter((v) => v.r < (DEITADO ? 2100 : 1700));
   }
 
   pickTarget(w) {
@@ -387,7 +391,7 @@ export class Sim {
   move(e, dt) {
     e.x += e.vx * dt; e.y += e.vy * dt; e.walk += Math.hypot(e.vx, e.vy) * dt * 0.034;
     const m = e.radius, { x, y, w, h } = ARENA;
-    const top = e.kind === 'warrior' ? 105 : e.kind === 'demon' ? -40 : 60;
+    const top = e.kind === 'warrior' ? 105 : e.kind === 'demon' ? (DEITADO ? 110 : -40) : 60;
     if (e.x < x + m) { e.x = x + m; e.vx = Math.abs(e.vx) * 0.4; } if (e.x > x + w - m) { e.x = x + w - m; e.vx = -Math.abs(e.vx) * 0.4; }
     e.y = clamp(e.y, y + top, y + h - 14);
   }

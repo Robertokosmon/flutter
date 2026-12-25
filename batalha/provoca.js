@@ -1,6 +1,8 @@
 // Antes da luta: os heróis aparecem nos cantos, se provocam e gritam. Tempos em segundos desde o começo do vídeo.
 // lugares: [lado (1 esquerda, -1 direita), base do retrato, altura da fala]. dura: quanto isso atrasa a luta.
+import { W, DEITADO } from './sim.js';
 const DOIS = [[1, 882, 800], [-1, 1186, 1010]];
+const LARGO = { 2: [[1, 880, 700], [-1, 880, 830]], 4: [[1, 640, 490], [-1, 640, 600], [1, 980, 830], [-1, 980, 940]] }; // no vídeo deitado, um time de cada lado
 export const ABERTURA = {
   arena: { dura: 3.6, heroi: [0.9, 1.35, 1.8, 2.25], some: 3, grito: [3.05], lugares: [[1, 680, 575], [-1, 930, 825], [1, 1180, 1075], [-1, 1430, 1325]] },
   demonios: { dura: 3.9, heroi: [0.9, 1.35, 1.8, 2.25], some: 3, grito: [3], roar: [3.4], lugares: [[1, 680, 575], [-1, 930, 825], [1, 1180, 1075], [-1, 1430, 1325]] }, // os demônios respondem ao grito
@@ -39,9 +41,10 @@ export const FRASES = { // {r} vira a cor de quem fala em seguida (ou do rival)
   ],
 };
 const COR = ['Vermelho', 'Azul', 'Verde', 'Amarelo'];
-export function provocar(sim, modo, seed) { // a frase sai do número da luta, sem mexer no sorteio: o resultado não muda
-  sim.abre = ABERTURA[modo]; const F = FRASES[modo]; sim.fala = (Math.imul(seed, 2654435761) >>> 16) % F.length;
+export function provocar(sim, modo, seed, vez = 0) { // vez: o round, para nenhum repetir a provocação de outro
+  // a frase sai do número da luta, sem mexer no sorteio: o resultado não muda
+  sim.abre = ABERTURA[modo]; if (DEITADO) sim.abre = { ...sim.abre, lugares: LARGO[sim.abre.lugares.length] }; const F = FRASES[modo]; sim.fala = (Math.imul(seed, 2654435761) >>> 16) % F.length; sim.fala = (sim.fala + vez) % F.length;
   sim.falantes = sim.cores ? [0, 2, 1, 3] : sim.dupla ?? (modo === 'demonios' ? [0, 2, 1, 3].map((k) => sim.lugar.indexOf(k)) : null) ?? ((w) => [...w.slice(0, 2).sort((a, b) => a.x - b.x), ...w.slice(2).sort((a, b) => a.x - b.x)].map((o) => o.team))([...sim.warriors].sort((a, b) => a.y - b.y)); // na arena, cada um fala do lado em que nasceu
   sim.falas = F[sim.fala].map((f, i) => f.replace('{r}', ((t) => COR[sim.cores?.[t] ?? t])(sim.falantes[(i + 1) % sim.falantes.length]))); return sim;
 }
-export function avisar(sim, fps) { for (const type of ['heroi', 'grito', 'roar']) sim.abre[type]?.forEach((t, lado) => { if (sim.frame === Math.round(t * fps)) sim.emit(type, type === 'roar' ? { x: 540, y: 470 } : { lado, team: sim.falantes[lado], x: sim.abre.lugares[lado][0] > 0 ? 280 : 800, y: lado ? 1290 : 590 }); }); }
+export function avisar(sim, fps) { for (const type of ['heroi', 'grito', 'roar']) sim.abre[type]?.forEach((t, lado) => { if (sim.frame === Math.round(t * fps)) sim.emit(type, type === 'roar' ? { x: W / 2, y: 470 } : { lado, team: sim.falantes[lado], x: sim.abre.lugares[lado][0] > 0 ? 280 : W - 280, y: DEITADO ? 675 : lado ? 1290 : 590 }); }); }

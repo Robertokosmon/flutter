@@ -1,43 +1,43 @@
 // Modo "Mago contra mago": o chão começa sem dono e cada magia pinta um pedaço. Quando não sobra chão livre,
 // ganha quem dominou mais. Ninguém morre: quem é atingido fica tonto e perde tempo.
-import { Sim, FPS, ARENA, CELL, COLS, ROWS } from './sim.js';
+import { Sim, FPS, ARENA, CELL, COLS, ROWS, W, DEITADO } from './sim.js';
 import { especial, acumula } from './especial.js';
-const LIVRE = 4, N = COLS * ROWS, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const LIVRE = 4, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 export const MAGIA = {
   andar: 235, cad: [0.5, 0.8], prepara: 0.2, esfera: { vel: 820, raio: 92 }, raio: { alcance: 640, larg: 40, dura: 0.34 }, meteoro: { raio: 150, aviso: 0.95, cada: [6.5, 9] },
   tonto: 0.55, teleporte: { chance: 0.42, cada: 3.2, longe: 300 }, duelos: [0.5, 0.17], duelo: { dura: 2.7, explode: 250 }, // duelos: quando sobra essa parte do chão, os dois raios se chocam
   atraso: 0.25, // quem está perdendo mira mais no chão do outro
 };
 export class SimMagos extends Sim {
-  constructor(seed) {
-    super(seed); this.modo = 'magos'; this.magos = true; this.dupla = [this.lugar[0], this.lugar[1]]; this.rival = null; this.squires = []; this.kills = [0, 0, 0, 0]; this.esferas = []; this.meteoros = []; this.melhorias = {}; this.duelo = null; this.feitos = 0; this.tique = 0; this.avisos = [0.3, 0.1, 0.04];
-    const giro = this.r() * Math.PI * 2; for (const w of this.warriors) { const l = this.dupla.indexOf(w.team); if (l < 0) { w.alive = false; w.fora = true; continue; } const a = giro + l * Math.PI; Object.assign(w, { x: 540 + Math.cos(a) * 300, y: ARENA.y + ARENA.h / 2 + 60 + Math.sin(a) * 380, hp: 1000, cd: 0.5 + this.r() * 0.3, target: null, tele: 1.5, chuva: this.rand(4, 7), ondula: this.r() * 6, magia: null }); w.face = w.x < 540 ? 1 : -1; w.aim = w.face > 0 ? 0 : Math.PI; }
+  constructor(seed, par) {
+    super(seed, par); this.total = COLS * ROWS; this.modo = 'magos'; this.magos = true; this.dupla = [this.lugar[0], this.lugar[1]]; this.rival = null; this.squires = []; this.kills = [0, 0, 0, 0]; this.esferas = []; this.meteoros = []; this.melhorias = {}; this.duelo = null; this.feitos = 0; this.tique = 0; this.avisos = [0.3, 0.1, 0.04];
+    const giro = this.r() * Math.PI * 2; for (const w of this.warriors) { const l = this.dupla.indexOf(w.team); if (l < 0) { w.alive = false; w.fora = true; continue; } const a = giro + l * Math.PI, [x, y] = DEITADO ? [(l ? 1 : -1) * (430 + 170 * Math.abs(Math.cos(a))), Math.sin(a) * 180 + 45] : [Math.cos(a) * 300, Math.sin(a) * 380]; Object.assign(w, { x: W / 2 + x, y: ARENA.y + ARENA.h / 2 + 60 + y, hp: 1000, cd: 0.5 + this.r() * 0.3, target: null, tele: 1.5, chuva: this.rand(4, 7), ondula: this.r() * 6, magia: null }); w.face = w.x < W / 2 ? 1 : -1; w.aim = w.face > 0 ? 0 : Math.PI; }
     this.cells.fill(LIVRE); for (const t of this.dupla) { const w = this.warriors[t]; this.paint(w.x, w.y, 90, t); } this.contar();
   }
-  contar() { const c = [0, 0, 0, 0, 0]; for (let i = 0; i < N; i++) c[this.cells[i]]++; this.campo = c; const [a, b] = this.dupla; this.restam = c[LIVRE]; this.total = N; for (const t of this.dupla) this.kills[t] = Math.round((c[t] / N) * 100); }
+  contar() { const c = [0, 0, 0, 0, 0]; for (let i = 0; i < this.total; i++) c[this.cells[i]]++; this.campo = c; const [a, b] = this.dupla; this.restam = c[LIVRE]; for (const t of this.dupla) this.kills[t] = Math.round((c[t] / this.total) * 100); }
   outro(w) { return this.warriors[this.dupla[0] === w.team ? this.dupla[1] : this.dupla[0]]; }
   step() {
     this.events = []; this.frame++; if (this.parados()) return; if (this.over !== null) this.overFrames++; if (this.freeze > 0) { this.freeze--; return; }
     let ts = 1; if (this.slow > 0) { this.slow--; ts = 0.3; } const dt = ts / FPS; this.t += dt;
     const L = this.r() < 0.5 ? this.dupla : [...this.dupla].reverse(); for (const t of L) this.mago(this.warriors[t], dt);
     if (this.duelo) this.duelar(dt); this.voar(dt); this.separate(); if (this.over !== null) return;
-    if (++this.tique % 12 === 0) this.fechar(); this.contar(); const f = this.restam / N;
+    if (++this.tique % 12 === 0) this.fechar(); this.contar(); const f = this.restam / this.total;
     if (!this.acabando && !this.duelo && this.feitos < 2 && f <= MAGIA.duelos[this.feitos] && L.every((t) => ['run', 'conjura'].includes(this.warriors[t].state)) && dist(this.warriors[L[0]], this.warriors[L[1]]) > 330) this.comecarDuelo();
     if (this.avisos.length && f <= this.avisos[0] && this.restam) { this.avisos.shift(); const [a, b] = this.dupla, d = this.kills[a] - this.kills[b]; this.emit('faltamchao', { n: Math.max(1, Math.round(f * 100)), lider: d >= 0 ? a : b, dif: Math.abs(d) }); }
     if (!this.restam) this.acabando = true; // acabou o chão livre: ninguém lança mais nada e o que já está no ar ainda decide
     if (this.acabando && !this.duelo && !this.esferas.length && !this.meteoros.length && L.every((t) => this.warriors[t].state !== 'especial')) this.fim();
   }
   fechar() { // laje livre cercada é engolida pela cor em volta
-    const C = this.cells, novo = []; for (let i = 0; i < N; i++) { if (C[i] !== LIVRE) continue; const c = i % COLS, r = (i / COLS) | 0, V = [c && C[i - 1], c < COLS - 1 && C[i + 1], r && C[i - COLS], r < ROWS - 1 && C[i + COLS]], v = V.filter((x, k) => x !== LIVRE && [c, c < COLS - 1, r, r < ROWS - 1][k]), viz = [c, c < COLS - 1, r, r < ROWS - 1].filter(Boolean).length; if (viz - v.length <= 1) { const q = v.filter((x) => x === v[0]).length; novo.push([i, q * 2 > v.length ? v[0] : q * 2 === v.length ? v[this.r() < 0.5 ? 0 : v.length - 1] : v.find((x) => x !== v[0])]); } }
+    const C = this.cells, novo = []; for (let i = 0; i < this.total; i++) { if (C[i] !== LIVRE) continue; const c = i % COLS, r = (i / COLS) | 0, V = [c && C[i - 1], c < COLS - 1 && C[i + 1], r && C[i - COLS], r < ROWS - 1 && C[i + COLS]], v = V.filter((x, k) => x !== LIVRE && [c, c < COLS - 1, r, r < ROWS - 1][k]), viz = [c, c < COLS - 1, r, r < ROWS - 1].filter(Boolean).length; if (viz - v.length <= 1) { const q = v.filter((x) => x === v[0]).length; novo.push([i, q * 2 > v.length ? v[0] : q * 2 === v.length ? v[this.r() < 0.5 ? 0 : v.length - 1] : v.find((x) => x !== v[0])]); } }
     for (const [i, t] of novo) C[i] = t;
   }
-  livres() { const L = []; for (let i = 0; i < N; i++) if (this.cells[i] === LIVRE) L.push(i); return L; }
+  livres() { const L = []; for (let i = 0; i < this.total; i++) if (this.cells[i] === LIVRE) L.push(i); return L; }
   valor(x, y, raio, w) { // quanto vale pintar esse círculo
-    const o = this.outro(w).team, atras = this.campo[w.team] < this.campo[o], c0 = Math.max(0, Math.floor((x - raio - ARENA.x) / CELL)), c1 = Math.min(COLS - 1, Math.floor((x + raio - ARENA.x) / CELL)), r0 = Math.max(0, Math.floor((y - raio - ARENA.y) / CELL)), r1 = Math.min(ROWS - 1, Math.floor((y + raio - ARENA.y) / CELL)), k = (0.55 + (atras ? MAGIA.atraso : 0)) * clamp((this.restam / N) * 2.4, 0.1, 1); let s = 0; // no fim, o que vale é o chão que sobrou
+    const o = this.outro(w).team, atras = this.campo[w.team] < this.campo[o], c0 = Math.max(0, Math.floor((x - raio - ARENA.x) / CELL)), c1 = Math.min(COLS - 1, Math.floor((x + raio - ARENA.x) / CELL)), r0 = Math.max(0, Math.floor((y - raio - ARENA.y) / CELL)), r1 = Math.min(ROWS - 1, Math.floor((y + raio - ARENA.y) / CELL)), k = (0.55 + (atras ? MAGIA.atraso : 0)) * clamp((this.restam / this.total) * 2.4, 0.1, 1); let s = 0; // no fim, o que vale é o chão que sobrou
     for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) { const dx = ARENA.x + (c + 0.5) * CELL - x, dy = ARENA.y + (r + 0.5) * CELL - y; if (dx * dx + dy * dy > raio * raio) continue; const q = this.cells[r * COLS + c]; s += q === LIVRE ? 1 : q === o ? k : 0; } return s;
   }
-  ponto(w, raio, alcance, n) { let best = null, bs = -1; const caca = this.restam < N * 0.3 && this.restam ? this.livres() : null; for (let i = 0; i < n; i++) { const a = this.r() * Math.PI * 2, d = this.rand(120, alcance), q = caca && i % 2 === 0 ? caca[Math.floor(this.r() * caca.length)] : -1, x = clamp(q >= 0 ? ARENA.x + ((q % COLS) + 0.5) * CELL : w.x + Math.cos(a) * d, ARENA.x + 40, ARENA.x + ARENA.w - 40), y = clamp(q >= 0 ? ARENA.y + (Math.floor(q / COLS) + 0.5) * CELL : w.y + Math.sin(a) * d, ARENA.y + 40, ARENA.y + ARENA.h - 30), s = this.valor(x, y, raio, w) + this.r() * 3; if (s > bs) { bs = s; best = { x, y, s }; } } return best; }
-  move(w, dt) { super.move(w, dt); w.y = Math.max(w.y, ARENA.y + 255); } // o chapéu não entra no placar
+  ponto(w, raio, alcance, n) { let best = null, bs = -1; const caca = this.restam < this.total * 0.3 && this.restam ? this.livres() : null; for (let i = 0; i < n; i++) { const a = this.r() * Math.PI * 2, d = this.rand(120, alcance), q = caca && i % 2 === 0 ? caca[Math.floor(this.r() * caca.length)] : -1, x = clamp(q >= 0 ? ARENA.x + ((q % COLS) + 0.5) * CELL : w.x + Math.cos(a) * d, ARENA.x + 40, ARENA.x + ARENA.w - 40), y = clamp(q >= 0 ? ARENA.y + (Math.floor(q / COLS) + 0.5) * CELL : w.y + Math.sin(a) * d, ARENA.y + 40, ARENA.y + ARENA.h - 30), s = this.valor(x, y, raio, w) + this.r() * 3; if (s > bs) { bs = s; best = { x, y, s }; } } return best; }
+  move(w, dt) { super.move(w, dt); w.y = Math.max(w.y, ARENA.y + (DEITADO ? 215 : 255)); } // o chapéu não entra no placar
   mago(w, dt) {
     w.st += dt; w.cd -= dt; w.tele -= dt; w.chuva -= dt; w.hurt = Math.max(0, w.hurt - dt * 5); w.ondula += dt;
     if (this.over !== null) { w.vx = w.vy = 0; w.state = w.team === this.over ? 'win' : 'run'; return; } if (this.duelo) { w.vx *= 0.8; w.vy *= 0.8; this.move(w, dt); return; }
@@ -85,12 +85,12 @@ export class SimMagos extends Sim {
     for (const m of this.meteoros) { m.t += dt; if (m.t < MAGIA.meteoro.aviso) continue; m.fim = true; const w = this.warriors[m.team], o = this.outro(w), R = MAGIA.meteoro.raio; this.paint(m.x, m.y, R, m.team); this.emit('impacto', { x: m.x, y: m.y, team: m.team, r: R }); if (dist(m, o) < R) this.acertar(w, o, Math.atan2(o.y - m.y, o.x - m.x), 1.3); }
     this.meteoros = this.meteoros.filter((m) => !m.fim);
   }
-  teleportar(w) { const x0 = w.x, y0 = w.y, o = this.outro(w); let b = null, bs = -1; for (let i = 0; i < 8; i++) { const a = this.r() * Math.PI * 2, x = clamp(w.x + Math.cos(a) * MAGIA.teleporte.longe, ARENA.x + 70, ARENA.x + ARENA.w - 70), y = clamp(w.y + Math.sin(a) * MAGIA.teleporte.longe, ARENA.y + 255, ARENA.y + ARENA.h - 40), s = Math.min(420, Math.hypot(x - o.x, y - o.y)) + this.valor(x, y, 80, w) * 6; if (s > bs) { bs = s; b = { x, y }; } } w.x = b.x; w.y = b.y; w.vx = w.vy = 0; w.rumo = null; this.paint(w.x, w.y, 80, w.team); this.emit('teleporte', { x: x0, y: y0, x1: w.x, y1: w.y, team: w.team }); }
+  teleportar(w) { const x0 = w.x, y0 = w.y, o = this.outro(w); let b = null, bs = -1; for (let i = 0; i < 8; i++) { const a = this.r() * Math.PI * 2, x = clamp(w.x + Math.cos(a) * MAGIA.teleporte.longe, ARENA.x + 70, ARENA.x + ARENA.w - 70), y = clamp(w.y + Math.sin(a) * MAGIA.teleporte.longe, ARENA.y + (DEITADO ? 215 : 255), ARENA.y + ARENA.h - 40), s = Math.min(420, Math.hypot(x - o.x, y - o.y)) + this.valor(x, y, 80, w) * 6; if (s > bs) { bs = s; b = { x, y }; } } w.x = b.x; w.y = b.y; w.vx = w.vy = 0; w.rumo = null; this.paint(w.x, w.y, 80, w.team); this.emit('teleporte', { x: x0, y: y0, x1: w.x, y1: w.y, team: w.team }); }
   solta(w, E, alvos) { // o especial: além do golpe em volta, dez esferas saem em roda
     for (const o of alvos) this.acertar(w, o, Math.atan2(o.y - w.y, o.x - w.x), 1.4); for (let i = 0; i < 10; i++) this.esfera(w, (i / 10) * Math.PI * 2 + 0.2, i % 2 ? 560 : 410);
   }
   comecarDuelo() {
-    const [a, b] = this.dupla.map((t) => this.warriors[t]), n = this.feitos++, f = (this.campo[b.team] - this.campo[a.team]) / N; for (const w of [a, b]) { this.setState(w, 'duelo'); w.vx = w.vy = 0; const o = this.outro(w); w.aim = Math.atan2(o.y - w.y, o.x - w.x); w.face = o.x > w.x ? 1 : -1; }
+    const [a, b] = this.dupla.map((t) => this.warriors[t]), n = this.feitos++, f = (this.campo[b.team] - this.campo[a.team]) / this.total; for (const w of [a, b]) { this.setState(w, 'duelo'); w.vx = w.vy = 0; const o = this.outro(w); w.aim = Math.atan2(o.y - w.y, o.x - w.x); w.face = o.x > w.x ? 1 : -1; }
     this.esferas = []; this.meteoros = []; this.duelo = { a: a.team, b: b.team, t: 0, m: 0.5, n, vence: this.r() < clamp(0.5 + f * 0.9, 0.3, 0.7) ? a.team : b.team, f: [this.r() * 6, this.rand(2.6, 3.8), this.rand(5, 7)], finta: this.rand(0.16, 0.3) }; // quem está atrás tem um pouco mais de chance
     this.emit('duelo', { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, team: a.team, n, dura: MAGIA.duelo.dura });
   }
@@ -101,7 +101,7 @@ export class SimMagos extends Sim {
     for (let r = 0; r < L; r += 40) this.paint(w.x + Math.cos(g) * r, w.y + Math.sin(g) * r, 74, w.team); this.paint(o.x, o.y, MAGIA.duelo.explode, w.team); this.emit('duelofim', { x: o.x, y: o.y, team: w.team, victim: o.team, r: MAGIA.duelo.explode }); o.t0 = 0; this.acertar(w, o, g, 2); this.freeze = 5; this.slow = 24;
   }
   fim() {
-    const [a, b] = this.dupla, v = this.campo[a] > this.campo[b] ? a : b, p = Math.max(1, Math.min(99, Math.round((this.campo[v] / N) * 1000) / 10)), s = (x) => String(x).replace('.', ','); this.over = v; const n = Math.abs(this.campo[a] - this.campo[b]); this.resumo = n === 1 ? 'Por um quadradinho!' : n < 20 ? `Só ${n} quadradinhos a mais!` : `${s(p)}% a ${s(Math.round((100 - p) * 10) / 10)}% do campo`; this.slow = 40; this.freeze = 6; this.esferas = []; this.meteoros = [];
+    const [a, b] = this.dupla, v = this.campo[a] > this.campo[b] ? a : b, p = Math.max(1, Math.min(99, Math.round((this.campo[v] / this.total) * 1000) / 10)), s = (x) => String(x).replace('.', ','); this.over = v; const n = Math.abs(this.campo[a] - this.campo[b]); this.resumo = n === 1 ? 'Por um quadradinho!' : n < 20 ? `Só ${n} quadradinhos a mais!` : `${s(p)}% a ${s(Math.round((100 - p) * 10) / 10)}% do campo`; this.slow = 40; this.freeze = 6; this.esferas = []; this.meteoros = [];
     this.emit('win', { x: this.warriors[v].x, y: this.warriors[v].y, team: v });
   }
 }

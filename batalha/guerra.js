@@ -1,5 +1,5 @@
 // Modo "100 contra 100": dois exércitos iguais, com a mesma formação espelhada, lutam até sobrar um lado.
-import { Sim, FPS, ARENA, CELL, COLS, ROWS } from './sim.js';
+import { Sim, FPS, ARENA, CELL, COLS, ROWS, W, DEITADO } from './sim.js';
 import { ABERTURA, provocar, avisar } from './provoca.js';
 import { especial, acumula } from './especial.js';
 
@@ -31,16 +31,16 @@ export const FORMACOES = Object.fromEntries(Object.entries({
 }).map(([n, f]) => [n, comHeroi(f)]));
 
 export class SimGuerra extends Sim {
-  constructor(seed) {
-    super(seed); this.modo = 'guerra'; this.dupla = [this.lugar[0], this.lugar[1]]; this.warriors = []; this.squires = []; this.kills = [0, 0, 0, 0]; this.tiros = []; this.rival = null;
+  constructor(seed, par) {
+    super(seed, par); this.modo = 'guerra'; this.dupla = [this.lugar[0], this.lugar[1]]; this.warriors = []; this.squires = []; this.kills = [0, 0, 0, 0]; this.tiros = []; this.rival = null;
     const nomes = Object.keys(FORMACOES); this.formacao = nomes[Math.floor(this.r() * nomes.length)]; const meio = ARENA.y + ARENA.h / 2 + 20, lugares = FORMACOES[this.formacao]();
-    this.exercitos = this.dupla.map((team, lado) => { // lado 0 em cima, 1 embaixo: mesma formação, espelhada
-      const dir = lado ? -1 : 1; return lugares.map(([classe, x, d], i) => ({ i, team, lado, dir, classe, x: 540 + x, y: meio - dir * (185 + d), vx: 0, vy: 0, hp: CLASSES[classe].hp, cd: this.rand(0, 1) * CLASSES[classe].cad, st: 0, state: 'anda', alvo: null, re: this.r() * 0.4, face: x <= 0 ? 1 : -1, walk: this.r() * 6, hurt: 0, vivo: true, gana: this.rand(0.9, 1.1), ousado: classe !== 'escudo' && this.r() < GUERRA.ousados }));
+    this.exercitos = this.dupla.map((team, lado) => { // lado 0 em cima (ou à esquerda, deitado), 1 embaixo (à direita): mesma formação, espelhada
+      const dir = lado ? -1 : 1; return lugares.map(([classe, x, d], i) => ({ i, team, lado, dir, classe, ...(DEITADO ? { x: W / 2 - dir * (200 + d * 1.6), y: meio + 10 + x * 0.71 } : { x: W / 2 + x, y: meio - dir * (185 + d) }), vx: 0, vy: 0, hp: CLASSES[classe].hp, cd: this.rand(0, 1) * CLASSES[classe].cad, st: 0, state: 'anda', alvo: null, re: this.r() * 0.4, face: DEITADO ? dir : x <= 0 ? 1 : -1, walk: this.r() * 6, hurt: 0, vivo: true, gana: this.rand(0.9, 1.1), ousado: classe !== 'escudo' && this.r() < GUERRA.ousados }));
     });
     this.herois = this.exercitos.map((E) => Object.assign(E[0], { alive: true, max: CLASSES.heroi.hp, poder: 0, aim: 0, esc: CLASSES.heroi.esc, ousado: false, gana: 1 }));
     this.soldados = lugares.flatMap((_, i) => [this.exercitos[0][i], this.exercitos[1][i]]); this.vivos = [100, 100]; this.cont = this.dupla.map(() => Object.fromEntries(Object.entries(CLASSES).map(([k, c]) => [k, c.quantos]))); this.contato = 0; this.marcos = [[50, 25, 10], [50, 25, 10]];
     this.t = -ABERTURA.guerra.dura; provocar(this, 'guerra', seed);
-    for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) this.cells[r * COLS + c] = this.dupla[ARENA.y + (r + 0.5) * CELL < meio ? 0 : 1];
+    for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) this.cells[r * COLS + c] = this.dupla[(DEITADO ? ARENA.x + (c + 0.5) * CELL < W / 2 : ARENA.y + (r + 0.5) * CELL < meio) ? 0 : 1];
   }
 
   step() {
@@ -48,7 +48,7 @@ export class SimGuerra extends Sim {
     if (this.freeze > 0) { this.freeze--; return; }
     let ts = 1; if (this.slow > 0) { this.slow--; ts = 0.3; }
     const dt = ts / FPS; this.t += dt;
-    if (this.t < GUERRA.espera) { avisar(this, FPS); return; } if (!this.marchou) { this.marchou = true; this.emit('marchar', { x: 540, y: 935 }); }
+    if (this.t < GUERRA.espera) { avisar(this, FPS); return; } if (!this.marchou) { this.marchou = true; this.emit('marchar', { x: W / 2, y: 935 }); }
     const n = this.soldados.length, o = Math.floor(this.r() * n), p = this.r() < 0.5 ? 1 : n - 1; // ordem sorteada: nenhum lado age sempre primeiro
     for (let k = 0; k < n; k++) this.soldado(this.soldados[(o + k * p) % n], dt);
     this.voar(dt); if (this.frame % 2 === 0) this.espalhar();
@@ -75,7 +75,7 @@ export class SimGuerra extends Sim {
       } else {
         if (Math.abs(dx) > 14) s.face = dx > 0 ? 1 : -1;
         if (d < alcance && s.cd <= 0) { s.state = 'ataque'; s.st = 0; s.deu = false; s.cd = C.cad * this.rand(0.85, 1.2); }
-        else if (d > alcance * 0.85) { if (!this.contato && !longe) { ay = s.dir; vel = 105; } else { ax = dx / d; ay = dy / d; if (s.classe === 'espada' && this.t - this.contato < 3) vel *= 1.5; } }
+        else if (d > alcance * 0.85) { if (!this.contato && !longe) { if (DEITADO) ax = s.dir; else ay = s.dir; vel = 105; } else { ax = dx / d; ay = dy / d; if (s.classe === 'espada' && this.t - this.contato < 3) vel *= 1.5; } }
       }
     }
     const k = Math.min(1, 9 * dt); s.vx += (ax * vel - s.vx) * k; s.vy += (ay * vel - s.vy) * k; s.x += s.vx * dt; s.y += s.vy * dt; s.walk += raiz(s.vx, s.vy) * dt * 0.09;
@@ -119,7 +119,7 @@ export class SimGuerra extends Sim {
   }
 
   espalhar() { // ninguém pisa em ninguém: vizinhos achados por uma grade de 44
-    const V = this.soldados, n = V.length, C = 26, cab = (this.cab ??= new Int16Array(C * 32)).fill(-1), prox = (this.prox ??= new Int16Array(200)), viz = [1, C, C + 1, C - 1];
+    const V = this.soldados, n = V.length, C = DEITADO ? 45 : 26, cab = (this.cab ??= new Int16Array(C * 32)).fill(-1), prox = (this.prox ??= new Int16Array(200)), viz = [1, C, C + 1, C - 1];
     for (let i = 0; i < n; i++) { const s = V[i]; if (!s.vivo) continue; const k = Math.floor((s.y - ARENA.y) / 44) * C + Math.floor((s.x - ARENA.x) / 44) + 1; prox[i] = cab[k]; cab[k] = i; }
     const par = (a, b) => {
       const dx = b.x - a.x, dy = (b.y - a.y) * 0.9, min = (a.lado === b.lado ? 33 : 40) + (a.max || b.max ? 12 : 0), q = dx * dx + dy * dy; if (q >= min * min) return; const d = Math.sqrt(q) || 1, f = ((min - d) / d) * 0.35, pa = a.max ? 0.15 : a.classe === 'escudo' ? 0.7 : 1, pb = b.max ? 0.15 : b.classe === 'escudo' ? 0.7 : 1;

@@ -1,6 +1,6 @@
 // Modo "Roguelike": corrida entre duas cores numa masmorra. Ninguém morre: quem apanha fica tonto e perde tempo.
 // A cada sala limpa, cada uma escolhe 1 de 3 melhorias (ataque, defesa ou velocidade), que acumulam. Ganha quem matar mais.
-import { RULES, ARENA } from './sim.js';
+import { RULES, ARENA, W, DEITADO } from './sim.js';
 import { SimDemonios, TIPOS, INFERNO } from './demonios.js';
 
 export const MELHORIAS = {
@@ -47,7 +47,7 @@ export class SimMasmorra extends SimDemonios {
     for (const w of this.alive()) { w.vx = w.vy = 0; w.target = null; this.setState(w, 'run'); w.shield = 3 * (this.melhorias[w.team].escudo ?? 0); }
     this.cells.fill(INFERNO); for (const w of this.alive()) this.paint(w.x, w.y, 190, w.team); // a sala é dos demônios até ser conquistada
     this.emit('sala', { n: this.sala + 1, chefe: !!S.chefe });
-    if (S.chefe) this.nasce('chefe', 540, y + h * (this.alive()[0].y > y + h / 2 ? 0.3 : 0.8)); else for (let i = 0; i < 4; i++) this.nasce(this.fila.pop());
+    if (S.chefe) this.nasce('chefe', W / 2, y + h * (this.alive()[0].y > y + h / 2 ? 0.3 : 0.8)); else for (let i = 0; i < 4; i++) this.nasce(this.fila.pop());
   }
   nasce(tipo, px, py) { // sai do chão em qualquer ponto da sala, longe dos guerreiros e dos outros demônios
     if (px === undefined) { let bs = -1e9; const { x, y, w, h } = ARENA; for (let i = 0; i < 10; i++) { const X = x + w * this.rand(0.1, 0.9), Y = y + h * this.rand(0.2, 0.95), g = Math.min(...this.alive().map((o) => Math.hypot(o.x - X, o.y - Y))), e = Math.min(400, ...this.demons.map((o) => Math.hypot(o.x - X, o.y - Y))); const s = (g < 300 ? -900 : 0) - Math.abs(g - 430) * 0.4 + e + this.r() * 260; if (s > bs) { bs = s; px = X; py = Y; } } }
@@ -90,7 +90,7 @@ export class SimMasmorra extends SimDemonios {
     this.emit('escolha', { team: w.team, kind: k, x: w.x, y: w.y });
   }
 
-  afasta() { super.afasta(); const c = this.chefe; if (c && c.y < ARENA.y + 420) { c.y = ARENA.y + 420; c.vy = Math.max(0, c.vy); } } // o chefão é alto: não sobe até o placar
+  afasta() { super.afasta(); const c = this.chefe, topo = ARENA.y + (DEITADO ? 390 : 420); if (c && c.y < topo) { c.y = topo; c.vy = Math.max(0, c.vy); } } // o chefão é alto: não sobe até o placar
   aoAcertar(w, d) {
     const n = this.melhorias[w.team].raio; if (!n || (w.golpes = (w.golpes ?? 0) + 1) % PODER.raioCada) return;
     let de = d; const ja = new Set([d]), pontos = [[w.x, w.y - 60], [d.x, d.y - 50 * d.s]], alvos = [];

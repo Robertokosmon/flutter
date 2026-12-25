@@ -58,11 +58,11 @@ function gravados(ef) {
 export function compor(roteiro, fps, trilha = null, ef = trilha?.efeitos) {
   const b = ef ? gravados(ef) : banco(), G = b.novos, dur = roteiro.total / fps, N = Math.floor(dur * SR), novo = () => [new Float32Array(N), new Float32Array(N)], fx = novo(), mu = novo(), plano = planejar(roteiro, fps, trilha?.bpm), tom = trilha ? plano.vel : 1; r = rng(roteiro.seed);
   const put = (o, t, s, g = 1, x = 540) => { if (Array.isArray(s)) s = s[Math.floor(r() * s.length)]; const a = Math.max(0, Math.floor(t * SR)), p = (0.5 + (x / 1080 - 0.5) * 0.6) * Math.PI / 2, l = g * Math.cos(p) * 1.41, d = g * Math.sin(p) * 1.41, n = Math.min(s.length, N - a), L = o[0], R = o[1]; for (let i = 0; i < n; i++) { L[a + i] += s[i] * l; R[a + i] += s[i] * d; } };
-  const cor = (t) => roteiro.cores?.[t] ?? t;
+  const cor = (t) => roteiro.cores?.[t] ?? t, X = (x) => (x === undefined ? 540 : (x * 1080) / (roteiro.larg ?? 1080)); // no quadro deitado, a tela inteira também vai de um ouvido ao outro
   const pick = (k) => b[k][Math.floor(r() * b[k].length)], mortes = [], salas = [], cartas = [], ev = roteiro.eventos; let win = dur;
   const livre = {}, cabe = (k, t, d) => { if (t < (livre[k] ?? -1)) return false; livre[k] = t + d; return true; }; // com 200 na tela, nem todo golpe faz barulho
   for (const e of ev) {
-    const t = e.frame / fps, x = e.x ?? 540;
+    const t = e.frame / fps, x = X(e.x);
     switch (e.type) {
       case 'toque': if (cabe('t', t, 0.07)) { put(fx, t, pick('hit'), 0.26, x); if (r() < 0.4) put(fx, t, pick('swing'), 0.22, x); } break;
       case 'apara': if (cabe('a' + e.leve, t, 0.09)) put(fx, t, pick('block'), e.leve ? 0.14 : 0.26, x); break;
@@ -112,7 +112,7 @@ export function compor(roteiro, fps, trilha = null, ef = trilha?.efeitos) {
       // magos
       case 'esfera': if (G) { if (cabe('e', t, 0.05)) put(fx, t, G.conjura, 0.8, x); break; } if (cabe('e', t, 0.05)) put(fx, t, b.charge, 0.34, x); break;
       case 'estouro': if (G) { if (cabe('o', t, 0.07)) put(fx, t, G.estouro, 0.8, x); break; } if (cabe('o', t, 0.07)) { put(fx, t, b.knock, 0.62, x); put(fx, t, b.d2, 0.22, x); } break;
-      case 'relampago': if (G) { put(fx, t, b.zap, 0.9, x); put(fx, t + 0.05, b.zap, 0.35, e.x1); break; } put(fx, t, b.zap, 0.75, x); put(fx, t + 0.05, b.zap, 0.5, e.x1); put(fx, t + 0.02, b.d2, 0.3, x); break;
+      case 'relampago': if (G) { put(fx, t, b.zap, 0.9, x); put(fx, t + 0.05, b.zap, 0.35, X(e.x1)); break; } put(fx, t, b.zap, 0.75, x); put(fx, t + 0.05, b.zap, 0.5, X(e.x1)); put(fx, t + 0.02, b.d2, 0.3, x); break;
       case 'choquemagia': if (G) { put(fx, t, G.colide, 1, x); put(fx, t, b.zap, 0.4, x); break; } put(fx, t, b.crit, 0.7, x); put(fx, t, b.zap, 0.6, x); put(fx, t, b.d2, 0.4, x); break;
       case 'chama': if (G) { put(fx, t + 0.02, G.queda, 0.8, x); break; } put(fx, t + 0.1, env(noise(0.95, 200, 2400), (q) => (q / 0.95) ** 2 * (0.8 + 0.2 * Math.sin(q * 70))), 0.4, x); break;
       case 'impacto': if (G) { put(fx, t, G.cratera, 1, x); put(fx, t, b.d1, 0.5, x); break; } put(fx, t, b.d1, 0.9, x); put(fx, t, b.d2, 0.4, x); put(fx, t, b.crit, 0.45, x); break;
@@ -187,6 +187,20 @@ function orquestra(o, T, p) {
 }
 function abafar(o, de, ate) { // enquanto escolhem cartas, a música parece vir de outra sala
   const a = Math.floor((de - 0.1) * SR), b = Math.min(o[0].length, Math.floor((ate + 0.25) * SR)); for (const x of o) { let y1 = 0, y2 = 0; for (let i = Math.max(0, a); i < b; i++) { const t = i / SR, m = Math.max(0, Math.min(1, (t - de + 0.1) / 0.25, (ate + 0.25 - t) / 0.3)); y1 += 0.055 * (x[i] - y1); y2 += 0.055 * (y1 - y2); x[i] = x[i] * (1 - m) + y2 * 0.85 * m; } }
+}
+// Série de rounds: o cartão de cada round (escudos que se chocam, gongo) e depois a luta, num som só, do tamanho do vídeo.
+export async function comporSerie(luta, fps, musica, trilhaDe, saida, aviso = () => {}) { // saida: os dois canais já do tamanho certo
+  const N = saida[0].length; for (const s of saida) s.fill(0);
+  for (const [i, R] of luta.rounds.entries()) {
+    if ((await aviso(i)) === false) return false; const T = await trilhaDe(i), cauda = R.serie.final ? 0 : 1.7, som = mixar(compor({ ...R.roteiro, total: R.roteiro.total + cauda * fps }, fps, T), musica), a = Math.round(((R.ini + R.card) / fps) * SR), fim = (R.roteiro.total / fps - 0.5) * SR; // a música da vitória ainda soa enquanto o cartão seguinte entra
+    vinheta(saida, Math.round((R.ini / fps) * SR), R.card / fps, R.serie, T?.efeitos); for (let c = 0; c < 2; c++) for (let k = 0, n = Math.min(som[c].length, N - a); k < n; k++) { const v = saida[c][a + k] + som[c][k] * (cauda && k > fim ? Math.max(0, 1 - (k - fim) / ((cauda + 0.5) * SR)) ** 2 : 1); saida[c][a + k] = v > 0.89 || v < -0.89 ? Math.sign(v) * (0.89 + 0.08 * Math.tanh((Math.abs(v) - 0.89) * 8)) : v; }
+  }
+  for (const s of saida) for (let k = 0; k < N; k++) s[k] *= 0.66; // o YouTube toca tudo perto de -14 LUFS: já sai nesse volume, sem picos estourados
+  return true;
+}
+function vinheta(o, a, dura, S, ef) {
+  const b = ef ? gravados(ef) : banco(), G = b.novos, N = o[0].length, um = (s) => (Array.isArray(s) ? s[S.vez % s.length] : s), put = (t, s, g) => { s = um(s); const i0 = a + Math.floor(t * SR); for (let i = 0, n = Math.min(s.length, N - i0); i < n; i++) { o[0][i0 + i] += s[i] * g; o[1][i0 + i] += s[i] * g; } };
+  put(0, b.charge, 0.4); put(0.36, b.clash, 0.55); put(0.36, b.d1, 0.55); put(0.5, b.gongo, 0.5); if (S.final && G) put(0.9, G.torcida[0], 0.45); if (S.final || S.vez === 0) put(dura - 0.62, b.carga, 0.45);
 }
 export function mixar({ fx, mu }, musica) { // com a orquestra tocando, os golpes ficam um degrau abaixo dela
   const N = fx[0].length, f = Math.floor(0.35 * SR); let m = 1e-9;

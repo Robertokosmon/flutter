@@ -1,5 +1,6 @@
 // Os símbolos de cada cor (fogo, cruz, árvore, meia-lua): no escudo e no golpe especial.
 import { NOMES, CENA } from './especial.js';
+import { W, ARENA } from './sim.js';
 const TAU = Math.PI * 2, INK = '#0c0a10', clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ease = (t) => 1 - Math.pow(1 - clamp(t), 3), back = (t) => { t = clamp(t) - 1; return 1 + 2.7 * t * t * t + 1.7 * t * t; };
 const chama = (k) => (g) => { g.moveTo(-2 * k, 30 * k); g.bezierCurveTo(-26 * k, 28 * k, -27 * k, 2 * k, -14 * k, -10 * k); g.quadraticCurveTo(-13 * k, 0, -6 * k, 1 * k); g.bezierCurveTo(-13 * k, -16 * k, 0, -22 * k, 0, -36 * k); g.bezierCurveTo(14 * k, -26 * k, 11 * k, -14 * k, 14 * k, -8 * k); g.quadraticCurveTo(18 * k, -10 * k, 18 * k, -16 * k); g.bezierCurveTo(32 * k, 2 * k, 24 * k, 29 * k, -2 * k, 30 * k); };
 const lua = (g) => { g.arc(0, 0, 27, 0.22 * Math.PI, 1.62 * Math.PI); g.bezierCurveTo(-13, -14, -9, 17, 17, 17); };
@@ -30,7 +31,7 @@ export function carregando(v, sim, area) { // a luta para e escurece: só quem v
     v.boneco(w, sim); g.save(); g.translate(w.x, w.y - (sim.magos ? 320 : 262)); const s = 2.1 * back(x.t / 0.22); g.scale(s, s); simbolo(v, v.id(x.team), 4); g.restore(); nome(v, x, 1);
   }
 }
-function nome(v, x, a) { const g = v.g, s = x.solta ? 1 : 0.7 + 0.3 * back(x.t / 0.2); g.save(); g.globalAlpha = a; g.translate(clamp(x.x, 290, 790), x.y - 385 < (v.banner ? 640 : 490) ? x.y + 95 : x.y - 385); g.scale(s, s); v.label(NOMES[v.id(x.team)], 0, 0, 92, COR[v.id(x.team)][1]); g.restore(); }
+function nome(v, x, a) { const g = v.g, s = x.solta ? 1 : 0.7 + 0.3 * back(x.t / 0.2); g.save(); g.globalAlpha = a; g.translate(clamp(x.x, 290, W - 290), x.y - 385 < ARENA.y + (v.banner ? 310 : 160) ? x.y + 95 : x.y - 385); g.scale(s, s); v.label(NOMES[v.id(x.team)], 0, 0, 92, COR[v.id(x.team)][1]); g.restore(); }
 
 const GOLPE = [
   (v, x) => { // roda de labaredas que se abre

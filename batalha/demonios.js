@@ -1,7 +1,7 @@
 // Modo "Contra demônios": os guerreiros defendem o rodapé enquanto os demônios descem.
 // A horda tem tamanho certo. Quando cai o último demônio, ganha quem matou mais entre os vivos (empate: quem tem mais vida).
 import { especial, acumula } from './especial.js';
-import { Sim, RULES, FPS, ARENA, COLS, ROWS } from './sim.js';
+import { Sim, RULES, FPS, ARENA, COLS, ROWS, W } from './sim.js';
 
 export const INFERNO = 4; // "cor" dos demônios no chão
 export const CAOS = {
@@ -22,8 +22,8 @@ const angDiff = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)))
 const lerp = (a, b, t) => a + (b - a) * t;
 
 export class SimDemonios extends Sim {
-  constructor(seed) {
-    super(seed); this.modo = 'demonios'; this.linha = CAOS.linha; this.montar();
+  constructor(seed, par) {
+    super(seed, par); this.modo = 'demonios'; this.linha = CAOS.linha; this.montar();
   }
   montar() {
     const { x, y, w, h } = ARENA; this.total = CAOS.total; this.nascidos = this.abatidos = 0;
@@ -43,7 +43,7 @@ export class SimDemonios extends Sim {
   nasce(tipo, px, py) {
     const T = TIPOS[tipo], { x, y, w } = ARENA; this.nascidos++;
     this.demons.push({ kind: 'demon', tipo, s: T.s, hp: T.hp, max: T.hp, x: px ?? x + w * this.rand(0.08, 0.92), y: py ?? y - 10, vx: 0, vy: 0, state: 'walk', st: 0, cd: 0.2, target: null, retarget: 0, walk: this.r() * 6, hurt: 0, braco: 1, aim: Math.PI / 2, radius: 34 * T.s });
-    if (tipo === 'fera') this.emit('roar', { x: px ?? 540, y: y + 40 });
+    if (tipo === 'fera') this.emit('roar', { x: px ?? W / 2, y: y + 40 });
   }
 
   step() {
@@ -62,7 +62,7 @@ export class SimDemonios extends Sim {
       v.r += 1500 * dt;
       this.paint(v.x, v.y, v.r, v.to, (cx, cy) => this.cells[Math.floor((v.y + cy - ARENA.y) / 30) * COLS + Math.floor((v.x + cx - ARENA.x) / 30)] === v.from);
     }
-    this.waves = this.waves.filter((v) => v.r < 1700);
+    this.waves = this.waves.filter((v) => v.r < W + 620);
     if (this.over === null) { this.contar(antes); this.ondas(dt); }
   }
   pausa() { return false; }
@@ -82,7 +82,7 @@ export class SimDemonios extends Sim {
     const v = this.alive().sort((a, b) => this.kills[b.team] - this.kills[a.team] || b.hp - a.hp)[0];
     this.over = v ? v.team : INFERNO; this.item = null; this.slow = 40; this.freeze = 6;
     if (v) { for (const d of this.demons) this.emit('poof', { x: d.x, y: d.y, s: d.s }); this.demons = []; }
-    this.emit('win', { x: v?.x ?? 540, y: v?.y ?? 900, team: this.over });
+    this.emit('win', { x: v?.x ?? W / 2, y: v?.y ?? 900, team: this.over });
   }
 
   guerreiro(w, dt) {
