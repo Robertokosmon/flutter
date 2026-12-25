@@ -13,11 +13,11 @@ Para rodar no computador, sirva a pasta (`npx serve .`) e abra no Chrome. Abrir 
 - `monstros.js`: desenho do espectro, da gárgula e da fera.
 - `draw.js`: desenho dos guerreiros, da arena e dos efeitos.
 - `provoca.js`: antes da luta, os heróis se provocam nos cantos e gritam. Tempos em `ABERTURA`, frases em `FRASES`. A luta fica parada nesse tempo, então o resultado não muda.
-- `som.js`: efeitos sintetizados a partir dos eventos, e a trilha montada do tamanho exato de cada luta (o primeiro choque e a vitória caem no compasso).
+- `som.js`: efeitos a partir dos eventos (os gravados de `musica/efeitos`; se o arquivo não carregar, os sintetizados), e a trilha montada do tamanho exato de cada luta (o primeiro choque e a vitória caem no compasso).
 - `especial.js` e `brasoes.js`: o golpe especial (quanto cada ação enche a barra e a força do golpe ficam em `ESPECIAL`) e os símbolos de cada cor, no escudo e no golpe.
 - `papo.js`: os balõezinhos durante a luta (frases em `FALAS` e `PARES`; tamanho em `BALAO`, no `draw.js`); não mudam o resultado.
 - `festa.js`: o fim da luta, com as moedas, o baú e o beijo da princesa, uma para cada campeão vivo nas duplas (tempos em `FESTA`).
-- `musica/`: as seis músicas e os gritos. `compor.py` tem os instrumentos, a mesa de som e a primeira; `temas.py` tem as outras cinco e grava tudo. Para somar uma, é só descrever em `TEMAS` e pôr o nome em `MUSICAS` (`som.js`). Origem e licenças em `musica/LICENCAS.md`.
+- `musica/`: as seis músicas, os gritos e os efeitos. `efeitos.py` corta, equaliza e junta num arquivo só os sons gerados no ElevenLabs. `compor.py` tem os instrumentos, a mesa de som e a primeira; `temas.py` tem as outras cinco e grava tudo. Para somar uma, é só descrever em `TEMAS` e pôr o nome em `MUSICAS` (`som.js`). Origem e licenças em `musica/LICENCAS.md`.
 - `luta.js`: sorteio e nota das lutas. `app.js`: a tela e a gravação.
 - `node buscar.mjs 2000 arena` (ou `demonios`, `masmorra`, `guerra`, `duplas`, `magos`): confere o equilíbrio entre as cores.
 - `node testar.mjs pasta 30`: testa a página inteira, inclusive gravar e baixar (precisa de Playwright).

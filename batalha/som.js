@@ -1,4 +1,4 @@
-// Som da luta: efeitos sintetizados a partir dos eventos, e a trilha de orquestra montada do tamanho de cada luta.
+// Som da luta: efeitos a partir dos eventos (gravados, ou sintetizados se o arquivo não carregar), e a trilha de orquestra montada do tamanho de cada luta.
 import { rng } from './sim.js';
 export const SR = 48000;
 const TAU = Math.PI * 2;
@@ -46,10 +46,18 @@ function banco() {
   });
 }
 
+// Os sons gravados (musica/efeitos) entram no lugar dos sintetizados que têm par, e trazem outros só deles.
+const PAR = { golpe: 'hit', escudo: 'block', espadas: 'clash', giro: 'swing', critico: 'crit', bloqueio: 'sblock', carga: 'carga', garra: 'claw', demonio: 'grito', rugido: 'ronco', flecha: 'flecha', raio: 'zap' };
+function gravados(ef) {
+  if (ef.banco) return ef.banco; const g = {};
+  for (const [nome, [ini, dur, ganho]] of Object.entries(ef.trechos)) { const a = ef.zero + Math.round(ini * SR); (g[nome.replace(/\d$/, '')] ??= []).push(ef.c[0].slice(a, a + Math.round(dur * SR)).map((v) => v * ganho)); }
+  const novo = { ...banco(), novos: g, especial: g.esp }; for (const [k, v] of Object.entries(PAR)) novo[v] = g[k]; return (ef.banco = novo);
+}
+
 // Devolve efeitos e música separados, para poder desligar só a música.
-export function compor(roteiro, fps, trilha = null) {
-  const b = banco(), dur = roteiro.total / fps, N = Math.floor(dur * SR), novo = () => [new Float32Array(N), new Float32Array(N)], fx = novo(), mu = novo(), plano = planejar(roteiro, fps, trilha?.bpm), tom = trilha ? plano.vel : 1; r = rng(roteiro.seed);
-  const put = (o, t, s, g = 1, x = 540) => { const a = Math.floor(t * SR), p = (0.5 + (x / 1080 - 0.5) * 0.6) * Math.PI / 2, l = g * Math.cos(p) * 1.41, d = g * Math.sin(p) * 1.41, n = Math.min(s.length, N - a), L = o[0], R = o[1]; for (let i = 0; i < n; i++) { L[a + i] += s[i] * l; R[a + i] += s[i] * d; } };
+export function compor(roteiro, fps, trilha = null, ef = trilha?.efeitos) {
+  const b = ef ? gravados(ef) : banco(), G = b.novos, dur = roteiro.total / fps, N = Math.floor(dur * SR), novo = () => [new Float32Array(N), new Float32Array(N)], fx = novo(), mu = novo(), plano = planejar(roteiro, fps, trilha?.bpm), tom = trilha ? plano.vel : 1; r = rng(roteiro.seed);
+  const put = (o, t, s, g = 1, x = 540) => { if (Array.isArray(s)) s = s[Math.floor(r() * s.length)]; const a = Math.max(0, Math.floor(t * SR)), p = (0.5 + (x / 1080 - 0.5) * 0.6) * Math.PI / 2, l = g * Math.cos(p) * 1.41, d = g * Math.sin(p) * 1.41, n = Math.min(s.length, N - a), L = o[0], R = o[1]; for (let i = 0; i < n; i++) { L[a + i] += s[i] * l; R[a + i] += s[i] * d; } };
   const cor = (t) => roteiro.cores?.[t] ?? t;
   const pick = (k) => b[k][Math.floor(r() * b[k].length)], mortes = [], salas = [], cartas = [], ev = roteiro.eventos; let win = dur;
   const livre = {}, cabe = (k, t, d) => { if (t < (livre[k] ?? -1)) return false; livre[k] = t + d; return true; }; // com 200 na tela, nem todo golpe faz barulho
@@ -59,38 +67,38 @@ export function compor(roteiro, fps, trilha = null) {
       case 'toque': if (cabe('t', t, 0.07)) { put(fx, t, pick('hit'), 0.26, x); if (r() < 0.4) put(fx, t, pick('swing'), 0.22, x); } break;
       case 'apara': if (cabe('a' + e.leve, t, 0.09)) put(fx, t, pick('block'), e.leve ? 0.14 : 0.26, x); break;
       case 'flecha': if (cabe('f', t, 0.06)) put(fx, t, b.flecha, 0.2, x); break;
-      case 'bola': if (cabe('b', t, 0.1)) put(fx, t, b.charge, 0.22, x); break;
-      case 'fogo': if (cabe('g', t, 0.08)) { put(fx, t, b.knock, 0.5, x); put(fx, t, b.d2, 0.16, x); } break;
+      case 'bola': if (G) { if (cabe('b', t, 0.1)) put(fx, t, G.conjura, 0.6, x); break; } if (cabe('b', t, 0.1)) put(fx, t, b.charge, 0.22, x); break;
+      case 'fogo': if (G) { if (cabe('g', t, 0.08)) put(fx, t, G.bola, 0.7, x); break; } if (cabe('g', t, 0.08)) { put(fx, t, b.knock, 0.5, x); put(fx, t, b.d2, 0.16, x); } break;
       case 'baixa': if (cabe('m', t, 0.09)) put(fx, t, pick('hit'), 0.42, x); break;
       case 'heroi': put(fx, t, b.charge, 0.3, x); if (trilha) { const [voz, alt] = [['H1', 1], ['H2', 1], ['H1', 1.13], ['H2', 0.87]][e.lado]; trecho(fx, trilha.vozes, alt, voz, t + 0.12, roteiro.modo === 'arena' || roteiro.modo === 'duplas' ? 0.6 : 0.8); }; break;
       case 'grito': put(fx, t, b.d1, 0.7); if (trilha) trecho(fx, trilha.vozes, 1, roteiro.modo === 'guerra' ? 'G' + (e.lado + 1) : 'G4', t, 1.5); else for (let i = 0; i < 14; i++) put(fx, t + r() * 0.12, pick('grito'), 0.3, 100 + 880 * r()); break;
       case 'marchar': if (trilha) trecho(fx, trilha.vozes, 1, 'G3', t, 1.1); put(fx, t, horn(146.8 * tom, 0.5), 0.5); put(fx, t + 0.42, horn(220 * tom, 1.1), 0.55); break;
-      case 'choque': put(fx, t, b.d1, 1.1); for (let i = 0; i < 6; i++) put(fx, t + i * 0.05, pick('clash'), 0.4, 200 + 130 * i); break;
+      case 'choque': if (G) { put(fx, t, G.choque, 1); put(fx, t, b.d1, 0.7); campo(t); break; } put(fx, t, b.d1, 1.1); for (let i = 0; i < 6; i++) put(fx, t + i * 0.05, pick('clash'), 0.4, 200 + 130 * i); break;
       case 'marco': mortes.push(t); put(fx, t, b.gongo, 0.55); break;
       case 'swing': put(fx, t, pick('swing'), e.big ? 0.5 : 0.3, x); break;
       case 'hit': put(fx, t, pick('hit'), e.crit ? 0.95 : 0.65, x); if (e.crit) put(fx, t, b.crit, 0.7, x); break;
       case 'dhit': put(fx, t, pick('hit'), e.crit ? 0.55 : 0.32, x); break;
-      case 'dkill': { const g = cabe('k', t, 0.04) ? 1 : 0.4; put(fx, t, pick('hit'), 0.55 * g, x); put(fx, t, pick('grito'), 0.42 * g, x); } // vários de uma vez não estouram o som
+      case 'dkill': if (G) { const g = cabe('k', t, 0.04) ? 1 : 0.4; put(fx, t, b.hit, 0.55 * g, x); put(fx, t, b.grito, 0.8 * g, x); if (e.tipo === 'fera') { put(fx, t, b.ronco, 0.9, x); put(fx, t, G.morte, 0.6, x); } break; } { const g = cabe('k', t, 0.04) ? 1 : 0.4; put(fx, t, pick('hit'), 0.55 * g, x); put(fx, t, pick('grito'), 0.42 * g, x); } // vários de uma vez não estouram o som
         if (e.tipo === 'fera') { put(fx, t, b.ronco, 0.8, x); put(fx, t, b.d1, 0.8); } break;
       case 'claw': put(fx, t, pick('claw'), e.forte ? 0.8 : 0.45, x); if (e.forte) put(fx, t, b.crit, 0.8, x); break;
       case 'roar': put(fx, t, b.ronco, 1, x); break;
       case 'raio': put(fx, t, b.zap, 0.4, x); break;
       case 'portal': put(fx, t, b.knock, 0.3, x); break;
-      case 'explode': put(fx, t, b.crit, 0.6, x); put(fx, t, b.d2, 0.28, x); break;
+      case 'explode': if (G) { put(fx, t, G.bola, 0.9, x); put(fx, t, b.crit, 0.4, x); break; } put(fx, t, b.crit, 0.6, x); put(fx, t, b.d2, 0.28, x); break;
       case 'sala': salas.push(t); if (e.n > 1) put(fx, t, b.gongo, 0.7); if (e.chefe) put(fx, t, b.ronco, 1.1); break;
       case 'limpa': put(fx, t, b.flag, 0.6); break;
       case 'cartas': cartas.push(t); for (let i = 0; i < 3; i++) put(fx, t + 0.12 + i * 0.1, b.grab, 0.3, 300 + 240 * i); break;
       case 'escolha': put(fx, t, b.buff, 0.7, x); put(fx, t, b.buff2, 0.35, x); break;
       case 'cheio': put(fx, t, b.buff, 0.45, x); break;
       case 'especial': put(fx, t, b.carga, 1.05, x); if (trilha) trecho(fx, trilha.vozes, [1, 1.08, 1.18, 0.9][cor(e.team)], cor(e.team) % 2 ? 'H2' : 'H1', t + 0.1, 0.8); break;
-      case 'solta': put(fx, t, b.d1, 1.05, x); put(fx, t, b.d2, 0.5, x); put(fx, t, b.especial[cor(e.team)], 0.8, x); break;
+      case 'solta': if (G) { put(fx, t, b.especial[cor(e.team)], 1.15, x); put(fx, t, b.d1, 0.8, x); break; } put(fx, t, b.d1, 1.05, x); put(fx, t, b.d2, 0.5, x); put(fx, t, b.especial[cor(e.team)], 0.8, x); break;
       case 'faltam': if (e.n > 5) put(fx, t, b.gongo, 0.5); else put(fx, t, b.bip, 0.9); break;
       case 'fala': put(fx, t, b.bolha, 0.16, x); break;
-      case 'heroicaiu': mortes.push(t); put(fx, t, b.d1, 1.2); put(fx, t, b.d2, 0.5); put(fx, t, b.gongo, 0.5); break;
-      case 'moedas': for (let i = 0; i < 90; i++) { const q = t + 0.6 + 2.9 * (i / 90) + r() * 0.06; put(fx, q, b.moeda[Math.floor(r() * 5)], (0.1 + 0.16 * r()) * (i > 70 ? (90 - i) / 20 : 1), 140 + 800 * r()); } break;
+      case 'heroicaiu': if (G) { mortes.push(t); put(fx, t, G.morte, 1.1, x); put(fx, t, b.d1, 0.8); put(fx, t, b.gongo, 0.4); break; } mortes.push(t); put(fx, t, b.d1, 1.2); put(fx, t, b.d2, 0.5); put(fx, t, b.gongo, 0.5); break;
+      case 'moedas': if (G) { put(fx, t + 0.6, G.moedas[1], 1, 420); put(fx, t + 1.9, G.moedas[0], 0.9, 680); for (let i = 0; i < 45; i++) put(fx, t + 0.6 + 2.9 * (i / 45) + r() * 0.06, b.moeda[Math.floor(r() * 5)], 0.05 + 0.08 * r(), 140 + 800 * r()); break; } for (let i = 0; i < 90; i++) { const q = t + 0.6 + 2.9 * (i / 90) + r() * 0.06; put(fx, q, b.moeda[Math.floor(r() * 5)], (0.1 + 0.16 * r()) * (i > 70 ? (90 - i) / 20 : 1), 140 + 800 * r()); } break;
       case 'bau': put(fx, t + 0.28, b.knock, 0.9, x); put(fx, t + 0.28, b.tom, 0.5, x); for (let i = 0; i < 12; i++) put(fx, t + 0.5 + i * 0.03, b.moeda[i % 5], 0.22, x); break;
       case 'princesa': put(fx, t, bell([587, 740, 880, 1175, 1480, 1760], 0.9, 0.075), 0.32, x); break;
-      case 'beijo': put(fx, t, b.beijo, 1.5, x); put(fx, t + 0.16, bell([1175, 1480, 1760, 2349], 1.1, 0.09), 0.4, x); if (trilha && cabe('v', t, 2)) trecho(fx, trilha.vozes, 1, 'G4', t + 0.35, 1); break; // e a plateia comemora
+      case 'beijo': if (G) { put(fx, t, b.beijo, 1.5, x); put(fx, t + 0.16, bell([1175, 1480, 1760, 2349], 1.1, 0.09), 0.4, x); if (cabe('v', t, 2)) put(fx, t + 0.25, G.torcida[0], 1); break; } put(fx, t, b.beijo, 1.5, x); put(fx, t + 0.16, bell([1175, 1480, 1760, 2349], 1.1, 0.09), 0.4, x); if (trilha && cabe('v', t, 2)) trecho(fx, trilha.vozes, 1, 'G4', t + 0.35, 1); break; // e a plateia comemora
       case 'block': put(fx, t, pick('block'), 0.5, x); break;
       case 'clash': put(fx, t, pick('clash'), 0.5, x); break;
       case 'superblock': put(fx, t, b.sblock, 0.7, x); put(fx, t, b.sdrum, 0.6, x); break;
@@ -100,22 +108,26 @@ export function compor(roteiro, fps, trilha = null) {
       case 'grab': put(fx, t, b.grab, 0.3, x); break;
       case 'flag': put(fx, t, b.flag, 0.75, x); break;
       case 'buff': put(fx, t, b.buff, 0.6, x); put(fx, t, b.buff2, 0.3, x); break;
-      case 'death': mortes.push(t); put(fx, t, b.d1, 1.3); put(fx, t, b.d2, 0.6); put(fx, t, b.d3, 0.4); break;
+      case 'death': if (G) { mortes.push(t); put(fx, t, G.morte, 1.2, x); put(fx, t, b.d1, 0.9); put(fx, t, b.d3, 0.25); break; } mortes.push(t); put(fx, t, b.d1, 1.3); put(fx, t, b.d2, 0.6); put(fx, t, b.d3, 0.4); break;
       // magos
-      case 'esfera': if (cabe('e', t, 0.05)) put(fx, t, b.charge, 0.34, x); break;
-      case 'estouro': if (cabe('o', t, 0.07)) { put(fx, t, b.knock, 0.62, x); put(fx, t, b.d2, 0.22, x); } break;
-      case 'relampago': put(fx, t, b.zap, 0.75, x); put(fx, t + 0.05, b.zap, 0.5, e.x1); put(fx, t + 0.02, b.d2, 0.3, x); break;
-      case 'choquemagia': put(fx, t, b.crit, 0.7, x); put(fx, t, b.zap, 0.6, x); put(fx, t, b.d2, 0.4, x); break;
-      case 'chama': put(fx, t + 0.1, env(noise(0.95, 200, 2400), (q) => (q / 0.95) ** 2 * (0.8 + 0.2 * Math.sin(q * 70))), 0.4, x); break;
-      case 'impacto': put(fx, t, b.d1, 0.9, x); put(fx, t, b.d2, 0.4, x); put(fx, t, b.crit, 0.45, x); break;
-      case 'teleporte': put(fx, t, bell([880, 1318, 1760, 2637], 0.5, 0.03), 0.4, x); break;
-      case 'atinge': put(fx, t, pick('hit'), 0.8, x); put(fx, t, b.crit, 0.45, x); break;
-      case 'duelo': put(fx, t, b.gongo, 0.6); put(fx, t, b.carga, 0.8, x); for (let q = 0; q < e.dura; q += 0.09) put(fx, t + q, b.zap, 0.26 + 0.3 * (q / e.dura), 300 + 480 * r()); break;
-      case 'duelofim': put(fx, t, b.d1, 1.3); put(fx, t, b.d2, 0.6); put(fx, t, b.especial[e.team], 0.8, x); break;
+      case 'esfera': if (G) { if (cabe('e', t, 0.05)) put(fx, t, G.conjura, 0.8, x); break; } if (cabe('e', t, 0.05)) put(fx, t, b.charge, 0.34, x); break;
+      case 'estouro': if (G) { if (cabe('o', t, 0.07)) put(fx, t, G.estouro, 0.8, x); break; } if (cabe('o', t, 0.07)) { put(fx, t, b.knock, 0.62, x); put(fx, t, b.d2, 0.22, x); } break;
+      case 'relampago': if (G) { put(fx, t, b.zap, 0.9, x); put(fx, t + 0.05, b.zap, 0.35, e.x1); break; } put(fx, t, b.zap, 0.75, x); put(fx, t + 0.05, b.zap, 0.5, e.x1); put(fx, t + 0.02, b.d2, 0.3, x); break;
+      case 'choquemagia': if (G) { put(fx, t, G.colide, 1, x); put(fx, t, b.zap, 0.4, x); break; } put(fx, t, b.crit, 0.7, x); put(fx, t, b.zap, 0.6, x); put(fx, t, b.d2, 0.4, x); break;
+      case 'chama': if (G) { put(fx, t + 0.02, G.queda, 0.8, x); break; } put(fx, t + 0.1, env(noise(0.95, 200, 2400), (q) => (q / 0.95) ** 2 * (0.8 + 0.2 * Math.sin(q * 70))), 0.4, x); break;
+      case 'impacto': if (G) { put(fx, t, G.cratera, 1, x); put(fx, t, b.d1, 0.5, x); break; } put(fx, t, b.d1, 0.9, x); put(fx, t, b.d2, 0.4, x); put(fx, t, b.crit, 0.45, x); break;
+      case 'teleporte': if (G) { put(fx, t - 0.1, G.salto, 0.8, x); break; } put(fx, t, bell([880, 1318, 1760, 2637], 0.5, 0.03), 0.4, x); break;
+      case 'atinge': if (G) { put(fx, t, b.hit, 0.7, x); put(fx, t, b.zap, 0.45, x); break; } put(fx, t, pick('hit'), 0.8, x); put(fx, t, b.crit, 0.45, x); break;
+      case 'duelo': if (G) { put(fx, t, b.gongo, 0.45); put(fx, t, b.zap, 0.6, x); put(fx, t, G.feixe[0], 1.15); put(fx, t + e.dura - 0.6, b.carga, 0.8, x); break; } put(fx, t, b.gongo, 0.6); put(fx, t, b.carga, 0.8, x); for (let q = 0; q < e.dura; q += 0.09) put(fx, t + q, b.zap, 0.26 + 0.3 * (q / e.dura), 300 + 480 * r()); break;
+      case 'duelofim': if (G) { put(fx, t, G.fimduelo, 1.1, x); put(fx, t, b.especial[e.team], 0.5, x); put(fx, t, b.d1, 0.6); break; } put(fx, t, b.d1, 1.3); put(fx, t, b.d2, 0.6); put(fx, t, b.especial[e.team], 0.8, x); break;
       case 'faltamchao': put(fx, t, b.gongo, 0.5); break;
       case 'vinganca': put(fx, t + 0.35, b.ronco, 0.5, x); put(fx, t + 0.35, b.buff, 0.5, x); break;
-      case 'win': win = t; if (roteiro.modo !== 'arena' && roteiro.modo !== 'duplas' && !trilha) put(fx, t, b.gongo, 0.9); break;
+      case 'win': win = t; if (G) put(fx, t + 0.15, G.torcida[1], 0.8); if (roteiro.modo !== 'arena' && roteiro.modo !== 'duplas' && !trilha) put(fx, t, b.gongo, 0.9); break;
     }
+  }
+  function campo(t) { // o barulho da batalha ao fundo, do choque das tropas até a vitória
+    const fim = ev.find((e) => e.type === 'win'), ate = fim ? fim.frame / fps : dur, s = G.campo[0], a = Math.floor(t * SR), z = Math.min(N, Math.floor((ate + 0.5) * SR));
+    for (let i = a, j = 0; i < z; i++, j++) { const g = Math.min(1, j / (0.4 * SR), (z - i) / (0.6 * SR)); fx[0][i] += s[j % s.length] * g; fx[1][i] += s[(j + (s.length >> 1)) % s.length] * g; }
   }
   if (trilha) { orquestra(mu, trilha, plano); for (const c of cartas) abafar(mu, c, Math.min(win, c + 3)); } else tambores();
   return { fx, mu };
@@ -141,15 +153,15 @@ export function compor(roteiro, fps, trilha = null) {
 
 // ---- orquestra: trechos gravados (musica/), montados do tamanho exato da luta ----
 export const MUSICAS = { sangue: 'Sangue e Aço', cavalgada: 'Cavalgada', requiem: 'Réquiem', esperanca: 'Última Esperança', norte: 'Filhos do Norte', areias: 'Areias de Fogo' };
-const guardadas = new Map(); // só os gritos e a última música ficam na memória
+const guardadas = new Map(); // só os gritos, os efeitos e a última música ficam na memória
 const baixar = (nome) => { let q = guardadas.get(nome); if (!q) { guardadas.set(nome, (q = (async () => {
   const [mapa, mp3] = await Promise.all(['json', 'mp3'].map(async (x) => { const q = await fetch(`musica/${nome}.${x}`); if (!q.ok) throw new Error('música: ' + q.status); return x === 'json' ? q.json() : q.arrayBuffer(); }));
-  const a = await new OfflineAudioContext(2, 1, SR).decodeAudioData(mp3), c = [a.getChannelData(0), a.getChannelData(1)]; let zero = 0; while (Math.abs(c[0][zero]) < 0.4 && zero < SR) zero++; // o estalo do começo marca o ponto zero
+  const a = await new OfflineAudioContext(2, 1, SR).decodeAudioData(mp3), c = [a.getChannelData(0), a.getChannelData(a.numberOfChannels - 1)]; let zero = 0; while (Math.abs(c[0][zero]) < 0.4 && zero < SR) zero++; // o estalo do começo marca o ponto zero
   if (zero >= SR) throw new Error('música sem marca'); return { ...mapa, nome, c, zero };
 })())); q.catch(() => guardadas.delete(nome)); } return q; };
 export async function carregarTrilha(nome = 'sangue') {
-  if (!MUSICAS[nome]) nome = 'sangue'; for (const k of guardadas.keys()) if (k !== nome && k !== 'gritos') guardadas.delete(k);
-  try { const [m, vozes] = await Promise.all([baixar(nome), baixar('gritos')]); return { ...m, vozes }; } catch (e) { console.warn(e); return null; }
+  if (!MUSICAS[nome]) nome = 'sangue'; for (const k of guardadas.keys()) if (k !== nome && k !== 'gritos' && k !== 'efeitos') guardadas.delete(k);
+  try { const [m, vozes, efeitos] = await Promise.all([baixar(nome), baixar('gritos'), baixar('efeitos').catch((e) => { console.warn(e); return null; })]); return { ...m, vozes, efeitos }; } catch (e) { console.warn(e); return null; }
 }
 
 const VALE = { arena: ['hit', 'block', 'clash', 'superblock'], demonios: ['dhit', 'dkill'], masmorra: ['dhit', 'dkill'], guerra: ['choque'], duplas: ['hit', 'block', 'clash', 'superblock'], magos: ['estouro', 'atinge', 'choquemagia', 'impacto'] };

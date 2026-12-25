@@ -1,10 +1,11 @@
 # De onde vem a música
 
-A composição e a mixagem são próprias deste projeto (`compor.py` e `temas.py`). As gravações dos instrumentos são livres, inclusive para uso comercial:
+A composição e a mixagem das músicas são próprias deste projeto (`compor.py` e `temas.py`). As gravações dos instrumentos são livres, inclusive para uso comercial:
 
 - **Orquestra, piano, harpa, flautas e percussão:** [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) e [VCSL](https://github.com/sgossner/VCSL), da Versilian Studios. Domínio público (CC0 1.0). Não pedem crédito.
 - **Coral:** Fluid R3 GM, de Frank Wen, na versão distribuída pelo Debian e pelo Ubuntu (`fluid-soundfont-gm`). Licença MIT, reproduzida abaixo.
 - **Gritos dos heróis e dos exércitos:** [Male Grunt/Yelling sounds](https://opengameart.org/content/male-gruntyelling-sounds), do OpenGameArt, oferecido em CC0 ou OGA-BY 3.0. Aqui vale a CC0, que não pede crédito.
+- **Efeitos das lutas (`efeitos.mp3`):** gerados no ElevenLabs (Sound Effects v3) na conta de quem fez este projeto, num plano pago, que inclui licença comercial. Não são livres como o resto: valem os [termos do ElevenLabs para efeitos sonoros](https://elevenlabs.io/sound-effects-terms). Usar nos vídeos é o uso previsto; antes de redistribuir os sons separados, leia os termos.
 
 Para gravar de novo: `python3 temas.py <pasta com vsco-2-ce, vcsl e gritos> <pasta com aah_60.wav, ooh_60.wav...> <saída>`.
 
