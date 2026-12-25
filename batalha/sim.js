@@ -11,6 +11,7 @@ export const RULES = {
   flagHeal: 220, firstFlag: 3, flagEvery: 4, firstItem: 5.5, itemEvery: 3.2,
   bigWeaponTime: 5, furyTime: 4, shieldBlocks: 3,
   squireSpeed: 350, squireCarrySpeed: 285,
+  troca: [4.5, 6.5], // com os quatro vivos, os rivais trocam a cada tantos segundos
   suddenDeath: 26, // a partir daqui o dano cresce, para a luta não arrastar
 };
 
@@ -37,24 +38,37 @@ export class Sim {
     const { x, y, w, h } = ARENA;
     // cada luta começa com as cores em cantos sorteados e com outro par de rivais
     const L = (this.lugar = [0, 1, 2, 3]); for (let i = 3; i > 0; i--) { const j = Math.floor(this.r() * (i + 1)); [L[i], L[j]] = [L[j], L[i]]; }
-    const vizinho = this.r() < 0.5 ? 1 : 2; this.rival = L.map((c) => L.indexOf(c ^ vizinho)); // 1: ao lado, 2: acima ou abaixo
-    const px = [x + 150, x + w - 150, x + 150, x + w - 150], py = [y + 190, y + 190, y + h - 130, y + h - 130];
+    this.rival = null; this.duplas();
+    // roda em volta do centro com ângulo sorteado: às vezes cantos, às vezes cruz, às vezes torta
+    const giro = this.r() * Math.PI / 2, px = [], py = [];
+    for (let k = 0; k < 4; k++) { const a = giro + (k * Math.PI) / 2; px.push(x + w / 2 + clamp(Math.cos(a) * 488, -350, 350)); py.push(y + h / 2 + 30 + clamp(Math.sin(a) * 610, -425, 425)); }
     this.warriors = [0, 1, 2, 3].map((i) => ({
-      kind: 'warrior', team: i, x: px[L[i]], y: py[L[i]], vx: 0, vy: 0, hp: RULES.hp, aim: L[i] % 2 ? Math.PI : 0, face: L[i] % 2 ? -1 : 1,
+      kind: 'warrior', team: i, x: px[L[i]], y: py[L[i]], vx: 0, vy: 0, hp: RULES.hp, aim: px[L[i]] > 540 ? Math.PI : 0, face: px[L[i]] > 540 ? -1 : 1,
       state: 'run', st: 0, cd: 0, chargeCd: 0.2 + this.r() * 0.3, target: null, retarget: 0, big: 0, fury: 0, shield: 0,
       walk: this.r() * 6, hurt: 0, radius: 44, blockDelay: 0, strafe: this.r() < 0.5 ? 1 : -1, alive: true,
     }));
     this.squires = [0, 1, 2, 3].map((i) => ({
-      kind: 'squire', team: i, x: px[L[i]] + (L[i] % 2 ? 80 : -80), y: py[L[i]] + 60, vx: 0, vy: 0, face: L[i] % 2 ? -1 : 1,
+      kind: 'squire', team: i, x: px[L[i]] + (px[L[i]] > 540 ? 80 : -80), y: py[L[i]] + 60, vx: 0, vy: 0, face: px[L[i]] > 540 ? -1 : 1,
       down: 0, safe: 0, carry: null, walk: 0, radius: 26, alive: true, fade: 1,
     }));
-    this.warriors.forEach((w, i) => { w.target = this.warriors[this.rival[i]]; w.retarget = this.rand(2, 3.5); });
+    this.warriors.forEach((w, i) => { w.target = this.warriors[this.rival[i]]; w.retarget = 99; });
     this.flag = null; this.item = null;
     this.flagT = RULES.firstFlag; this.itemT = RULES.firstItem;
     this.bag = [];
     this.cells = new Int8Array(COLS * ROWS);
     for (let c = 0; c < COLS; c++) for (let r = 0; r < ROWS; r++)
-      this.cells[r * COLS + c] = L.indexOf((c < COLS / 2 ? 0 : 1) + (r < ROWS / 2 ? 0 : 2));
+{ // cada laje começa com a cor de quem nasce mais perto
+        const cx = x + (c + 0.5) * CELL, cy = y + (r + 0.5) * CELL, d = this.warriors.map((w) => Math.hypot(w.x - cx, w.y - cy)); this.cells[r * COLS + c] = d.indexOf(Math.min(...d));
+      }
+  }
+  // sorteia quem enfrenta quem, sempre diferente das duplas de antes
+  duplas() {
+    const op = [[1, 0, 3, 2], [2, 3, 0, 1], [3, 2, 1, 0]].filter((p) => !this.rival || p[0] !== this.rival[0]);
+    let n = Math.floor(this.r() * op.length);
+    if (this.warriors && this.r() < 0.75) { // quase sempre prefere duplas que não se cruzam, para os quatro não virarem um bolo
+      const longe = op.map((p) => { const W = this.warriors, a = W[0], b = W[p[0]], [c, d] = W.filter((w) => w !== a && w !== b); return Math.hypot((a.x + b.x - c.x - d.x) / 2, (a.y + b.y - c.y - d.y) / 2); }); n = longe.indexOf(Math.max(...longe));
+    }
+    this.rival = op[n]; this.trocaT = this.rand(...RULES.troca);
   }
   rand(a, b) { return a + (b - a) * this.r(); }
   emit(type, d = {}) { this.events.push({ type, frame: this.frame, ...d }); }
@@ -83,6 +97,7 @@ export class Sim {
     const o0 = Math.floor(this.r() * 4), dir = this.r() < 0.5 ? 1 : 3;
     for (let k = 0; k < 4; k++) { const w = this.warriors[(o0 + k * dir) % 4]; if (w.alive) this.warrior(w, dt); }
     for (let k = 0; k < 4; k++) this.squire(this.squires[(o0 + k * dir) % 4], dt);
+    if (this.over === null && (this.trocaT -= dt) <= 0 && this.alive().length === 4) { this.duplas(); for (const w of this.warriors) w.troca = this.warriors[this.rival[w.team]]; }
     this.separate();
     this.spawns(dt);
     for (const v of this.waves) {
@@ -100,7 +115,7 @@ export class Sim {
     for (const o of this.alive()) {
       if (o === w) continue;
       const busy = this.alive().filter((e) => e !== w && e !== o && e.target === o).length;
-      const s = dist(w, o) + o.hp * 0.2 + this.r() * 300 + busy * 520 - (o.target === w ? 260 : 0);
+      const s = dist(w, o) + o.hp * 0.2 + this.r() * 300 + busy * 520 + (o === w.target ? 420 : 0) - (o.target === w && o !== w.target ? 260 : 0);
       if (s < bs) { bs = s; best = o; }
     }
     w.target = best; w.retarget = this.rand(1.8, 3.6);
@@ -115,6 +130,9 @@ export class Sim {
     w.big = Math.max(0, w.big - dt); w.fury = Math.max(0, w.fury - dt);
     const quick = w.fury > 0 ? 1.55 : 1;
     if (this.over !== null) { w.vx *= 0.9; w.vy *= 0.9; w.state = 'win'; this.move(w, dt); return; }
+    // troca de rival: larga o duelo e parte para cima do outro
+    if (w.troca && w.state !== 'windup' && w.state !== 'swing') { if (w.troca.alive) { w.target = w.troca; w.retarget = 99; w.chargeCd = 0; if (w.state === 'retreat') this.setState(w, 'run'); } w.troca = null; }
+    if (w.retarget > 10 && this.alive().length < 4) w.retarget = 0;
     if (!w.target || !w.target.alive || (w.retarget <= 0 && w.state === 'run')) this.pickTarget(w);
     const o = w.target; if (!o) return;
     const d = gap(w, o), a = Math.atan2(o.y - w.y, o.x - w.x);
@@ -169,6 +187,10 @@ export class Sim {
       case 'stun':
         if (w.st > w.stunFor) { this.setState(w, 'run'); if (this.r() < R.retreatChance * 0.6) this.retreat(w); }
         break;
+    }
+    if (w.state === 'run' && this.alive().length === 4) { // cada duelo procura o seu espaço
+      let ex = 0, ey = 0; for (const e of this.alive()) if (e !== w && e !== o) { const dx = w.x - e.x, dy = w.y - e.y, k = Math.hypot(dx, dy) || 1; if (k < 420) { const f = (1 - k / 420) * 0.9; ex += (dx / k) * f; ey += (dy / k) * f; } }
+      ax += ex; ay += ey; const k = Math.hypot(ax, ay); if (k > 1) { ax /= k; ay /= k; }
     }
     const steer = w.state === 'charge' ? 14 : 9;
     if (['run', 'charge', 'block', 'retreat'].includes(w.state)) {

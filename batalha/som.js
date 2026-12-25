@@ -35,7 +35,7 @@ function banco() {
     d1: drum(38, 1.8, 2.4), d2: env(noise(1.2, 60, 1500), (t) => Math.exp(-t * 5)), d3: metal(210, 1.8, 2.5),
     big: drum(52, 0.8, 5.5), tom: drum(98, 0.35, 11), hat: env(noise(0.06, 5000, 12000), (t) => Math.exp(-t * 70)),
     claw: [0, 1, 2].map((i) => env(noise(0.24, 1400 + 300 * i, 7000), (t) => Math.exp(-t * 14) * (0.4 + 0.6 * Math.abs(Math.sin(t * 95))))),
-    grito: [0, 1, 2, 3].map((i) => rugido(210 - 30 * i, 0.34, 9)), ronco: rugido(62, 1.3, 2.2), bip: bell([660], 0.35), gongo: metal(150, 2.4, 1.6),
+    grito: [0, 1, 2, 3].map((i) => rugido(210 - 30 * i, 0.34, 9)), ronco: rugido(62, 1.3, 2.2), bip: bell([660], 0.35), gongo: metal(150, 2.4, 1.6), zap: env(noise(0.3, 1800, 9000), (t) => Math.exp(-t * 13) * (Math.sin(t * 700) > 0 ? 1 : 0.25)),
   });
 }
 
@@ -43,7 +43,7 @@ function banco() {
 export function compor(roteiro, fps) {
   const b = banco(), dur = roteiro.total / fps, N = Math.floor(dur * SR), novo = () => [new Float32Array(N), new Float32Array(N)], fx = novo(), mu = novo(); r = rng(roteiro.seed);
   const put = (o, t, s, g = 1, x = 540) => { const a = Math.floor(t * SR), p = (0.5 + (x / 1080 - 0.5) * 0.6) * Math.PI / 2, l = g * Math.cos(p) * 1.41, d = g * Math.sin(p) * 1.41, n = Math.min(s.length, N - a), L = o[0], R = o[1]; for (let i = 0; i < n; i++) { L[a + i] += s[i] * l; R[a + i] += s[i] * d; } };
-  const pick = (k) => b[k][Math.floor(r() * b[k].length)], mortes = [], ev = roteiro.eventos; let win = dur;
+  const pick = (k) => b[k][Math.floor(r() * b[k].length)], mortes = [], salas = [], cartas = [], ev = roteiro.eventos; let win = dur;
   for (const e of ev) {
     const t = e.frame / fps, x = e.x ?? 540;
     switch (e.type) {
@@ -53,6 +53,12 @@ export function compor(roteiro, fps) {
       case 'dkill': put(fx, t, pick('hit'), 0.55, x); put(fx, t, pick('grito'), 0.42, x); if (e.tipo === 'fera') { put(fx, t, b.ronco, 0.8, x); put(fx, t, b.d1, 0.8); } break;
       case 'claw': put(fx, t, pick('claw'), e.forte ? 0.8 : 0.45, x); if (e.forte) put(fx, t, b.crit, 0.8, x); break;
       case 'roar': put(fx, t, b.ronco, 1, x); break;
+      case 'raio': put(fx, t, b.zap, 0.4, x); break;
+      case 'explode': put(fx, t, b.crit, 0.6, x); put(fx, t, b.d2, 0.28, x); break;
+      case 'sala': salas.push(t); if (e.n > 1) put(fx, t, b.gongo, 0.7); if (e.chefe) put(fx, t, b.ronco, 1.1); break;
+      case 'limpa': put(fx, t, b.flag, 0.6); break;
+      case 'cartas': cartas.push(t); for (let i = 0; i < 3; i++) put(fx, t + 0.12 + i * 0.1, b.grab, 0.3, 300 + 240 * i); break;
+      case 'escolha': put(fx, t, b.buff, 0.7, x); put(fx, t, b.buff2, 0.35, x); break;
       case 'tick': put(fx, t, b.bip, 0.8); break;
       case 'block': put(fx, t, pick('block'), 0.5, x); break;
       case 'clash': put(fx, t, pick('clash'), 0.5, x); break;
@@ -64,13 +70,14 @@ export function compor(roteiro, fps) {
       case 'flag': put(fx, t, b.flag, 0.75, x); break;
       case 'buff': put(fx, t, b.buff, 0.6, x); put(fx, t, b.buff2, 0.3, x); break;
       case 'death': mortes.push(t); put(fx, t, b.d1, 1.3); put(fx, t, b.d2, 0.6); put(fx, t, b.d3, 0.4); break;
-      case 'win': win = t; if (roteiro.modo === 'demonios') put(fx, t, b.gongo, 0.9); break;
+      case 'win': win = t; if (roteiro.modo !== 'arena') put(fx, t, b.gongo, 0.9); break;
     }
   }
   // tambores de guerra que aceleram a cada morte
   const pat = [1, 0, 0, 0.5, 0, 0, 0.8, 0, 1, 0, 0.5, 0, 0.8, 0, 0.6, 0.6], full = [1, 0.3, 0.5, 0.6, 0.4, 0.3, 0.9, 0.4, 1, 0.4, 0.6, 0.4, 0.9, 0.5, 0.8, 0.8];
   for (let t = 0, i = 0; t < win - 0.05; i++) {
-    const lv = roteiro.modo === 'demonios' ? Math.min(3, Math.floor(t / 14)) : mortes.filter((d) => d <= t).length, st = 60 / (118 + 12 * lv) / 4, j = i % 16, v = (lv ? full : pat)[j];
+    const escolhendo = cartas.some((c) => t > c && t < c + 3), sala = salas.filter((d) => d <= t).length - 1;
+    const lv = roteiro.modo === 'masmorra' ? (escolhendo ? 0 : Math.min(3, sala)) : roteiro.modo === 'demonios' ? Math.min(3, Math.floor(t / 14)) : mortes.filter((d) => d <= t).length, st = 60 / (118 + 12 * lv) / 4, j = i % 16, v = (lv ? full : pat)[j];
     if (pat[j] > 0.7) put(mu, t, b.big, 0.6 * pat[j]); else if (v) put(mu, t, b.tom, 0.33 * v, 300 + 480 * (i % 2));
     if (lv >= 2) put(mu, t, b.hat, 0.12);
     if (i % 64 === 0) put(mu, t, horn([73.4, 73.4, 87.3, 65.4][(i / 64) % 4], Math.min(st * 60, Math.max(0.4, win - t))), 0.34);

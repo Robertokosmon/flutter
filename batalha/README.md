@@ -6,11 +6,12 @@ Para rodar no computador, sirva a pasta (`npx serve .`) e abra no Chrome. Abrir 
 
 - `sim.js`: regras da luta. Vida, dano, tempos e velocidades ficam em `RULES`.
 - `demonios.js`: modo em que os guerreiros defendem o rodapé e ganha quem matar mais demônios. Dificuldade em `CAOS`, `TIPOS` (especialidade de cada demônio) e `FERAS`.
+- `masmorra.js`: roguelike de duas cores. Salas em `SALAS`, melhorias em `MELHORIAS`, força delas em `PODER`.
 - `monstros.js`: desenho do espectro, da gárgula e da fera.
 - `draw.js`: desenho dos guerreiros, da arena e dos efeitos.
 - `som.js`: música e efeitos, sintetizados a partir dos eventos da luta.
 - `luta.js`: sorteio e nota das lutas. `app.js`: a tela e a gravação.
-- `node buscar.mjs 2000 arena` (ou `demonios`): confere o equilíbrio entre as cores.
+- `node buscar.mjs 2000 arena` (ou `demonios`, `masmorra`): confere o equilíbrio entre as cores.
 - `node testar.mjs pasta 30`: testa a página inteira, inclusive gravar e baixar (precisa de Playwright).
 
 Mudar `RULES` muda o resultado de cada número de luta. `libs/` traz o Mediabunny (MPL 2.0) e o codificador AAC do FFmpeg (LGPL). Fonte: Germania One (OFL).

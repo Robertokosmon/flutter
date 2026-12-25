@@ -92,7 +92,7 @@ async function gravar() {
   } finally { trava?.release?.(); ocupado = false; $('barra').hidden = true; base = volta; sim = null; irPara(base); mostrarTempo(base); botoes(); }
 }
 async function salvar() {
-  const filename = `batalha-${luta.modo === 'demonios' ? 'demonios-' : ''}${luta.seed}.mp4`, d = await downloads;
+  const filename = `batalha-${{ demonios: 'demonios-', masmorra: 'roguelike-' }[luta.modo] ?? ''}${luta.seed}.mp4`, d = await downloads;
   if (d === undefined) { const a = document.createElement('a'); a.href = URL.createObjectURL(video); a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); estado('Vídeo enviado para os downloads.'); return; }
   if (!d) { estado('Não dá para salvar por aqui. Abra esta página no Chrome, com a sua conta do Claude.', true); return; }
   try { await d.save({ filename, data: video }); estado('Vídeo salvo. No celular, abra a Galeria e procure o álbum Download.'); }
@@ -113,5 +113,5 @@ $('musica').onchange = () => { const t = tocando; pausar(); mix = buffer = video
 $('fluido').onchange = () => { video = null; guarda.gravar({ fluido: $('fluido').checked }); botoes(); };
 document.addEventListener('visibilitychange', () => { if (document.hidden) pausar(); });
 await Promise.race([document.fonts.load('40px "Germania One"'), pausa(3000)]);
-const salva = Number.isInteger(cfg.seed) && cfg.seed > 0; abrir(salva ? cfg.seed : 1671, salva && cfg.modo === 'demonios' ? 'demonios' : 'arena'); ocupado = false; botoes(); estado('Aperte play para assistir ou grave direto.');
+const salva = Number.isInteger(cfg.seed) && cfg.seed > 0; abrir(salva ? cfg.seed : 198, salva && $('t-' + cfg.modo) ? cfg.modo : 'arena'); ocupado = false; botoes(); estado('Aperte play para assistir ou grave direto.');
 document.body.classList.add('pronto');

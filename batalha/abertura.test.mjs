@@ -1,9 +1,15 @@
-// Confere que as posições e os primeiros rivais mudam de uma luta para a outra: node abertura.test.mjs
+// Confere que uma luta nova não repete a abertura da anterior e que os rivais trocam durante a luta: node abertura.test.mjs
 import assert from 'node:assert/strict'; import { criar, aberturaNova, sortear, roteiro } from './luta.js';
-for (const modo of ['arena', 'demonios']) {
-  const n = 6000, lugar = Array.from({ length: 4 }, () => [0, 0, 0, 0]), par = Array.from({ length: 4 }, () => [0, 0, 0, 0]);
-  for (let i = 1; i <= n; i++) { const s = criar(modo, i); s.lugar.forEach((l, t) => lugar[t][l]++); s.rival?.forEach((r, t) => { par[t][r]++; assert.equal(s.rival[r], t, 'rivais em dupla'); assert.equal(s.warriors[t].target.team, r); }); if (modo === 'demonios') assert.ok(s.warriors.every((w) => !w.target)); }
-  for (const l of lugar.flat()) assert.ok(Math.abs(l / n - 0.25) < 0.03, 'cada cor em cada lugar'); if (modo === 'arena') par.forEach((p, t) => p.forEach((c, r) => assert.ok(r === t ? c === 0 : Math.abs(c / n - 1 / 3) < 0.03, 'cada cor contra cada cor')));
-  let antes = roteiro(7, modo); for (let k = 0; k < 8; k++) { const seed = await sortear(k % 4, modo, antes, 150), a = roteiro(seed, modo); assert.equal(a.vencedor, k % 4); assert.ok(aberturaNova(seed, modo, antes)); assert.ok(a.lugar.every((l, i) => l !== antes.lugar[i])); if (modo === 'arena') assert.ok(a.rival.every((r, i) => r !== antes.rival[i])); console.log(modo, seed, 'lugares', a.lugar.join(''), 'rivais', a.rival?.join('') ?? '-'); antes = a; }
+const n = 4000, par = Array.from({ length: 4 }, () => [0, 0, 0, 0]), perto = (v, p, m) => assert.ok(Math.abs(v / n - p) < 0.03, m), duplas = {};
+for (let i = 1; i <= n; i++) {
+  const s = criar('arena', i); s.rival.forEach((r, t) => { par[t][r]++; assert.equal(s.rival[r], t, 'rivais em dupla'); assert.equal(s.warriors[t].target.team, r); });
+  for (const w of s.warriors) assert.ok(w.x > 150 && w.x < 930 && w.y > 480 && w.y < 1420, 'nasce dentro da arena'); for (const a of s.warriors) for (const b of s.warriors) assert.ok(a === b || Math.hypot(a.x - b.x, a.y - b.y) > 400, 'ninguém nasce colado');
+  assert.ok(criar('demonios', i).warriors.every((w) => !w.target)); const d = criar('masmorra', i).dupla; assert.notEqual(d[0], d[1]); duplas[[...d].sort().join('')] = (duplas[[...d].sort().join('')] ?? 0) + 1;
 }
-console.log('aberturas ok');
+par.forEach((p, t) => p.forEach((c, r) => (r === t ? assert.equal(c, 0) : perto(c, 1 / 3, 'cada cor contra cada cor')))); assert.equal(Object.keys(duplas).length, 6); Object.values(duplas).forEach((c) => perto(c, 1 / 6, 'cada dupla'));
+let variados = 0; for (let i = 1; i <= 200; i++) { const s = criar('arena', i), V = new Set([s.rival[0]]); while (s.alive().length === 4 && s.t < 60) { s.step(); V.add(s.rival[0]); } if (V.size === 3 || s.t < 14) variados++; } assert.ok(variados > 150, 'os quatro se enfrentam: ' + variados);
+for (const modo of ['arena', 'demonios', 'masmorra']) {
+  let antes = roteiro(7, modo); for (let k = 0; k < 8; k++) { const seed = await sortear(k % 4, modo, antes, 150), a = roteiro(seed, modo); assert.equal(a.vencedor, k % 4); assert.ok(aberturaNova(seed, modo, antes)); if (modo === 'arena') assert.ok(a.rival.every((r, i) => r !== antes.rival[i])); if (modo === 'masmorra') assert.ok(!a.dupla.every((t) => antes.dupla.includes(t))); antes = a; }
+}
+const x = roteiro(5, 'masmorra'), y = roteiro(5, 'masmorra'); assert.deepEqual(x, y, 'mesmo número, mesma luta');
+console.log('aberturas ok; lutas em que cada cor enfrentou as três:', variados + '/200');
