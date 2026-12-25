@@ -58,7 +58,7 @@ function vestir(n) { // a página acompanha o formato: tela deitada e só os mod
   formato(!!n); document.body.classList.toggle('deitado', !!n); if (tela.width !== W * K) { tela.width = W * K; tela.height = H * K; } for (const e of document.querySelectorAll('input[name=tipo]')) e.parentElement.hidden = !!n && !DE_DOIS.includes(e.value);
 }
 function abrir(receita) { // { seed, modo, musicas } ou uma série: { modo, n, par, seeds, fala, musicas }
-  const { modo, n = 0 } = receita; pausar(); vestir(n); $('f-' + n).checked = true; luta = n ? montar(receita) : avulsa(receita.seed, modo); luta.musicas = receita.musicas; luta.receita = receita; $('t-' + modo).checked = true; filme = null; som = mix = buffer = video = null; base = 0; $('tempo').max = luta.total; irPara(0); mostrarTempo(0); guarda.gravar({ seed: luta.seed, modo, toca: luta.musicas[0], serie: n ? receita : null }); legenda(); carregarTrilha(luta.musicas[0]);
+  const { modo, n = 0 } = receita; pausar(); vestir(n); $('f-' + n).checked = true; luta = n ? montar(receita) : avulsa(receita.seed, modo); luta.musicas = receita.musicas; luta.receita = receita; $('t-' + modo).checked = true; filme = null; som = mix = buffer = video = null; base = 0; $('tempo').max = luta.total; $(fluido[n ? 1 : 0] ? 'q-60' : 'q-30').checked = true; tamanhos(); irPara(0); mostrarTempo(0); guarda.gravar({ seed: luta.seed, modo, toca: luta.musicas[0], serie: n ? receita : null }); legenda(); carregarTrilha(luta.musicas[0]);
 }
 async function nova() {
   if (ocupado) return; pausar(); ocupado = 'sorteio'; botoes(); const n = rodadas(); if (n && !DE_DOIS.includes(tipo())) $('t-duplas').checked = true;
@@ -68,7 +68,9 @@ async function nova() {
 }
 
 const script = (src) => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error('não carregou ' + src)); document.head.append(s); });
-const TETO = 185e6; // bytes: o aplicativo do Claude no Android não salva arquivos com mais de 200 MB
+const TETO = 160e6, LIMITE = 195e6; // bytes: o aplicativo do Claude no Android não salva arquivos com mais de 200 MB. Mira no TETO; se o aparelho exagerar e for passar do LIMITE, recomeça mais leve
+const SOM = 160e3, segundos = () => luta.total / FPS, taxa = (fps) => Math.min(luta.n ? (fps === 60 ? 7.5e6 : 5e6) : fps === 60 ? 8e6 : 6e6, (TETO * 8) / segundos() - SOM); // bits por segundo
+function tamanhos() { for (const q of [30, 60]) $('mb-' + q).textContent = `cerca de ${Math.round(((taxa(q) + SOM) * segundos()) / 8e6)} MB`; }
 class Pedacos { // guarda o vídeo longo em blocos, para não precisar dele inteiro na memória duas vezes
   constructor() { this.lista = []; }
   fluxo() { return new WritableStream({ write: ({ data, position }) => this.por(new Blob([data]), position) }); }
@@ -94,28 +96,33 @@ async function gravar() {
     if (!(await M.canEncodeAudio('aac', { numberOfChannels: 2, sampleRate: SR, bitrate: 160e3 })) && !window.MediabunnyAacEncoder) { await script('libs/mediabunny-aac-encoder.js'); window.MediabunnyAacEncoder.registerAacEncoder(); }
     if (!(await M.canEncodeVideo('avc', { width: W, height: H, bitrate: 8e6 }))) throw Object.assign(new Error('h264'), { amigavel: 'Este navegador não gera MP4 em alta resolução. Tente no Chrome atualizado ou em outro aparelho.' });
     if (!(await preparaSom())) throw new Error('som');
-    const fps = $('fluido').checked ? 60 : 30, passo = FPS / fps, n = Math.floor(luta.total / passo), cv = new OffscreenCanvas(W, H), g = cv.getContext('2d', { alpha: false }), f = new Filme(luta, g), taxa = Math.floor(Math.min(fps === 60 ? 8e6 : 6e6, (TETO * 8) / (luta.total / FPS) - 160e3)), pedacos = luta.n ? new Pedacos() : null;
-    saida = new M.Output(pedacos ? { format: new M.Mp4OutputFormat({ fastStart: false }), target: new M.StreamTarget(pedacos.fluxo(), { chunked: true, chunkSize: 8 << 20 }) } : { format: new M.Mp4OutputFormat({ fastStart: 'in-memory' }), target: new M.BufferTarget() });
-    const faixaV = new M.CanvasSource(cv, { codec: 'avc', bitrate: taxa, keyFrameInterval: 2 }), faixaA = new M.AudioBufferSource({ codec: 'aac', bitrate: 160e3 });
-    saida.addVideoTrack(faixaV, { frameRate: fps }); saida.addAudioTrack(faixaA); await saida.start();
-    const audio = porPartes(faixaA, buffer).then(() => faixaA.close()); audio.catch(() => {});
-    const t0 = performance.now(); let ult = t0;
-    for (let i = 0; i < n; i++) {
-      for (let k = 0; k < passo; k++) f.step();
-      f.draw(); await faixaV.add(i / fps, 1 / fps);
-      const agora = performance.now();
-      if (agora - ult > 120) {
-        ult = agora; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.drawImage(cv, 0, 0, tela.width, tela.height); mostrarTempo(f.frame);
-        const falta = ((agora - t0) / (i + 1)) * (n - i - 1) / 1000; $('barra').value = (i + 1) / n; estado(`Gravando ${Math.floor(((i + 1) / n) * 100)}%${agora - t0 > 1500 ? `, faltam ${falta > 90 ? Math.ceil(falta / 60) + ' min' : Math.ceil(falta) + ' s'}` : ''}. Não deixe a tela apagar nem troque de aplicativo.`);
-        await pausa(); if (cancelar) throw Object.assign(new Error('cancelado'), { amigavel: 'Gravação cancelada.', calmo: true });
+    const fps = +document.querySelector('input[name=quadros]:checked').value, passo = FPS / fps, n = Math.floor(luta.total / passo), cv = new OffscreenCanvas(W, H), g = cv.getContext('2d', { alpha: false });
+    for (let vez = 0, ajuste = 1; !video; vez++) { // quase sempre uma vez só
+      const f = new Filme(luta, g), pedacos = luta.n ? new Pedacos() : null; let bytes = 0, passou = 0;
+      saida = new M.Output(pedacos ? { format: new M.Mp4OutputFormat({ fastStart: false }), target: new M.StreamTarget(pedacos.fluxo(), { chunked: true, chunkSize: 8 << 20 }) } : { format: new M.Mp4OutputFormat({ fastStart: 'in-memory' }), target: new M.BufferTarget() });
+      const faixaV = new M.CanvasSource(cv, { codec: 'avc', bitrate: Math.floor(taxa(fps) * ajuste), keyFrameInterval: 2, onEncodedPacket: (p) => { bytes += p.byteLength; } }), faixaA = new M.AudioBufferSource({ codec: 'aac', bitrate: SOM });
+      saida.addVideoTrack(faixaV, { frameRate: fps }); saida.addAudioTrack(faixaA); await saida.start();
+      const audio = porPartes(faixaA, buffer).then(() => faixaA.close()); audio.catch(() => {});
+      const t0 = performance.now(); let ult = t0;
+      for (let i = 0; i < n; i++) {
+        for (let k = 0; k < passo; k++) f.step();
+        f.draw(); await faixaV.add(i / fps, 1 / fps);
+        const agora = performance.now();
+        if (agora - ult > 120) {
+          ult = agora; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.drawImage(cv, 0, 0, tela.width, tela.height); mostrarTempo(f.frame);
+          const falta = ((agora - t0) / (i + 1)) * (n - i - 1) / 1000; $('barra').value = (i + 1) / n; estado(`Gravando ${Math.floor(((i + 1) / n) * 100)}%${agora - t0 > 1500 ? `, faltam ${falta > 90 ? Math.ceil(falta / 60) + ' min' : Math.ceil(falta) + ' s'}` : ''}. Não deixe a tela apagar nem troque de aplicativo.`);
+          await pausa(); if (cancelar) throw Object.assign(new Error('cancelado'), { amigavel: 'Gravação cancelada.', calmo: true });
+          const preve = (bytes / (i + 1)) * n + (SOM * segundos()) / 8; if (vez < 3 && i > n * 0.08 && preve > LIMITE) { passou = preve; break; }
+        }
       }
+      if (passou) { ajuste *= (TETO / passou) * 0.95; await saida.cancel().catch(() => {}); saida = null; estado('O arquivo ia passar do limite do celular. Recomeçando mais leve…'); await pausa(900); continue; }
+      faixaV.close(); await audio; estado('Fechando o arquivo…'); await saida.finalize();
+      video = pedacos ? pedacos.arquivo() : new Blob([saida.target.buffer], { type: 'video/mp4' }); saida = null;
     }
-    faixaV.close(); await audio; estado('Fechando o arquivo…'); await saida.finalize();
-    video = pedacos ? pedacos.arquivo() : new Blob([saida.target.buffer], { type: 'video/mp4' }); saida = null;
     estado(`Vídeo pronto (${Math.round(video.size / 1e6)} MB). Toque em Salvar vídeo.`);
   } catch (e) {
     console.error(e); if (saida) await saida.cancel().catch(() => {});
-    estado(e.amigavel || 'A gravação falhou. Feche outros aplicativos e tente de novo, ou desligue os 60 quadros por segundo.', !e.calmo);
+    estado(e.amigavel || 'A gravação falhou. Feche outros aplicativos e tente de novo, ou escolha 30 quadros por segundo.', !e.calmo);
   } finally { trava?.release?.(); ocupado = false; $('barra').hidden = true; base = volta; filme = null; irPara(base); mostrarTempo(base); botoes(); }
 }
 async function salvar() {
@@ -124,11 +131,12 @@ async function salvar() {
   if (!d) { estado('Não dá para salvar por aqui. Abra esta página no Chrome, com a sua conta do Claude.', true); return; }
   try { await d.save({ filename, data: video }); estado('Vídeo salvo. No celular, abra a Galeria e procure o álbum Download.'); }
   catch (e) {
-    estado({ declined: 'Você não confirmou. O vídeo continua pronto, toque em Salvar vídeo.', too_large: 'O vídeo passou do limite deste aplicativo. Desligue os 60 quadros por segundo e grave de novo, ou use o Chrome.', rate_limited: 'Já tem um pedido aberto. Espere um pouco e toque em Salvar vídeo.', host_unavailable: 'Este aplicativo não salva arquivos. Abra esta mesma página no Chrome do celular.' }[e?.code] || 'Não consegui salvar por aqui. Abra esta mesma página no Chrome.', e?.code !== 'declined' && e?.code !== 'rate_limited');
+    estado({ declined: 'Você não confirmou. O vídeo continua pronto, toque em Salvar vídeo.', too_large: 'O vídeo passou do limite deste aplicativo. Escolha 30 quadros por segundo e grave de novo, ou use o Chrome.', rate_limited: 'Já tem um pedido aberto. Espere um pouco e toque em Salvar vídeo.', host_unavailable: 'Este aplicativo não salva arquivos. Abra esta mesma página no Chrome do celular.' }[e?.code] || 'Não consegui salvar por aqui. Abra esta mesma página no Chrome.', e?.code !== 'declined' && e?.code !== 'rate_limited');
   }
 }
 
-const cfg = guarda.ler(); { const m = cfg.escolha ?? (cfg.musica === false ? 'nenhuma' : ''); ($('m-' + m) ?? $('m-')).checked = true; } $('fluido').checked = cfg.fluido ?? true;
+const cfg = guarda.ler(); { const m = cfg.escolha ?? (cfg.musica === false ? 'nenhuma' : ''); ($('m-' + m) ?? $('m-')).checked = true; }
+const fluido = [cfg.fluido ?? true, cfg.fluidoLargo ?? false]; // a escolha de cada formato: em pé começa em 60; deitado, em 30, porque o vídeo é longo
 $('play').onclick = $('playzao').onclick = () => (tocando ? pausar() : tocar()); tela.onclick = () => (tocando ? pausar() : tocar());
 $('inicio').onclick = () => { const t = tocando; pausar(); base = 0; irPara(0); mostrarTempo(0); if (t) tocar(); };
 $('tempo').oninput = () => { const t = tocando, n = +$('tempo').value; pausar(); base = n; irPara(n); mostrarTempo(n); if (t) $('tempo').dataset.volta = '1'; };
@@ -139,7 +147,7 @@ $('anterior').onclick = () => { const h = historico.pop(); abrir(h); estado('Vol
 for (const e of document.querySelectorAll('input[name=vence], input[name=tipo]')) e.onchange = nova;
 for (const e of document.querySelectorAll('input[name=musica]')) e.onchange = () => { // a luta é a mesma, só muda a música
   const t = tocando, m = escolhida(); pausar(); if (MUSICAS[m] && luta.musicas.some((x) => x !== m)) { luta.musicas = luta.musicas.map(() => m); som = null; carregarTrilha(m); } else if (!m && luta.n) luta.musicas = musicas(luta.rounds.length); luta.receita.musicas = luta.musicas; mix = buffer = video = null; guarda.gravar({ escolha: m, toca: luta.musicas[0], ...(luta.n && { serie: luta.receita }) }); legenda(); botoes(); if (t) tocar(); };
-$('fluido').onchange = () => { video = null; guarda.gravar({ fluido: $('fluido').checked }); botoes(); };
+for (const q of [30, 60]) $('q-' + q).onchange = () => { video = null; fluido[luta.n ? 1 : 0] = q === 60; guarda.gravar({ [luta.n ? 'fluidoLargo' : 'fluido']: q === 60 }); botoes(); };
 document.addEventListener('visibilitychange', () => { if (document.hidden) pausar(); });
 const cenario = fetch('cenario/pedra.webp').then((r) => (r.ok ? r.blob() : Promise.reject(new Error('chão ' + r.status)))).then(createImageBitmap).then(usarChao).catch((e) => console.warn(e)); // sem a imagem, valem as lajes simples
 await Promise.race([Promise.all([document.fonts.load('40px "Germania One"'), cenario]), pausa(6000)]);

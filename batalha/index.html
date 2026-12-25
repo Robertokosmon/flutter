@@ -35,13 +35,9 @@ button:disabled,input:disabled{cursor:default}button:disabled,.ctl:disabled+span
 .acoes #gravar{background:var(--fogo);border-color:var(--fogo);color:#16060a}
 fieldset{border:0;margin:0;padding:0}legend{padding:0 0 6px;font-size:15px;color:var(--suave)}
 .cores{display:grid;grid-template-columns:1.15fr 1.25fr .8fr .9fr 1.15fr;gap:5px}
-.cores.tipos{grid-template-columns:1fr 1fr}.cores.formatos{grid-template-columns:.8fr 1fr 1fr}.formatos span{min-height:54px;line-height:1.25;padding:5px 2px;text-align:center}.formatos small{display:block;font-size:13px;color:var(--suave)}.cores label[hidden]{display:none}.cores label{position:relative}.cores input{position:absolute;inset:0;opacity:0;margin:0;width:100%;height:100%;cursor:pointer}
+.cores.tipos{grid-template-columns:1fr 1fr}.cores.formatos{grid-template-columns:.8fr 1fr 1fr}.cores.quadros{grid-template-columns:1fr 1fr}.formatos span{min-height:54px;line-height:1.25;padding:5px 2px;text-align:center}.formatos small{display:block;font-size:13px;color:var(--suave)}.cores label[hidden]{display:none}.cores label{position:relative}.cores input{position:absolute;inset:0;opacity:0;margin:0;width:100%;height:100%;cursor:pointer}
 .cores span{display:grid;place-items:center;min-height:44px;border-radius:8px;background:var(--pedra);border:2px solid transparent;font-size:14px;color:var(--c,var(--claro))}
 .cores input:checked+span{border-color:currentColor;background:#0a080e}.cores input:focus-visible+span{outline:3px solid #fff;outline-offset:2px}
-.op{display:flex;align-items:center;gap:12px;min-height:44px;cursor:pointer}.op span{flex:1}
-.op input{appearance:none;flex:none;width:48px;height:28px;border-radius:14px;background:var(--linha);margin:0;position:relative;cursor:pointer}
-.op input::after{content:"";position:absolute;left:4px;top:4px;width:20px;height:20px;border-radius:50%;background:#fff;transition:translate .15s}
-.op input:checked{background:var(--fogo)}.op input:checked::after{translate:20px}
 #estado{margin:0;min-height:1.45em;font-size:15px;color:var(--suave)}#estado.erro{color:#ff9aa3}
 #barra{width:100%;height:8px;appearance:none;border:0;border-radius:4px;overflow:hidden;background:var(--linha)}#barra::-webkit-progress-bar{background:var(--linha)}#barra::-webkit-progress-value{background:var(--fogo)}#barra::-moz-progress-bar{background:var(--fogo)}#barra[hidden]{display:none}
 .rodape{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:14px;color:var(--suave)}
@@ -52,7 +48,6 @@ fieldset{border:0;margin:0;padding:0}legend{padding:0 0 6px;font-size:15px;color
 /* vídeo deitado: a tela ocupa a largura toda */
 .deitado #palco{height:auto;width:100%;aspect-ratio:16/9;overflow:visible}.deitado #tela{height:100%;margin-top:0}.deitado #playzao{top:62%}
 @media(min-width:760px){.deitado main{grid-template-columns:minmax(0,1100px) minmax(300px,380px);gap:14px 32px}.deitado #palco{width:min(100%,calc((100svh - 110px)*16/9));height:auto;align-self:start}}
-@media(prefers-reduced-motion:reduce){.op input::after{transition:none}}
 </style>
 </head>
 <body>
@@ -73,6 +68,10 @@ fieldset{border:0;margin:0;padding:0}legend{padding:0 0 6px;font-size:15px;color
 <label><input class="ctl" type="radio" name="formato" id="f-0" value="0" checked><span>Em pé<small>1 luta</small></span></label>
 <label><input class="ctl" type="radio" name="formato" id="f-3" value="3"><span>Deitado 16:9<small>melhor de 3</small></span></label>
 <label><input class="ctl" type="radio" name="formato" id="f-5" value="5"><span>Deitado 16:9<small>melhor de 5</small></span></label>
+</div></fieldset>
+<fieldset><legend>Quadros por segundo</legend><div class="cores formatos quadros">
+<label><input class="ctl" type="radio" name="quadros" id="q-30" value="30"><span>30, mais leve<small id="mb-30"></small></span></label>
+<label><input class="ctl" type="radio" name="quadros" id="q-60" value="60" checked><span>60, mais fluido<small id="mb-60"></small></span></label>
 </div></fieldset>
 <fieldset><legend>Tipo de luta</legend><div class="cores tipos">
 <label><input class="ctl" type="radio" name="tipo" id="t-arena" value="arena" checked><span>Todos contra todos</span></label>
@@ -99,7 +98,6 @@ fieldset{border:0;margin:0;padding:0}legend{padding:0 0 6px;font-size:15px;color
 <label><input class="ctl" type="radio" name="musica" id="m-areias" value="areias"><span>Areias de Fogo</span></label>
 <label><input class="ctl" type="radio" name="musica" id="m-nenhuma" value="nenhuma"><span>Sem música</span></label>
 </div></fieldset>
-<div><label class="op"><span>60 quadros por segundo (mais fluido, demora mais)</span><input class="ctl" type="checkbox" id="fluido" checked></label></div>
 <div class="rodape"><span id="numero">Luta nº 140</span><button id="anterior" disabled>Voltar à luta anterior</button></div>
 </div>
 </main>
