@@ -1,4 +1,4 @@
-# Batalha medieval (vídeos em pé e deitados)
+# Crhomus War (vídeos de batalha medieval, em pé e deitados)
 
 Página para assistir e gravar batalhas: quatro guerreiros lutam até sobrar um, e cada um tem um escudeiro que busca a bandeira (vida) e os itens. O vídeo sai em MP4 com som, gerado no próprio navegador: 1080x1920 com uma luta, ou 1920x1080 com uma melhor de 3 ou de 5 rounds entre as mesmas duas cores.
 
