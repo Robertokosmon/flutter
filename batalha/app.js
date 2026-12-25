@@ -142,10 +142,12 @@ $('play').onclick = $('playzao').onclick = () => (tocando ? pausar() : tocar());
 $('inicio').onclick = () => { const t = tocando; pausar(); base = 0; irPara(0); mostrarTempo(0); if (t) tocar(); };
 $('tempo').oninput = () => { const t = tocando, n = +$('tempo').value; pausar(); base = n; irPara(n); mostrarTempo(n); if (t) $('tempo').dataset.volta = '1'; };
 $('tempo').onchange = () => { if ($('tempo').dataset.volta) { delete $('tempo').dataset.volta; tocar(); } };
-for (const e of document.querySelectorAll('input[name=formato]')) e.onchange = nova;
+for (const e of document.querySelectorAll('input[name=formato]')) e.onchange = nova; // o tipo de luta fica logo abaixo: a página não se mexe
 $('nova').onclick = nova; $('gravar').onclick = gravar;
 $('anterior').onclick = () => { const h = historico.pop(); abrir(h); estado('Voltou para a luta anterior.'); botoes(); };
-for (const e of document.querySelectorAll('input[name=vence], input[name=tipo]')) e.onchange = nova;
+for (const e of document.querySelectorAll('input[name=vence]')) e.onchange = nova;
+const mostrarTela = () => { if ($('palco').getBoundingClientRect().top < 0) scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }; // no celular, volta para a tela para a pessoa ver a luta que escolheu
+for (const e of document.querySelectorAll('input[name=tipo]')) e.onchange = async () => { await nova(); mostrarTela(); };
 function trocarMusica(m) { // a luta é a mesma, só muda a música
   const t = tocando; pausar(); if (video) estado('Música trocada. Grave o vídeo de novo para sair com ela.'); if (MUSICAS[m] && luta.musicas.some((x) => x !== m)) { luta.musicas = luta.musicas.map(() => m); som = null; } else if (!m && luta.n) luta.musicas = musicas(luta.rounds.length); luta.receita.musicas = luta.musicas; mix = buffer = video = null; guarda.gravar({ escolha: m, toca: luta.musicas[0], ...(luta.n && { serie: luta.receita }) }); legenda(); botoes(); if (t && !MUSICAS[m]) tocar();
 }

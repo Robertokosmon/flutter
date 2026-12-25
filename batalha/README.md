@@ -10,6 +10,7 @@ Para rodar no computador, sirva a pasta (`npx serve .`) e abra no Chrome. Abrir 
 - `guerra.js`: 100 contra 100, sempre com a mesma formação espelhada. Classes em `CLASSES`, formações em `FORMACOES`. Os bonecos ficam em `exercito.js`.
 - `duplas.js`: dupla contra dupla da mesma cor, com as regras do todos contra todos. Quem perde o parceiro ganha o que está em `VINGANCA`.
 - `magos.js`: mago contra mago. O chão começa sem dono, cada magia pinta um pedaço e ganha quem dominar mais quando não sobrar chão livre. Força e ritmo das magias em `MAGIA`; o desenho fica em `magia.js`.
+- `capas.mjs`: refaz as capas dos tipos de luta e os retratos dos heróis (`cenario/modo-*.webp`, `cenario/heroi-*.webp`) com os desenhos do jogo. Rode de novo se o visual mudar.
 - `torres.js`: guerra de torres. Uma torre em cada canto solta soldados sorteados, de 3 em 3; torre no chão, cor fora. Ritmo e força em `TORRE`, soldados em `TROPA`; o desenho fica em `castelo.js`.
 - `monstros.js`: desenho do espectro, da gárgula e da fera.
 - `draw.js`: desenho dos guerreiros, da arena e dos efeitos.
