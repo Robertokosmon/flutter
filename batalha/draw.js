@@ -1,5 +1,6 @@
 // Visual: lê o estado da simulação e desenha. Os bonecos são provisórios (body/weapon/shield viram PNG depois).
-import { W, H, FPS, ARENA, CELL, COLS, ROWS, DEITADO, RULES, rng } from './sim.js';
+import { W, H, FPS, ARENA, CELL, COLS, ROWS, DEITADO, RULES, rng, noMundo } from './sim.js';
+import { filmar, enquadrar, estradas, setas, bosques, eventoMapa } from './mapa.js';
 import { TIPOS } from './demonios.js';
 import { Arte } from './monstros.js';
 import { MELHORIAS, CARTAS } from './masmorra.js';
@@ -31,7 +32,8 @@ export class View {
   constructor(ctx, scale = 1) {
     this.g = ctx; this.k = scale; this.T = this.TEAMS = TEAMS; this.r = rng(99); this.parts = []; this.texts = []; this.rings = []; this.arcs = []; this.marks = [];
     this.shake = 0; this.flash = 0; this.banner = null; this.hp = [1, 1, 1, 1]; this.f = 0; this.gain = [null, null, null, null]; this.pop = [0, 0, 0, 0]; this.claws = []; this.bolts = []; this.max = [1000, 1000, 1000, 1000];
-    this.noise = Array.from({ length: COLS * ROWS }, () => this.r());
+    this.lente = 1; this.gente = 1; // no mapa grande: quanto as letras crescem quando a câmera está longe, e o tamanho dos soldados
+    this.noise = Array.from({ length: 4000 }, () => this.r());
     this.glow = {};
   }
   vestir(sim) { if (sim.cores && this.T === TEAMS) this.T = sim.cores.map((c) => TEAMS[c]); } // duplas: o número do guerreiro não é a cor
@@ -52,10 +54,11 @@ export class View {
   }
   text(s, x, y, color, size, o = {}) { this.texts.push({ s, x, y, color, size, t: 0, life: o.life ?? 0.9, vx: (this.r() - 0.5) * 60 }); }
 
-  update(sim) { // efeitos visuais a partir dos eventos; roda uma vez por frame
+  update(sim) { if (sim.grande) noMundo(() => { this.gente = 1.2; this.efeitos(sim); filmar(this, sim, 1 / FPS); }); else this.efeitos(sim); }
+  efeitos(sim) { // efeitos visuais a partir dos eventos; roda uma vez por frame
     this.f++; this.modo = sim.modo; const dt = 1 / FPS;
     this.vestir(sim); if (sim.pontes) passarSetas(this, sim, dt); for (const e of sim.events) {
-      if (sim.magos && eventoMagico(this, e, sim)) continue; if (sim.pontes && eventoPonte(this, e, sim)) continue; if (sim.torres && eventoTorre(this, e, sim)) continue;
+      if (sim.magos && eventoMagico(this, e, sim)) continue; if (sim.pontes && eventoPonte(this, e, sim)) continue; if (sim.grande && eventoMapa(this, e, sim)) continue; if (sim.torres && eventoTorre(this, e, sim)) continue;
       const T = this.T[e.team];
       switch (e.type) {
         case 'hit':
@@ -138,7 +141,7 @@ export class View {
       if (w.state === 'charge' && this.f % 3 === 0) this.burst(w.x, w.y, 1, '#cfc4b5', 60, { s: 16, t: 0.5, g: -60, kind: 'dust' });
       if (w.fury > 0 && this.f % 2 === 0) this.burst(w.x + (this.r() - 0.5) * 70, w.y - 20, 1, '#ff8a2a', 60, { s: 11, t: 0.5, g: -500 });
     }
-    if (this.winAt && (this.f - this.winAt) % 5 === 0) { const c = this.T[this.winner]; this.burst(lerp(60, W - 60, this.r()), ARENA.y + 5, 3, [c.c, c.l, GOLD][this.f % 3], 160, { s: 13, t: 2.4, g: 420, kind: 'paper' }); }
+    if (this.winAt && (this.f - this.winAt) % 5 === 0) { const c = this.T[this.winner]; const q = this.cam?.topo; this.burst(q ? q.x + (this.r() - 0.5) * q.w : lerp(60, W - 60, this.r()), q ? q.y : ARENA.y + 5, 3, [c.c, c.l, GOLD][this.f % 3], 160, { s: 13, t: 2.4, g: 420, kind: 'paper' }); }
     for (const p of this.parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.965; p.vy = p.vy * 0.965 + p.g * dt; p.life -= p.d * dt; p.rot += dt * 7; }
     this.parts = this.parts.filter((p) => p.life > 0);
     for (const t of this.texts) t.t += dt; this.texts = this.texts.filter((t) => t.t < t.life);
@@ -146,6 +149,7 @@ export class View {
     for (const m of this.marks) m.t += dt;
     if (this.berro && (this.berro.t += dt) > 0.95) this.berro = null;
     if (this.quedas) { for (const q of this.quedas) { q.t += dt; if (q.t >= 0.45) this.tombar(q); } this.quedas = this.quedas.filter((q) => q.t < 0.45); }
+    if (this.setas && sim.grande) { for (const s of this.setas) s.t += dt; this.setas = this.setas.filter((s) => s.t < s.dura); }
     for (const b of this.bolts) b.t += dt; this.bolts = this.bolts.filter((b) => b.t < 0.24);
     passar(this, dt); for (const c of this.claws) c.t += dt; this.claws = this.claws.filter((c) => c.t < 0.28); this.pop = this.pop.map((p) => p * 0.88);
     this.gain.forEach((n, i) => { if (n && (n.t += dt) > 1.8) this.gain[i] = null; });
@@ -156,7 +160,7 @@ export class View {
   path(fill, fn, lw = 7) { const g = this.g; g.beginPath(); fn(g); g.closePath(); g.lineJoin = 'round'; if (lw) { g.lineWidth = lw; g.strokeStyle = INK; g.stroke(); } g.fillStyle = fill; g.fill(); }
 
   lajes(t) { // o desenho do chão tingido com a cor de quem domina; fica guardado para os outros rounds
-    if (pintado.deitado !== DEITADO) pintado = { deitado: DEITADO }; if (pintado[t]) return pintado[t];
+    if (pintado.larg !== ARENA.w) pintado = { larg: ARENA.w }; if (pintado[t]) return pintado[t];
     const { w, h } = ARENA, c = (pintado[t] = new OffscreenCanvas(w, h)), g = c.getContext('2d'), [a, b] = DEITADO ? [chao.width, chao.height] : [chao.height, chao.width], s = Math.max(w / a, h / b);
     g.fillStyle = `rgb(${TEAMS[t].floor.map((f) => Math.min(255, f * CLARO) | 0)})`; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'multiply'; g.translate(w / 2, h / 2); if (!DEITADO) g.rotate(Math.PI / 2); g.scale(s, s); g.drawImage(chao, -chao.width / 2, -chao.height / 2); return c; // em pé, a imagem vira de lado para caber inteira
   }
@@ -392,7 +396,7 @@ export class View {
     const w = { ...s, state, st, big: 0, fury: 0, shield: 0 }; if (s.face * Math.cos(s.aim) < 0) w.face = -s.face; g.save(); g.translate(s.x, s.y); g.scale(s.esc, s.esc); g.translate(-s.x, -s.y); this.halo(s.x, s.y - 60, 190, this.T[s.team].c, 0.75); this.fighter(w, sim); g.restore(); s.pulo = (w.pulo ?? 0) * s.esc;
   }
   balao(b, sim) { // balãozinho preso em cima de quem fala
-    const g = this.g, w = b.w, peq = sim.soldados && !w.max, z = peq ? BALAO.soldado : BALAO.letra, topo = w.y - (peq ? 88 : sim.magos ? 262 : w.max && w.esc ? 212 : 224), k = back(b.t / 0.16) * clamp((BALAO.vida - b.t) * 8); if (k <= 0.02) return; g.font = `${z}px "${FONT}"`; const l = g.measureText(b.s).width + z * 0.9, h = z * 1.42, x = clamp(w.tx ? w.x + w.dir * (l / 2 + 74) : w.x, ARENA.x + l / 2 + 6, ARENA.x + ARENA.w - l / 2 - 6), px = clamp(w.x - x, -l / 2 + 24, l / 2 - 24), alvo = w.tx ? w.y - 78 : Math.max(topo, ARENA.y + (sim.dupla || sim.kills ? 140 : 90)); let sobe = 0; for (const o of this.postos) if (Math.abs(o.x - x) < (o.l + l) / 2 + 8 && Math.abs(o.y - alvo) < h + 14) sobe = alvo - o.y + h + 18; if (alvo - sobe < ARENA.y + 90) sobe = 0; b.sobe = b.sobe === undefined ? sobe : lerp(b.sobe, sobe, 0.15); const y = alvo - b.sobe; if (this.banner && y < ARENA.y + 320) return; // o aviso grande tem preferência this.postos.push({ x, y, l }); // dois balões juntos: um sobe
+    const g = this.g, w = b.w, peq = sim.soldados && !w.max, z = (peq ? BALAO.soldado : BALAO.letra) * this.lente, topo = w.y - (peq ? 88 : sim.magos ? 262 : w.max && w.esc ? 212 : 224), k = back(b.t / 0.16) * clamp((BALAO.vida - b.t) * 8); if (k <= 0.02) return; g.font = `${z}px "${FONT}"`; const l = g.measureText(b.s).width + z * 0.9, h = z * 1.42, x = clamp(w.tx ? w.x + w.dir * (l / 2 + 74) : w.x, (sim.grande ? this.cam.topo.x - this.cam.topo.w / 2 : ARENA.x) + l / 2 + 6, (sim.grande ? this.cam.topo.x + this.cam.topo.w / 2 : ARENA.x + ARENA.w) - l / 2 - 6), px = clamp(w.x - x, -l / 2 + 24, l / 2 - 24), alvo = w.tx ? w.y - 78 : Math.max(topo, ARENA.y + (sim.dupla || sim.kills ? 140 : 90)); let sobe = 0; for (const o of this.postos) if (Math.abs(o.x - x) < (o.l + l) / 2 + 8 && Math.abs(o.y - alvo) < h + 14) sobe = alvo - o.y + h + 18; if (alvo - sobe < ARENA.y + 90) sobe = 0; b.sobe = b.sobe === undefined ? sobe : lerp(b.sobe, sobe, 0.15); const y = alvo - b.sobe; if (this.banner && y < ARENA.y + 320) return; // o aviso grande tem preferência this.postos.push({ x, y, l }); // dois balões juntos: um sobe
     const f = (g) => { g.roundRect(-l / 2, -h - 16, l, h, h * 0.36); g.moveTo(px - 13, -19); g.lineTo(px, 2); g.lineTo(px + 13, -19); }; g.save(); g.translate(x, y); g.translate(px, 0); g.scale(k, k); g.translate(-px, 0); this.path('#fff', f, 9); this.path('#fff', f, 0); this.label(b.s, 0, -h / 2 - 14, z, this.T[b.team].d, { lw: 0.01 }); g.restore();
   }
   tropa(s, venceu) {
@@ -400,7 +404,7 @@ export class View {
     const G = this.grita?.[s.lado] ?? -1, u = G - Math.hypot(s.x - (s.lado ? W : 0), 0) / 4500, urra = u > 0 && u < 0.95; // o grito corre pela tropa, a partir do herói
     if (urra) { const g = this.g, w = Math.abs(Math.sin(u * 9.9)); g.save(); g.translate(s.x, s.y - w * 17); g.scale(s.face * CAIXA.s, CAIXA.s); g.drawImage(this.poseSoldado(s.team, s.classe, 'ataque', s.classe === 'escudo' ? Math.round(w * 3) : s.classe === 'mago' ? 2 : s.classe === 'arco' ? 0 : w > 0.5 ? 0 : 1, false), -CAIXA.x, -CAIXA.y, CAIXA.w, CAIXA.h); g.restore(); return; }
     const g = this.g, bate = s.state === 'ataque', k = bate ? Math.min(POSES.ataque - 1, Math.floor((s.st / 0.4) * POSES.ataque)) : Math.floor(((s.walk / TAU) % 1) * POSES.anda), hop = venceu ? (s.pulo = Math.abs(Math.sin(this.f * 0.14 + (s.i ?? 0))) * 20 * (1 - (s.calma ?? 0))) : bate ? 0 : Math.abs(Math.sin(s.walk)) * Math.min(1, Math.hypot(s.vx, s.vy) / 80) * 5;
-    g.save(); g.translate(s.x, s.y - hop); g.scale(s.face * CAIXA.s, CAIXA.s); g.drawImage(this.poseSoldado(s.team, s.classe, bate ? 'ataque' : 'anda', k, s.hurt > 0.7), -CAIXA.x, -CAIXA.y, CAIXA.w, CAIXA.h); g.restore();
+    g.save(); g.translate(s.x, s.y - hop); g.scale(s.face * CAIXA.s * this.gente, CAIXA.s * this.gente); g.drawImage(this.poseSoldado(s.team, s.classe, bate ? 'ataque' : 'anda', k, s.hurt > 0.7), -CAIXA.x, -CAIXA.y, CAIXA.w, CAIXA.h); g.restore();
   }
   sombras(L) { const g = this.g; g.fillStyle = 'rgba(0,0,0,.4)'; g.beginPath(); for (const s of L) { g.moveTo(s.x + 21, s.y); g.ellipse(s.x, s.y, 21, 7, 0, 0, TAU); } g.fill(); }
   queda(q) { if (q.classe === 'heroi') q = { ...q, classe: 'espada', gr: 1.8 }; const g = this.g, k = q.t / 0.45, a = Math.cos(q.a) >= 0 ? 1 : -1; g.save(); g.globalAlpha = clamp((1 - k) * 2.5); g.translate(q.x + a * 34 * ease(k), q.y - Math.sin(k * Math.PI) * 30); g.rotate(a * 1.6 * ease(k * 1.3)); g.scale(q.face * CAIXA.s * (q.gr ?? 1), CAIXA.s * (q.gr ?? 1)); g.drawImage(this.poseSoldado(q.team, q.classe, 'anda', 0, k < 0.2), -CAIXA.x, -CAIXA.y, CAIXA.w, CAIXA.h); g.restore(); }
@@ -512,14 +516,17 @@ export class View {
   draw(sim) {
     const g = this.g; g.setTransform(this.k, 0, 0, this.k, 0, 0); g.globalAlpha = 1; g.fillStyle = '#0a080e'; g.fillRect(0, 0, W, H);
     g.save(); const q = this.f * 2.1; g.translate(Math.sin(q) * this.shake, Math.cos(q * 1.3) * this.shake);
-    this.sim = sim; const T = (this.f - this.winAt) / FPS; let z = 0; if (this.winAt) { const F = sim.festa, w = F?.w ?? (DEITADO ? sim.final ?? sim.warriors[sim.over] : { x: W / 2, y: 900 }); z = ease((this.f - this.winAt - 25) / 60); const s = 1 + z * (F ? 0.5 / Math.sqrt(F.esc) : 0.32), foco = F ? lerp(F.x0, F.x + F.lado * 30 * F.esc, z) : w.x, cx = clamp(foco, W / 2 / s, W - W / 2 / s), cy = (F ? lerp(F.y0, F.y, z) : w.y) - 60 * (F?.esc ?? 1); if (DEITADO) { g.translate(lerp(foco, Math.max(W * (F?.pares ? 0.73 : 0.69), W - 160 - (ARENA.x + ARENA.w - foco) * s), z), lerp(cy, Math.min(780, ARENA.y + 120 + (cy - ARENA.y) * s), z)); g.scale(s, s); g.translate(-foco, -cy); } else { g.translate(cx, lerp(cy, F ? 1080 : 1010, z)); g.scale(s, s); g.translate(-cx, -cy); } for (const p of F ? F.pares ?? [F] : []) { p.w.calma = calmo(T - (p.atraso ?? 0)); if (p.w.calma) p.w.face = p.lado; } } // a câmera chega perto do campeão
-    this.floor(sim); if (sim.sala) { g.globalAlpha = 0.17; g.fillStyle = ['', '#1f6f96', '#2f8a3a', '#7a2fb0', '#c01a1a'][sim.sala]; g.fillRect(ARENA.x, ARENA.y, ARENA.w, ARENA.h); g.globalAlpha = 1; } // cada sala tem a sua luz
+    this.sim = sim; const T = (this.f - this.winAt) / FPS; let z = 0; if (sim.grande) { const tela = ARENA, F = sim.festa; if (this.winAt) { z = ease((this.f - this.winAt - 25) / 60); if (F) { F.w.calma = calmo(T); if (F.w.calma) F.w.face = F.lado; } } g.save(); g.beginPath(); g.rect(lerp(tela.x, 0, z), lerp(tela.y, 0, z), lerp(tela.w, W, z), lerp(tela.h, H - tela.y, z)); g.clip(); this.gente = 1.2; noMundo(() => { enquadrar(this, tela, z, F); this.cena(sim, T, z); }); g.restore(); if (z < 1) { g.globalAlpha = 1 - z; this.walls(); this.placa(); g.globalAlpha = 1; } } else if (this.winAt) { const F = sim.festa, w = F?.w ?? (DEITADO ? sim.final ?? sim.warriors[sim.over] : { x: W / 2, y: 900 }); z = ease((this.f - this.winAt - 25) / 60); const s = 1 + z * (F ? 0.5 / Math.sqrt(F.esc) : 0.32), foco = F ? lerp(F.x0, F.x + F.lado * 30 * F.esc, z) : w.x, cx = clamp(foco, W / 2 / s, W - W / 2 / s), cy = (F ? lerp(F.y0, F.y, z) : w.y) - 60 * (F?.esc ?? 1); if (DEITADO) { g.translate(lerp(foco, Math.max(W * (F?.pares ? 0.73 : 0.69), W - 160 - (ARENA.x + ARENA.w - foco) * s), z), lerp(cy, Math.min(780, ARENA.y + 120 + (cy - ARENA.y) * s), z)); g.scale(s, s); g.translate(-foco, -cy); } else { g.translate(cx, lerp(cy, F ? 1080 : 1010, z)); g.scale(s, s); g.translate(-cx, -cy); } for (const p of F ? F.pares ?? [F] : []) { p.w.calma = calmo(T - (p.atraso ?? 0)); if (p.w.calma) p.w.face = p.lado; } } // a câmera chega perto do campeão
+    if (!sim.grande) this.cena(sim, T, z); g.restore(); this.frente(sim, z);
+  }
+  cena(sim, T, z) { // tudo o que está dentro da arena
+    const g = this.g; this.floor(sim); if (sim.grande) estradas(this, sim); if (sim.sala) { g.globalAlpha = 0.17; g.fillStyle = ['', '#1f6f96', '#2f8a3a', '#7a2fb0', '#c01a1a'][sim.sala]; g.fillRect(ARENA.x, ARENA.y, ARENA.w, ARENA.h); g.globalAlpha = 1; } // cada sala tem a sua luz
     if (sim.pontes) caminhos(this, sim);
     for (const m of this.marks) { const T = this.T[m.team], k = back(m.t / 0.4); g.save(); g.globalAlpha = 0.85; g.translate(m.x, m.y); g.scale(k, k); g.fillStyle = 'rgba(0,0,0,.4)'; g.beginPath(); g.ellipse(0, 0, 40, 12, 0, 0, TAU); g.fill(); g.rotate(0.12); g.translate(0, -78); g.rotate(Math.PI / 2); g.scale(0.72, 0.72); this.weapon(TEAMS.indexOf(T)); g.restore(); }
     if (this.restos) g.drawImage(this.restos, ARENA.x, ARENA.y, ARENA.w, ARENA.h); if (sim.pontes) rio(this, sim); if (sim.soldados) this.sombras(sim.soldados);
-    this.walls(); if (z < 1) { g.globalAlpha = 1 - z; this.placa(); g.globalAlpha = 1; }
+    if (sim.grande) setas(this); else this.walls(); if (z < 1 && !sim.grande) { g.globalAlpha = 1 - z; this.placa(); g.globalAlpha = 1; }
     const urra = this.berro && !sim.soldados && sim.frame <= sim.abre.dura * FPS, pula = (x) => Math.abs(Math.sin(this.berro.t * 11 + x)) * 22; // guerreiros e escudeiros gritam de arma erguida
-    if (sim.magos) chaoMagico(this, sim); if (sim.torres) { g.save(); g.beginPath(); g.rect(ARENA.x, ARENA.y, ARENA.w, ARENA.h); g.clip(); noChao(this); g.restore(); } else noChao(this); const list = [...(sim.torres ? torres(this, sim) : []), ...sim.warriors.filter((w) => w.alive).map((w) => [w.y, () => this.boneco(urra ? { ...w, state: 'win' } : w, sim)]), ...sim.squires.map((s) => [s.y, () => this.squireDraw(urra ? { ...s, y: s.y - pula(s.x) } : s)]), ...(sim.demons ?? []).map((d) => [d.y, () => this.demon(d)]), ...(sim.soldados ?? []).map((s) => [s.y, () => this.tropa(s, this.winAt)]), ...(this.quedas ?? []).map((q) => [q.y, () => this.queda(q)]), ...(this.winAt ? objetos(this, sim, T) : []), [sim.flag?.y, () => this.ground(sim.flag)], [sim.item?.y, () => this.ground(sim.item)]];
+    if (sim.magos) chaoMagico(this, sim); if (sim.torres) { g.save(); g.beginPath(); g.rect(ARENA.x, ARENA.y, ARENA.w, ARENA.h); g.clip(); noChao(this); g.restore(); } else noChao(this); const list = [...(sim.torres ? torres(this, sim) : []), ...(sim.grande ? bosques(this, sim) : []), ...sim.warriors.filter((w) => w.alive).map((w) => [w.y, () => this.boneco(urra ? { ...w, state: 'win' } : w, sim)]), ...sim.squires.map((s) => [s.y, () => this.squireDraw(urra ? { ...s, y: s.y - pula(s.x) } : s)]), ...(sim.demons ?? []).map((d) => [d.y, () => this.demon(d)]), ...(sim.soldados ?? []).map((s) => [s.y, () => this.tropa(s, this.winAt)]), ...(this.quedas ?? []).map((q) => [q.y, () => this.queda(q)]), ...(this.winAt ? objetos(this, sim, T) : []), [sim.flag?.y, () => this.ground(sim.flag)], [sim.item?.y, () => this.ground(sim.item)]];
     if (sim.soldados) this.grita = sim.frame < sim.abre.some * FPS ? (sim.torres ? [0, 1, 2, 3] : sim.abre.grito).map((x) => sim.frame / FPS - (sim.torres ? sim.abre.grito[0] : x)) : null;
     list.sort((a, b) => (a[0] || 0) - (b[0] || 0)); for (const l of list) l[1](); if (sim.pontes) vidaPontes(this, sim); else if (sim.torres) vidaTorres(this, sim); for (const f of sim.tiros ?? []) this.tiro(f); if (sim.magos) { noAr(this, sim); dueloDeRaios(this, sim); }
     for (const p of this.parts) { const s = p.s * (p.kind === 'dust' ? 1.6 - p.life * 0.6 : p.life); g.globalAlpha = clamp(p.life * (p.kind === 'dust' ? 0.4 : 1.6)); g.fillStyle = p.color; if (p.kind === 'spark') { g.strokeStyle = p.color; g.lineWidth = s; g.lineCap = 'round'; g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(p.x - p.vx * 0.03, p.y - p.vy * 0.03); g.stroke(); } else if (p.kind === 'paper') { g.save(); g.translate(p.x, p.y); g.rotate(p.rot); g.fillRect(-9, -6 * Math.cos(p.rot * 2), 18, 12 * Math.cos(p.rot * 2)); g.restore(); } else { g.beginPath(); g.arc(p.x, p.y, s, 0, TAU); g.fill(); } } g.globalAlpha = 1;
@@ -529,11 +536,13 @@ export class View {
     else if (!this.winAt) for (const w of sim.warriors) if (w.alive) { // vida em cima do boneco
       const T = this.T[w.team], y = w.y - 205, r = clamp(w.hp / (w.max ?? RULES.hp)), low = r < 0.25 && this.f % 20 < 10; this.path('#1d1924', (g) => g.roundRect(w.x - 56, y, 112, 15, 5), 6); g.fillStyle = '#fff'; g.fillRect(w.x - 54, y + 2, 108 * clamp(this.hp[w.team]), 11); g.fillStyle = low ? '#fff' : T.c; g.fillRect(w.x - 54, y + 2, 108 * r, 11); if (sim.cores) this.label(String((w.team % 2) + 1), w.x - 76, y + 8, 40, T.c); }
     if (!sim.soldados && !this.winAt) for (const w of sim.warriors) if (w.alive) barraPoder(this, w.team, w.x - 53, w.y - 185, 106, 6, w.poder, '#fff0ae');
-    for (const t of this.texts) { const k = t.t / t.life, s = back(t.t / 0.16); g.save(); g.globalAlpha = clamp((1 - k) * 3); g.translate(clamp(t.x + t.vx * t.t, 150, W - 150), Math.max(ARENA.y + 35, t.y - ease(k) * 70)); g.scale(s, s); this.label(t.s, 0, 0, t.size, t.color); g.restore(); }
+    for (const t of this.texts) { const k = t.t / t.life, s = back(t.t / 0.16); g.save(); g.globalAlpha = clamp((1 - k) * 3); g.translate(clamp(t.x + t.vx * t.t, 150, W - 150), Math.max(ARENA.y + 35, t.y - ease(k) * 70)); g.scale(s * this.lente, s * this.lente); this.label(t.s, 0, 0, t.size, t.color); g.restore(); }
     if (sim.marchou && !sim.torres && !this.winAt) for (const h of sim.herois) if (h.vivo) { const y = h.y - 176, r = clamp(h.hp / h.max); this.path('#1d1924', (g) => g.roundRect(h.x - 46, y, 92, 13, 5), 6); g.fillStyle = '#fff'; g.fillRect(h.x - 44, y + 2, 88 * clamp(this.hp[h.team]), 9); g.fillStyle = this.T[h.team].c; g.fillRect(h.x - 44, y + 2, 88 * r, 9); barraPoder(this, h.team, h.x - 43, y + 18, 86, 5, h.poder, '#fff0ae'); }
     this.postos = []; for (const b of this.baloes ?? []) this.balao(b, sim); if (this.winAt) coracoes(this, sim, T);
     if (sim.ofertas) { this.cartas(sim); this.placa(); }
-    g.restore();
+  }
+  frente(sim, z) { // o que fica na tela: placar, avisos e resultado
+    const g = this.g;
     if (this.flash > 0.01) { g.globalAlpha = this.flash; g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.globalAlpha = 1; }
     g.save(); if (DEITADO) { if (z > 0) { sombraDoTexto(this, z); const v = g.createLinearGradient(0, 0, 0, ARENA.y); v.addColorStop(0.86, '#0a080e'); v.addColorStop(1, 'rgba(10,8,14,0)'); g.globalAlpha = z; g.fillStyle = v; g.fillRect(0, 0, W, ARENA.y); g.globalAlpha = 1; } if (sim.serie) rounds(this, sim); g.translate(0, -80); } // deitado: o placar da luta sobe um pouco e fica no meio dos rounds
     if (sim.kills) { // no fim o placar continua na tela

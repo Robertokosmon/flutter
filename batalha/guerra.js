@@ -1,9 +1,9 @@
 // Modo "100 contra 100": dois exércitos iguais, com a mesma formação espelhada, lutam até sobrar um lado.
-import { Sim, FPS, ARENA, CELL, COLS, ROWS, W, DEITADO } from './sim.js';
+import { Sim, FPS, ARENA, CELL, COLS, ROWS, W, DEITADO, conta } from './sim.js';
 import { ABERTURA, provocar, avisar } from './provoca.js';
 import { especial, acumula } from './especial.js';
 
-const raiz = (x, y) => Math.sqrt(x * x + y * y); // bem mais leve que Math.hypot
+const raiz = (x, y) => Math.sqrt(x * x + y * y); // bem mais leve que conta.hypot
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const CLASSES = { // quantos: soma 100
   escudo: { quantos: 30, hp: 265, vel: 92, dano: [9, 15], alcance: 46, cad: 0.95, flecha: 0.72, corpo: 0.3 }, // flecha e corpo: chance de bloquear
@@ -27,7 +27,7 @@ export const FORMACOES = Object.fromEntries(Object.entries({
   'Meia-lua': () => { const l = (x) => 150 * (1 - (x / 450) ** 2); return [...fila('escudo', 30, 0, 900, l), ...fila('espada', 16, 52, 900, l), ...fila('espada', 14, 98, 860, l), ...fila('mago', 15, 150, 820, l), ...fila('arco', 25, 200, 900, (x) => l(x) * 0.75)]; },
   Blocos: () => [[8, 7, 4, 6], [7, 8, 4, 6], [7, 8, 4, 6], [8, 7, 3, 7]].flatMap(([e, s, m, a], i) => bloco(-363 + i * 242, [...rep('escudo', e), ...rep('espada', s), ...rep('mago', m), ...rep('arco', a)])),
   Flancos: () => [...[0, 1, 2].flatMap((k) => fila('escudo', 10, 40 + k * 46, 400)), ...[-1, 1].flatMap((s) => [0, 1, 2, 3, 4].flatMap((k) => fila('espada', 3, k * 46, 120).map(([c, x, d]) => [c, x + s * 370, d]))), ...fila('mago', 15, 200, 560), ...fila('arco', 13, 260, 860), ...fila('arco', 12, 305, 800)],
-  Fortaleza: () => { const roda = (c, n, R) => Array.from({ length: n }, (_, i) => { const a = (i / n) * Math.PI * 2 - Math.PI / 2; return [c, Math.cos(a) * R * 1.55, 158 + Math.sin(a) * R]; }); return [...roda('escudo', 30, 158), ...roda('arco', 17, 108), ...roda('mago', 15, 66), ...fila('arco', 8, 158, 150), ...[-1, 1].flatMap((s) => [0, 1, 2, 3, 4].flatMap((k) => fila('espada', 3, 40 + k * 52, 110).map(([c, x, d]) => [c, x + s * 380, d])))]; },
+  Fortaleza: () => { const roda = (c, n, R) => Array.from({ length: n }, (_, i) => { const a = (i / n) * Math.PI * 2 - Math.PI / 2; return [c, conta.cos(a) * R * 1.55, 158 + conta.sin(a) * R]; }); return [...roda('escudo', 30, 158), ...roda('arco', 17, 108), ...roda('mago', 15, 66), ...fila('arco', 8, 158, 150), ...[-1, 1].flatMap((s) => [0, 1, 2, 3, 4].flatMap((k) => fila('espada', 3, 40 + k * 52, 110).map(([c, x, d]) => [c, x + s * 380, d])))]; },
 }).map(([n, f]) => [n, comHeroi(f)]));
 
 export class SimGuerra extends Sim {
@@ -71,7 +71,7 @@ export class SimGuerra extends Sim {
     let ax = 0, ay = 0, vel = C.vel * s.gana; if (s.max && this.over === null && especial(this, s, dt, this.exercitos[1 - s.lado].filter((e) => e.vivo))) return;
     if (this.over === null) {
       if (!s.alvo?.vivo || s.re <= 0) this.mirar(s); const a = s.alvo; if (!a) return;
-      const dx = a.x - s.x, dy = a.y - s.y, d = raiz(dx, dy) || 1; if (s.max && s.state !== 'ataque') s.aim = Math.atan2(dy, dx); if (!this.contato && !longe && d < 130) { this.contato = this.t; this.emit('choque', { x: (s.x + a.x) / 2, y: (s.y + a.y) / 2 }); }
+      const dx = a.x - s.x, dy = a.y - s.y, d = raiz(dx, dy) || 1; if (s.max && s.state !== 'ataque') s.aim = conta.atan2(dy, dx); if (!this.contato && !longe && d < 130) { this.contato = this.t; this.emit('choque', { x: (s.x + a.x) / 2, y: (s.y + a.y) / 2 }); }
       if (s.state === 'ataque') {
         if (!s.deu && s.st > GUERRA.golpe) { s.deu = true; if (s.max) this.varrer(s, C); else if (longe && d > 70) this.atirar(s, a, d); else if (d < C.alcance * 1.5 || longe) this.bater(s, a, dx / d, dy / d, longe ? [9, 15] : C.dano); }
         if (s.st > 0.4) { s.state = 'anda'; s.st = 0; }
@@ -94,24 +94,24 @@ export class SimGuerra extends Sim {
   voar(dt) {
     for (const f of this.tiros) {
       f.t += dt; if (f.t < f.dur || this.over !== null) continue; const I = this.exercitos[1 - f.lado], [a, b] = f.fogo ? CLASSES.mago.dano : CLASSES.arco.dano;
-      if (f.fogo) { let n = 0; this.emit('fogo', { x: f.x1, y: f.y1, team: f.team }); for (const e of I) if (e.vivo && n < 6) { const dx = e.x - f.x1, dy = e.y - f.y1, d = raiz(dx, dy); if (d < GUERRA.raio) { n++; e.vx += (dx / (d || 1)) * 260; e.vy += (dy / (d || 1)) * 260; this.ferir(e, f.lado, this.rand(a, b), Math.atan2(dy, dx)); } } }
-      else { let alvo = null, bs = 30; for (const e of I) if (e.vivo) { const d = raiz(e.x - f.x1, e.y - f.y1); if (d < bs) { bs = d; alvo = e; } } if (alvo) { if (this.r() < CLASSES[alvo.classe].flecha) this.emit('apara', { x: alvo.x, y: alvo.y - 26, leve: true }); else this.ferir(alvo, f.lado, this.rand(a, b), Math.atan2(f.y1 - f.y0, f.x1 - f.x0)); } }
+      if (f.fogo) { let n = 0; this.emit('fogo', { x: f.x1, y: f.y1, team: f.team }); for (const e of I) if (e.vivo && n < 6) { const dx = e.x - f.x1, dy = e.y - f.y1, d = raiz(dx, dy); if (d < GUERRA.raio) { n++; e.vx += (dx / (d || 1)) * 260; e.vy += (dy / (d || 1)) * 260; this.ferir(e, f.lado, this.rand(a, b), conta.atan2(dy, dx)); } } }
+      else { let alvo = null, bs = 30; for (const e of I) if (e.vivo) { const d = raiz(e.x - f.x1, e.y - f.y1); if (d < bs) { bs = d; alvo = e; } } if (alvo) { if (this.r() < CLASSES[alvo.classe].flecha) this.emit('apara', { x: alvo.x, y: alvo.y - 26, leve: true }); else this.ferir(alvo, f.lado, this.rand(a, b), conta.atan2(f.y1 - f.y0, f.x1 - f.x0)); } }
       f.fim = true;
     }
     this.tiros = this.tiros.filter((f) => !f.fim && f.t < f.dur);
   }
   varrer(s, C) { // golpe do herói: largo, pega quem estiver na frente
-    let n = 0; for (const e of this.exercitos[1 - s.lado]) { if (!e.vivo || n >= C.varre) continue; const dx = e.x - s.x, dy = e.y - s.y, d = raiz(dx, dy) || 1; if (d < C.alcance * 1.35 && Math.cos(Math.atan2(dy, dx) - s.aim) > 0.1) { n++; this.bater(s, e, dx / d, dy / d, C.dano); } }
+    let n = 0; for (const e of this.exercitos[1 - s.lado]) { if (!e.vivo || n >= C.varre) continue; const dx = e.x - s.x, dy = e.y - s.y, d = raiz(dx, dy) || 1; if (d < C.alcance * 1.35 && conta.cos(conta.atan2(dy, dx) - s.aim) > 0.1) { n++; this.bater(s, e, dx / d, dy / d, C.dano); } }
     this.emit('swing', { x: s.x, y: s.y, team: s.team }); if (n) acumula(this, s, 'bate');
   }
   setState(s, q) { s.state = q; s.st = 0; }
   move(s, dt) { s.x += s.vx * dt; s.y += s.vy * dt; this.cercar(s); }
   solta(s, E, alvos) { // o especial do herói varre tudo em volta
-    for (const e of alvos) { const a = Math.atan2(e.y - s.y, e.x - s.x), f = e.max ? 200 : E.empurra; e.vx += Math.cos(a) * f; e.vy += Math.sin(a) * f; this.ferir(e, s.lado, this.rand(...E.dano) * (e.max ? E.heroi : 1), a); }
+    for (const e of alvos) { const a = conta.atan2(e.y - s.y, e.x - s.x), f = e.max ? 200 : E.empurra; e.vx += conta.cos(a) * f; e.vy += conta.sin(a) * f; this.ferir(e, s.lado, this.rand(...E.dano) * (e.max ? E.heroi : 1), a); }
   }
   bater(s, a, ux, uy, dano) {
     if (this.r() < CLASSES[a.classe].corpo) { this.emit('apara', { x: (s.x + a.x) / 2, y: (s.y + a.y) / 2 - 28 }); if (a.max) acumula(this, a, 'defende'); return; }
-    const f = s.max ? 260 : a.max ? 25 : 110; a.vx += ux * f; a.vy += uy * f; this.emit('toque', { x: a.x, y: a.y - 28, team: s.team, a: Math.atan2(uy, ux) }); this.ferir(a, s.lado, this.rand(...dano), Math.atan2(uy, ux));
+    const f = s.max ? 260 : a.max ? 25 : 110; a.vx += ux * f; a.vy += uy * f; this.emit('toque', { x: a.x, y: a.y - 28, team: s.team, a: conta.atan2(uy, ux) }); this.ferir(a, s.lado, this.rand(...dano), conta.atan2(uy, ux));
   }
   ferir(e, lado, dano, a) { // quem está em menor número luta com mais raiva; e no fim todo golpe pesa mais, para não arrastar
     if (!e.vivo || (e.max && e.state === 'especial')) return; const eu = this.vivos[lado], ele = this.vivos[1 - lado], raiva = 1 + GUERRA.moral * Math.max(0, 1 - eu / Math.max(1, ele)), pressa = 1 + Math.max(0, this.t - GUERRA.pressa) * GUERRA.apressa;
@@ -122,7 +122,7 @@ export class SimGuerra extends Sim {
   }
 
   espalhar() { // ninguém pisa em ninguém: vizinhos achados por uma grade de 44
-    const V = this.soldados, n = V.length, C = DEITADO ? 45 : 26, cab = (this.cab ??= new Int16Array(C * 32)).fill(-1), prox = (this.prox ??= new Int16Array(200)), viz = [1, C, C + 1, C - 1];
+    const V = this.soldados, n = V.length, C = Math.ceil(ARENA.w / 44) + 3, cab = (this.cab ??= new Int16Array(C * (Math.ceil(ARENA.h / 44) + 5))).fill(-1), prox = (this.prox ??= new Int16Array(400)), viz = [1, C, C + 1, C - 1];
     for (let i = 0; i < n; i++) { const s = V[i]; if (!s.vivo) continue; const k = Math.floor((s.y - ARENA.y) / 44) * C + Math.floor((s.x - ARENA.x) / 44) + 1; prox[i] = cab[k]; cab[k] = i; }
     const par = (a, b) => {
       const dx = b.x - a.x, dy = (b.y - a.y) * 0.9, min = (a.lado === b.lado ? 33 : 40) + (a.max || b.max ? 12 : 0), q = dx * dx + dy * dy; if (q >= min * min) return; const d = Math.sqrt(q) || 1, f = ((min - d) / d) * 0.35, pa = a.max ? 0.15 : a.classe === 'escudo' ? 0.7 : 1, pb = b.max ? 0.15 : b.classe === 'escudo' ? 0.7 : 1;

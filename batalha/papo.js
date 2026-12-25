@@ -1,7 +1,7 @@
 // Balõezinhos de provocação durante a luta. Só leem a luta e têm sorteio próprio: não mudam o resultado.
-import { rng, RULES } from './sim.js';
+import { rng, RULES, conta } from './sim.js';
 const COR = ['vermelho', 'azul', 'verde', 'amarelo'];
-const RITMO = { arena: [1.3, 2.3], demonios: [1.1, 2], masmorra: [1.4, 2.4], guerra: [0.7, 1.2], duplas: [1.3, 2.3], magos: [1.2, 2.1], torres: [0.8, 1.4], pontes: [0.8, 1.4] }; // segundos entre uma fala e outra
+const RITMO = { arena: [1.3, 2.3], demonios: [1.1, 2], masmorra: [1.4, 2.4], guerra: [0.7, 1.2], duplas: [1.3, 2.3], magos: [1.2, 2.1], torres: [0.8, 1.4], pontes: [0.8, 1.4], campo: [0.8, 1.4] }; // segundos entre uma fala e outra
 export const FALAS = { // {r}: a cor do rival. Máximo de 24 letras.
   bateu: ['Doeu?', 'Toma essa!', 'Sente o aço!', 'Quer mais?', 'Essa foi de leve!', 'Anota essa, {r}!'], levou: ['Foi cócega!', 'Só isso, {r}?', 'Vou devolver!', 'Minha avó bate mais!', 'Agora me irritei!', 'Você me paga, {r}!'],
   defendeu: ['Nem arranhou!', 'Bate direito, {r}!', 'Hoje não!', 'Tenta de novo!'], caiu: ['Menos um!', 'Quem é o próximo?', 'Tchau, {r}!', 'Um já foi!'], fraco: ['Ainda estou de pé!', 'Não caio fácil!', 'Só um arranhão!', 'Ainda não acabou!'], pegou: ['Valeu, escudeiro!', 'Agora sim!', 'Chegou reforço!'],
@@ -23,7 +23,7 @@ export const PARES = { // provocação e resposta
 };
 
 export function tagarelar(sim, fps) {
-  const P = (sim.papo ??= { r: rng(sim.seed * 7 + 3), livre: 0, fila: [], ditas: [], ate: {} }), { modo } = sim, agora = sim.frame / fps, torres = modo === 'torres', pontes = modo === 'pontes', guerra = modo === 'guerra' || torres || pontes;
+  const P = (sim.papo ??= { r: rng(sim.seed * 7 + 3), livre: 0, fila: [], ditas: [], ate: {} }), { modo } = sim, agora = sim.frame / fps, torres = modo === 'torres' || modo === 'campo', pontes = modo === 'pontes', guerra = modo === 'guerra' || torres || pontes;
   if (sim.over !== null || (guerra ? !sim.contato : sim.t < 0.6) || sim.ofertas || (sim.herois ?? sim.warriors).some((w) => w.alive && w.state === 'especial') || sim.duelo) { P.livre = Math.max(P.livre, agora + 0.5); P.fila = []; P.rec = []; return; }
   const cor = (t) => COR[sim.cores?.[t] ?? t], um = (L) => L[Math.floor(P.r() * L.length)], pode = (w) => w && w.alive !== false && w.vivo !== false && !((P.ate[w.team + '.' + (w.i ?? '')] ?? 0) > agora);
   const diz = (w, s, r) => { s = s.replace('{r}', cor(r)); P.ate[w.team + '.' + (w.i ?? '')] = agora + 1.7; P.ditas.push(s); if (P.ditas.length > 14) P.ditas.shift(); sim.emit('fala', { x: w.x, y: w.y, team: w.team, i: w.i, s }); P.livre = agora + RITMO[modo][0] + P.r() * (RITMO[modo][1] - RITMO[modo][0]); };
@@ -33,18 +33,18 @@ export function tagarelar(sim, fps) {
   if (P.fila.length || agora < P.livre) return;
   if (pontes) { // o herói comanda da principal; quem defende e quem ataca fala coisas diferentes
     const caiu = sim.torres.find((o) => !o.vivo && sim.t - o.caiu < 2), h = caiu ? sim.herois[1 - caiu.casa] : um(sim.herois); let w = (caiu || P.r() < 0.35) && pode(h) ? h : null;
-    for (let k = 0; !w && k < 12; k++) { const s = um(sim.soldados); if (s && pode(s) && s.vivo && !(P.xy && Math.hypot(s.x - P.xy.x, s.y - P.xy.y) < 280)) w = s; } if (!w) return; const r = sim.dupla[1 - w.casa];
+    for (let k = 0; !w && k < 12; k++) { const s = um(sim.soldados); if (s && pode(s) && s.vivo && !(P.xy && conta.hypot(s.x - P.xy.x, s.y - P.xy.y) < 280)) w = s; } if (!w) return; const r = sim.dupla[1 - w.casa];
     const s = nova(w === h ? (caiu ? 'derrubou' : h.hp < h.max * 0.5 && P.r() < 0.6 ? 'ferida' : 'ponte') : P.r() < 0.45 ? (w.defende ? 'defende' : 'avanca') : w.classe, r); if (s) { P.xy = { x: w.x, y: w.y }; diz(w, s, r); } return;
   }
   if (torres) { // o herói fala lá de cima; os soldados, no meio da briga
     const V = sim.torres.filter((h) => h.vivo), h = um(V), caiu = sim.torres.find((o) => !o.vivo && sim.t - o.caiu < 2), r = caiu ?? um(V.filter((o) => o !== h)); let w = (caiu || P.r() < 0.4) && pode(h) ? h : null;
-    for (let k = 0; !w && k < 12; k++) { const s = um(sim.soldados); if (s && pode(s) && s.vivo && s.team !== r.team && !(P.xy && Math.hypot(s.x - P.xy.x, s.y - P.xy.y) < 280)) w = s; } if (!w) return;
+    for (let k = 0; !w && k < 12; k++) { const s = um(sim.soldados); if (s && pode(s) && s.vivo && s.team !== r.team && !(P.xy && conta.hypot(s.x - P.xy.x, s.y - P.xy.y) < 280)) w = s; } if (!w) return;
     const s = nova(w === h ? (caiu ? 'derrubou' : h.hp < h.max * 0.4 && P.r() < 0.6 ? 'ferida' : 'torre') : w.classe, r.team); if (s) { P.xy = { x: w.x, y: w.y }; diz(w, s, r.team); } return;
   }
   if (guerra) { // um soldado qualquer, longe de quem falou por último; o herói fala mais
     const lado = P.r() < 0.5 ? 0 : 1, E = sim.exercitos[lado], h = sim.herois[lado], r = sim.dupla[1 - lado], outro = sim.herois[1 - lado], n = sim.vivos; let w = P.r() < 0.28 && pode(h) ? h : null;
-    for (let k = 0; !w && k < 12; k++) { const s = um(E); if (pode(s) && s !== h && !(P.xy && Math.hypot(s.x - P.xy.x, s.y - P.xy.y) < 280)) w = s; } if (!w) return;
-    const s = nova(w === h ? (outro.vivo && Math.hypot(h.x - outro.x, h.y - outro.y) < 170 ? 'duelo' : 'heroi') : n[lado] <= 12 && P.r() < 0.6 ? 'poucos' : n[lado] - n[1 - lado] >= 12 && P.r() < 0.4 ? 'ganhando' : w.classe, r); if (s) { P.xy = { x: w.x, y: w.y }; diz(w, s, r); } return;
+    for (let k = 0; !w && k < 12; k++) { const s = um(E); if (pode(s) && s !== h && !(P.xy && conta.hypot(s.x - P.xy.x, s.y - P.xy.y) < 280)) w = s; } if (!w) return;
+    const s = nova(w === h ? (outro.vivo && conta.hypot(h.x - outro.x, h.y - outro.y) < 170 ? 'duelo' : 'heroi') : n[lado] <= 12 && P.r() < 0.6 ? 'poucos' : n[lado] - n[1 - lado] >= 12 && P.r() < 0.4 ? 'ganhando' : w.classe, r); if (s) { P.xy = { x: w.x, y: w.y }; diz(w, s, r); } return;
   }
   const vivos = alive, rival = (w) => (w.target?.alive && w.target.team !== undefined && !sim.aliado(w, w.target) && sim.warriors[w.target.team] === w.target ? w.target : um(vivos.filter((o) => !sim.aliado(o, w)))) ?? w, L = [];
   for (const e of P.rec) { // reage ao que acabou de acontecer

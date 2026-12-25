@@ -1,4 +1,5 @@
 // Simulação da batalha. Só regras: não desenha nada e é 100% determinística (mesma seed = mesma luta).
+import { EXATAS } from './contas.js';
 import { especial, acumula } from './especial.js';
 import { avisar } from './provoca.js';
 export const FPS = 60, CELL = 30;
@@ -8,6 +9,11 @@ export function formato(deitado = false) {
   DEITADO = deitado; [W, H] = deitado ? [1920, 1080] : [1080, 1920]; ARENA = deitado ? { x: 45, y: 300, w: 1830, h: 750 } : { x: 45, y: 330, w: 990, h: 1170 }; COLS = ARENA.w / CELL; ROWS = ARENA.h / CELL;
 }
 formato();
+const MUNDO = { W: 1740, H: 2700, ARENA: { x: 45, y: 330, w: 1650, h: 1950 } }; // o mapa grande: tem quase o triplo da área e não cabe na tela, quem mostra é a câmera
+export let conta = Math; // no mapa grande as lutas vêm de uma lista pronta e têm que sair iguais em qualquer aparelho: lá valem as contas exatas
+export function noMundo(f) { // roda f com as medidas do mapa grande no lugar das medidas da tela
+  const tela = [W, H, ARENA, COLS, ROWS], antes = conta; conta = EXATAS; ({ W, H, ARENA } = MUNDO); COLS = ARENA.w / CELL; ROWS = ARENA.h / CELL; try { return f(); } finally { [W, H, ARENA, COLS, ROWS] = tela; conta = antes; }
+}
 
 // Tudo que vale a pena ajustar para mudar o ritmo da luta está aqui.
 export const RULES = {
@@ -30,10 +36,10 @@ export function rng(seed) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
-const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const dist = (a, b) => conta.hypot(a.x - b.x, a.y - b.y);
 // bonecos são mais altos que largos: na vertical precisam de mais espaço
-const gap = (a, b) => Math.hypot(a.x - b.x, (a.y - b.y) * 0.7);
-const angDiff = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+const gap = (a, b) => conta.hypot(a.x - b.x, (a.y - b.y) * 0.7);
+const angDiff = (a, b) => Math.abs(conta.atan2(conta.sin(a - b), conta.cos(a - b)));
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 export class Sim {
@@ -47,7 +53,7 @@ export class Sim {
     this.rival = null; this.duplas();
     // roda em volta do centro com ângulo sorteado: às vezes cantos, às vezes cruz, às vezes torta
     const giro = DEITADO ? 0.3 + this.r() * 0.95 : this.r() * Math.PI / 2, px = [], py = [];
-    for (let k = 0; k < 4; k++) { const a = giro + (k * Math.PI) / 2; const [ex, ey, lx, ly] = DEITADO ? [900, 340, 640, 235] : [488, 610, 350, 425]; px.push(x + w / 2 + clamp(Math.cos(a) * ex, -lx, lx)); py.push(y + h / 2 + 30 + clamp(Math.sin(a) * ey, -ly, ly)); }
+    for (let k = 0; k < 4; k++) { const a = giro + (k * Math.PI) / 2; const [ex, ey, lx, ly] = DEITADO ? [900, 340, 640, 235] : [488, 610, 350, 425]; px.push(x + w / 2 + clamp(conta.cos(a) * ex, -lx, lx)); py.push(y + h / 2 + 30 + clamp(conta.sin(a) * ey, -ly, ly)); }
     this.warriors = [0, 1, 2, 3].map((i) => ({
       kind: 'warrior', team: i, x: px[L[i]], y: py[L[i]], vx: 0, vy: 0, hp: RULES.hp, aim: px[L[i]] > W / 2 ? Math.PI : 0, face: px[L[i]] > W / 2 ? -1 : 1,
       state: 'run', st: 0, cd: 0, chargeCd: 0.2 + this.r() * 0.3, target: null, retarget: 0, big: 0, fury: 0, shield: 0,
@@ -64,7 +70,7 @@ export class Sim {
     this.cells = new Int8Array(COLS * ROWS);
     for (let c = 0; c < COLS; c++) for (let r = 0; r < ROWS; r++)
 { // cada laje começa com a cor de quem nasce mais perto
-        const cx = x + (c + 0.5) * CELL, cy = y + (r + 0.5) * CELL, d = this.warriors.map((w) => Math.hypot(w.x - cx, w.y - cy)); this.cells[r * COLS + c] = d.indexOf(Math.min(...d));
+        const cx = x + (c + 0.5) * CELL, cy = y + (r + 0.5) * CELL, d = this.warriors.map((w) => conta.hypot(w.x - cx, w.y - cy)); this.cells[r * COLS + c] = d.indexOf(Math.min(...d));
       }
   }
   lugares() { const L = [0, 1, 2, 3]; for (let i = 3; i > 0; i--) { const j = Math.floor(this.r() * (i + 1)); [L[i], L[j]] = [L[j], L[i]]; } return L; }
@@ -75,7 +81,7 @@ export class Sim {
     const op = [[1, 0, 3, 2], [2, 3, 0, 1], [3, 2, 1, 0]].filter((p) => !this.rival || p[0] !== this.rival[0]);
     let n = Math.floor(this.r() * op.length);
     if (this.warriors && this.r() < 0.75) { // quase sempre prefere duplas que não se cruzam, para os quatro não virarem um bolo
-      const longe = op.map((p) => { const W = this.warriors, a = W[0], b = W[p[0]], [c, d] = W.filter((w) => w !== a && w !== b); return Math.hypot((a.x + b.x - c.x - d.x) / 2, (a.y + b.y - c.y - d.y) / 2); }); n = longe.indexOf(Math.max(...longe));
+      const longe = op.map((p) => { const W = this.warriors, a = W[0], b = W[p[0]], [c, d] = W.filter((w) => w !== a && w !== b); return conta.hypot((a.x + b.x - c.x - d.x) / 2, (a.y + b.y - c.y - d.y) / 2); }); n = longe.indexOf(Math.max(...longe));
     }
     this.rival = op[n]; this.trocaT = this.rand(...RULES.troca);
   }
@@ -148,11 +154,11 @@ export class Sim {
     if (w.retarget > 10 && this.alive().length < 4) w.retarget = 0;
     if (!w.target || !w.target.alive || (w.retarget <= 0 && w.state === 'run')) this.pickTarget(w);
     const o = w.target; if (!o) return;
-    const d = gap(w, o), a = Math.atan2(o.y - w.y, o.x - w.x);
+    const d = gap(w, o), a = conta.atan2(o.y - w.y, o.x - w.x);
     const reach = w.big > 0 ? R.bigReach : R.reach;
     if (w.state !== 'swing' && w.state !== 'recover' && w.state !== 'retreat') {
       w.aim = a;
-      if (Math.abs(Math.cos(a)) > 0.15) w.face = Math.cos(a) > 0 ? 1 : -1;
+      if (Math.abs(conta.cos(a)) > 0.15) w.face = conta.cos(a) > 0 ? 1 : -1;
     }
     let ax = 0, ay = 0, sp = R.speed * quick;
     // reação ao golpe do inimigo: levanta o escudo
@@ -166,18 +172,18 @@ export class Sim {
         if (d < reach * 0.85) {
           if (w.cd <= 0) { this.startAttack(w, o); break; }
           // respirando entre golpes: guarda alta, rodeando o rival
-          ax = -Math.sin(a) * w.strafe - Math.cos(a) * 0.35; ay = Math.cos(a) * w.strafe - Math.sin(a) * 0.35; sp *= 0.6;
-        } else { ax = Math.cos(a); ay = Math.sin(a); }
+          ax = -conta.sin(a) * w.strafe - conta.cos(a) * 0.35; ay = conta.cos(a) * w.strafe - conta.sin(a) * 0.35; sp *= 0.6;
+        } else { ax = conta.cos(a); ay = conta.sin(a); }
         break;
       case 'charge':
-        ax = Math.cos(a); ay = Math.sin(a); sp = R.chargeSpeed;
+        ax = conta.cos(a); ay = conta.sin(a); sp = R.chargeSpeed;
         if (d < reach * 0.95) { w.chargeCd = this.rand(1.6, 3); this.startAttack(w, o, true); }
         else if (w.st > 0.75) { w.chargeCd = this.rand(1.2, 2.4); this.setState(w, 'run'); }
         break;
       case 'windup':
         if (w.st > (R.windup * (w.charged ? 0.6 : 1)) / quick) {
           this.setState(w, 'swing'); w.didHit = false;
-          w.vx += Math.cos(w.aim) * 420; w.vy += Math.sin(w.aim) * 420;
+          w.vx += conta.cos(w.aim) * 420; w.vy += conta.sin(w.aim) * 420;
           this.emit('swing', { x: w.x, y: w.y, team: w.team, big: w.big > 0 });
         }
         break;
@@ -189,12 +195,12 @@ export class Sim {
         if (w.st > w.recoverFor) { this.setState(w, 'run'); w.cd = this.rand(...R.cooldown) / quick; if (this.r() < 0.4) w.strafe *= -1; if (this.r() < R.retreatChance) this.retreat(w); }
         break;
       case 'retreat': { // abre distância para investir de novo
-        const dx = w.rx - w.x, dy = w.ry - w.y, k = Math.hypot(dx, dy) || 1; ax = dx / k; ay = dy / k; sp *= 1.35;
-        if (Math.abs(dx) > 30) w.face = dx > 0 ? 1 : -1; w.aim = Math.atan2(dy, dx);
+        const dx = w.rx - w.x, dy = w.ry - w.y, k = conta.hypot(dx, dy) || 1; ax = dx / k; ay = dy / k; sp *= 1.35;
+        if (Math.abs(dx) > 30) w.face = dx > 0 ? 1 : -1; w.aim = conta.atan2(dy, dx);
         if (k < 50 || w.st > 1.25) { w.chargeCd = 0; w.cd = 0; this.setState(w, 'run'); }
         break; }
       case 'block':
-        ax = Math.cos(a) * 0.3; ay = Math.sin(a) * 0.3;
+        ax = conta.cos(a) * 0.3; ay = conta.sin(a) * 0.3;
         if (w.st > w.blockFor) this.setState(w, 'run');
         break;
       case 'stun':
@@ -202,13 +208,13 @@ export class Sim {
         break;
     }
     if (w.state === 'run' && this.alive().length === 4) { // cada duelo procura o seu espaço
-      let ex = 0, ey = 0; for (const e of this.alive()) if (e !== w && e !== o) { const dx = w.x - e.x, dy = w.y - e.y, k = Math.hypot(dx, dy) || 1; if (k < 420) { const f = (1 - k / 420) * 0.9; ex += (dx / k) * f; ey += (dy / k) * f; } }
-      ax += ex; ay += ey; const k = Math.hypot(ax, ay); if (k > 1) { ax /= k; ay /= k; }
+      let ex = 0, ey = 0; for (const e of this.alive()) if (e !== w && e !== o) { const dx = w.x - e.x, dy = w.y - e.y, k = conta.hypot(dx, dy) || 1; if (k < 420) { const f = (1 - k / 420) * 0.9; ex += (dx / k) * f; ey += (dy / k) * f; } }
+      ax += ex; ay += ey; const k = conta.hypot(ax, ay); if (k > 1) { ax /= k; ay /= k; }
     }
     const steer = w.state === 'charge' ? 14 : 9;
     if (['run', 'charge', 'block', 'retreat'].includes(w.state)) {
       w.vx += (ax * sp - w.vx) * Math.min(1, steer * dt); w.vy += (ay * sp - w.vy) * Math.min(1, steer * dt);
-    } else { const f = Math.exp(-5.5 * dt); w.vx *= f; w.vy *= f; }
+    } else { const f = conta.exp(-5.5 * dt); w.vx *= f; w.vy *= f; }
     this.move(w, dt);
     this.paint(w.x, w.y, 62, w.team);
   }
@@ -217,7 +223,7 @@ export class Sim {
     const { x, y, w: aw, h } = ARENA; let bs = -1;
     for (let i = 0; i < 6; i++) { // procura o espaço mais vazio da arena
       const px = x + aw * this.rand(0.12, 0.88), py = y + h * this.rand(0.16, 0.92);
-      const s = Math.min(...this.alive().filter((o) => o !== w).map((o) => Math.hypot(o.x - px, o.y - py))) - Math.hypot(px - w.x, py - w.y) * 0.35;
+      const s = Math.min(...this.alive().filter((o) => o !== w).map((o) => conta.hypot(o.x - px, o.y - py))) - conta.hypot(px - w.x, py - w.y) * 0.35;
       if (s > bs || i === 0) { bs = s; w.rx = px; w.ry = py; }
     }
     this.setState(w, 'retreat');
@@ -232,13 +238,13 @@ export class Sim {
   }
 
   resolveHit(w, reach) {
-    this.paint(w.x, w.y, reach + 30, w.team, (cx, cy) => angDiff(Math.atan2(cy, cx), w.aim) < 1.0);
+    this.paint(w.x, w.y, reach + 30, w.team, (cx, cy) => angDiff(conta.atan2(cy, cx), w.aim) < 1.0);
     for (const o of this.alive()) {
       if (this.aliado(o, w) || !w.alive || o.state === 'especial') continue; // ninguém interrompe um especial
-      const d = gap(w, o), a = Math.atan2(o.y - w.y, o.x - w.x);
+      const d = gap(w, o), a = conta.atan2(o.y - w.y, o.x - w.x);
       if (d > reach + 25 || angDiff(a, w.aim) > 1.05) continue;
-      const mx = w.x + Math.cos(a) * d * 0.6, my = w.y + Math.sin(a) * d * 0.6 - 30;
-      const push = (e, ang, f) => { e.vx += Math.cos(ang) * f; e.vy += Math.sin(ang) * f; };
+      const mx = w.x + conta.cos(a) * d * 0.6, my = w.y + conta.sin(a) * d * 0.6 - 30;
+      const push = (e, ang, f) => { e.vx += conta.cos(ang) * f; e.vy += conta.sin(ang) * f; };
       if (o.shield > 0) { // escudo reforçado: bloqueia de qualquer lado e arremessa quem bateu
         o.shield--; push(w, a + Math.PI, 1050); this.setState(w, 'stun'); w.stunFor = 0.5;
         this.setState(o, 'block'); o.blockFor = 0.15; o.cd = 0; o.target = w;
@@ -268,7 +274,7 @@ export class Sim {
     }
     for (const s of this.squires) {
       if (this.aliado(s, w) || !s.alive || s.down > 0 || s.safe > 0) continue;
-      const a = Math.atan2(s.y - w.y, s.x - w.x);
+      const a = conta.atan2(s.y - w.y, s.x - w.x);
       if (dist(w, s) < reach && angDiff(a, w.aim) < 0.95) this.knock(s, a, 1.8, 800);
     }
   }
@@ -276,10 +282,10 @@ export class Sim {
   solta(w, E, alvos) { // o especial acerta todos em volta de uma vez
     for (const o of alvos) {
       if (o.state === 'especial' || !o.alive || this.over !== null) continue;
-      const a = Math.atan2(o.y - w.y, o.x - w.x), dmg = Math.round(this.dano(w, o, this.rand(...E.dano) * (1 + Math.max(0, this.t - RULES.suddenDeath) * 0.05))); o.hp -= dmg; o.hurt = 1; o.vx += Math.cos(a) * E.empurra; o.vy += Math.sin(a) * E.empurra;
+      const a = conta.atan2(o.y - w.y, o.x - w.x), dmg = Math.round(this.dano(w, o, this.rand(...E.dano) * (1 + Math.max(0, this.t - RULES.suddenDeath) * 0.05))); o.hp -= dmg; o.hurt = 1; o.vx += conta.cos(a) * E.empurra; o.vy += conta.sin(a) * E.empurra;
       this.setState(o, 'stun'); o.stunFor = E.tonto; o.blockDelay = 0; acumula(this, o, 'apanha'); this.emit('hit', { x: o.x, y: o.y - 40, tx: o.x, ty: o.y, team: w.team, victim: o.team, dmg, crit: true, a }); if (o.hp <= 0) this.kill(o, w);
     }
-    for (const s of this.squires) if (!this.aliado(s, w) && s.alive && !(s.down > 0) && dist(w, s) < E.raio) this.knock(s, Math.atan2(s.y - w.y, s.x - w.x), 1.6, 900);
+    for (const s of this.squires) if (!this.aliado(s, w) && s.alive && !(s.down > 0) && dist(w, s) < E.raio) this.knock(s, conta.atan2(s.y - w.y, s.x - w.x), 1.6, 900);
   }
 
   kill(o, w) {
@@ -300,7 +306,7 @@ export class Sim {
 
   knock(s, a, time, force) {
     this.drop(s); s.down = time; s.safe = time + 0.8;
-    s.vx += Math.cos(a) * force; s.vy += Math.sin(a) * force;
+    s.vx += conta.cos(a) * force; s.vy += conta.sin(a) * force;
     this.emit('knock', { x: s.x, y: s.y, team: s.team });
   }
   drop(s) {
@@ -317,7 +323,7 @@ export class Sim {
       if (s.x < ARENA.x + 20 || s.x > ARENA.x + ARENA.w - 20) s.fade = Math.max(0, s.fade - dt * 5);
       return;
     }
-    if (s.down > 0) { s.down -= dt; s.vx *= Math.exp(-5 * dt); s.vy *= Math.exp(-5 * dt); this.move(s, dt); return; }
+    if (s.down > 0) { s.down -= dt; s.vx *= conta.exp(-5 * dt); s.vy *= conta.exp(-5 * dt); this.move(s, dt); return; }
     let gx = lord.x - lord.face * 95, gy = lord.y + 45, sp = R.squireSpeed, slack = 25;
     if (this.over !== null) { /* fica junto do vencedor */ }
     else if (s.carry) {
@@ -330,17 +336,17 @@ export class Sim {
         if (it.by && this.aliado(it.by, s)) continue;
         const px = it.by ? it.by.x : it.x, py = it.by ? it.by.y : it.y;
         const need = it.kind === 'flag' ? (lord.hp / R.hp) * 260 : 160;
-        const c = Math.hypot(px - s.x, py - s.y) + need + (it.by ? 120 : 0);
+        const c = conta.hypot(px - s.x, py - s.y) + need + (it.by ? 120 : 0);
         if (c < best) { best = c; gx = px; gy = py; slack = 0; s.want = it; }
       }
       const it = best < 1e9 ? s.want : null;
-      if (it && !it.by && it.lock <= 0 && Math.hypot(it.x - s.x, it.y - s.y) < 44) {
+      if (it && !it.by && it.lock <= 0 && conta.hypot(it.x - s.x, it.y - s.y) < 44) {
         it.by = s; s.carry = it; this.emit('grab', { x: s.x, y: s.y, team: s.team, kind: it.kind });
       } else if (it && it.by && it.by.safe <= 0 && dist(s, it.by) < 60) { // rasteira em quem carrega
-        const v = it.by; this.knock(v, Math.atan2(v.y - s.y, v.x - s.x), 1.1, 420);
+        const v = it.by; this.knock(v, conta.atan2(v.y - s.y, v.x - s.x), 1.1, 420);
       }
     }
-    let dx = gx - s.x, dy = gy - s.y; const d = Math.hypot(dx, dy) || 1;
+    let dx = gx - s.x, dy = gy - s.y; const d = conta.hypot(dx, dy) || 1;
     if (d < slack) { dx = dy = 0; } else { dx /= d; dy /= d; }
     if (this.over === null) for (const w of this.alive()) { // desvia dos guerreiros inimigos
       if (this.aliado(w, s)) continue;
@@ -389,7 +395,7 @@ export class Sim {
   }
 
   move(e, dt) {
-    e.x += e.vx * dt; e.y += e.vy * dt; e.walk += Math.hypot(e.vx, e.vy) * dt * 0.034;
+    e.x += e.vx * dt; e.y += e.vy * dt; e.walk += conta.hypot(e.vx, e.vy) * dt * 0.034;
     const m = e.radius, { x, y, w, h } = ARENA;
     const top = e.kind === 'warrior' ? 105 : e.kind === 'demon' ? (DEITADO ? 110 : -40) : 60;
     if (e.x < x + m) { e.x = x + m; e.vx = Math.abs(e.vx) * 0.4; } if (e.x > x + w - m) { e.x = x + w - m; e.vx = -Math.abs(e.vx) * 0.4; }

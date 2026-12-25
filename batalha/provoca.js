@@ -8,6 +8,7 @@ export const ABERTURA = {
   demonios: { dura: 4.9, heroi: [0.9, 1.35, 1.8, 2.25], some: 4, grito: [4], roar: [4.4], lugares: [[1, 680, 575], [-1, 930, 825], [1, 1180, 1075], [-1, 1430, 1325]] }, // os demônios respondem ao grito
   duplas: { dura: 4.6, heroi: [0.9, 1.35, 1.8, 2.25], some: 4, grito: [4.05], lugares: [[1, 680, 575], [-1, 930, 825], [1, 1180, 1075], [-1, 1430, 1325]] },
   torres: { dura: 4.6, heroi: [0.9, 1.35, 1.8, 2.25], some: 4, grito: [4.05], lugares: [[1, 680, 575], [-1, 930, 825], [1, 1180, 1075], [-1, 1430, 1325]] },
+  campo: { dura: 4.6, heroi: [0.9, 1.35, 1.8, 2.25], some: 4, grito: [4.05], lugares: [[1, 680, 575], [-1, 930, 825], [1, 1180, 1075], [-1, 1430, 1325]] },
   pontes: { dura: 4.5, heroi: [1, 1.85], some: 3.9, grito: [3.95], lugares: DOIS },
   magos: { dura: 4.5, heroi: [1, 1.85], some: 3.9, grito: [3.95], lugares: DOIS },
   masmorra: { dura: 4.5, heroi: [1, 1.85], some: 3.9, grito: [3.95], lugares: DOIS },
@@ -31,6 +32,11 @@ export const FRASES = { // {r} vira a cor de quem fala em seguida (ou do rival)
   torres: [
     ['Minha torre não cai!', 'A minha é maior!', 'Maior é o tombo!', 'Vou derrubar as 3!'], ['Bela torre, {r}!', 'Tira o olho!', 'Vai virar entulho!', 'A sua primeiro!'], ['Abram os portões!', 'Fechem os portões!', 'Tarde demais!', 'Lá vou eu!'], ['Daqui eu vejo tudo!', 'Vê a derrota?', 'Vejo a sua!', 'Eu vejo ouro!'],
     ['Tropa, em fila!', 'De 3 em 3!', 'A minha é melhor!', 'Quero ver!'], ['Quem cai primeiro?', 'O {r}!', 'Cai nada!', 'Caem os três!'], ['Trouxe a escada?', 'Trouxe o machado!', 'Trouxe fogo!', 'Trouxe pena!'], ['Essa torre é minha!', 'Por enquanto!', 'Já era!', 'Silêncio, tropa!'],
+  ],
+  campo: [
+    ['A estrada é minha!', 'Só até a praça!', 'Minha tropa já saiu!', 'Vai voltar correndo!'], ['Marchem, homens!', 'Venham, venham!', 'Vou pelo bosque!', 'Vai se perder!'], ['O caminho é longo!', 'A queda é rápida!', 'Leva um lanche!', 'Levo a sua torre!'],
+    ['Vou cercar o {r}!', 'Quero ver chegar!', 'Chego primeiro!', 'Chega cansado!'], ['Esse mapa é meu!', 'Inteiro? Nunca!', 'Metade é minha!', 'Fico com o resto!'], ['Minha guarda não dorme!', 'A minha nem pisca!', 'A minha ronca!', 'Percebi, {r}!'],
+    ['Fechem os portões!', 'Eu entro pela janela!', 'Aqui ninguém entra!', 'Já estou na porta!'], ['Quem sai de casa?', 'Eu saio!', 'Eu também!', 'Então eu defendo!'],
   ],
   pontes: [
     ['Essa ponte é minha!', 'Então vem buscar!'], ['Sua torre cai hoje!', 'A sua cai primeiro!'], ['Trouxe barco, {r}?', 'Vou pela ponte mesmo!'], ['Ninguém atravessa!', 'Já estou do seu lado!'], ['Guardas, atenção!', 'Tropa, derruba tudo!'],

@@ -1,6 +1,6 @@
 // Desenha todos os quadros com um canvas de mentira que reclama como o de verdade (raio negativo, número inválido): node desenho.test.mjs
 import { fork } from 'node:child_process'; import { formato, W } from './sim.js'; import { usarChao } from './draw.js'; import { Filme, avulsa, sortearSerie, DE_DOIS } from './serie.js';
-const TAREFAS = [...DE_DOIS.flatMap((m) => [[m, 3, 0], [m, 3, 1]]), ['magos', 5, 1], ...['arena', 'demonios', 'torres', ...DE_DOIS].map((m) => [m, 0])];
+const TAREFAS = [...DE_DOIS.flatMap((m) => [[m, 3, 0], [m, 3, 1]]), ['magos', 5, 1], ...['arena', 'demonios', 'torres', 'campo', ...DE_DOIS].map((m) => [m, 0])];
 if (!process.argv[2]) { const fila = [...TAREFAS]; let ruim = 0; await Promise.all([0, 1, 2].map(async () => { while (fila.length) { const [m, n, p = 0] = fila.shift(); if (await new Promise((ok) => fork(import.meta.filename, [m, n, p]).on('exit', ok))) ruim = 1; } })); if (ruim) process.exit(1); console.log('tudo ok'); process.exit(0); }
 const RAIOS = { arc: [2], ellipse: [2, 3], arcTo: [4], createRadialGradient: [2, 5] }, nada = () => {}, metodo = (nome) => (...a) => {
   for (const x of a) if (typeof x === 'number' && !Number.isFinite(x)) throw new Error(`${nome}: número inválido em ${a}`);

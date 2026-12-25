@@ -51,7 +51,7 @@ function bandeira(v, T, x, y) { const g = v.g, o = (k) => Math.sin(v.f * 0.12 + 
 function fumaca(v, h, d) { const g = v.g; for (let i = 0; i < d * 3; i++) { const k = (v.f * 0.011 + i * 0.27 + h.team * 0.1) % 1, x = h.tx + (i % 2 ? 44 : -40) + Math.sin(k * 5 + i) * 12, y = h.ty - 120 - k * 150; g.globalAlpha = 0.4 * Math.sin(k * Math.PI); g.fillStyle = '#2b2733'; g.beginPath(); g.arc(x, y, 12 + 24 * k, 0, TAU); g.fill(); } g.globalAlpha = 1; for (const [x, y, i] of [[-46, -92, 0], [44, -132, 1], [18, -60, 2]].slice(0, [0, 0, 1, 3][d])) { const s = 0.75 + 0.14 * Math.sin(v.f * 0.4 + i * 2); v.halo(h.tx + x, h.ty + y, 58, '#ff7a1a', 0.7); g.save(); g.translate(h.tx + x, h.ty + y); g.scale(s, s * 1.15); simbolo(v, 0, 4); g.restore(); } }
 export function vidaTorres(v, sim) { if (!v.winAt) for (const h of sim.torres) if (h.vivo) vida(v, h, v.T[h.team]); } // por cima dos soldados, para nunca sumir atrás deles
 function vida(v, h, T) { // a barra embaixo da torre, com o número
-  const g = v.g, w = 172, x = h.tx - w / 2, y = h.ty + 2, r = clamp(h.hp / h.max), pisca = r < 0.25 && v.f % 20 < 10; v.path('#1d1924', (g) => g.roundRect(x - 3, y, w + 6, 30, 7), 7); g.fillStyle = '#fff'; g.fillRect(x, y + 3, w * clamp(v.hp[h.team]), 24); g.fillStyle = pisca ? '#fff' : T.c; g.fillRect(x, y + 3, w * r, 24); v.label(String(Math.max(1, Math.ceil(h.hp))), h.tx, y + 16, 30, '#fff');
+  const g = v.g, e = v.lente ?? 1; if (e !== 1) { g.save(); g.translate(h.tx, h.ty + 2); g.scale(e, e); g.translate(-h.tx, -h.ty - 2); } const w = 172, x = h.tx - w / 2, y = h.ty + 2, r = clamp(h.hp / h.max), pisca = r < 0.25 && v.f % 20 < 10; v.path('#1d1924', (g) => g.roundRect(x - 3, y, w + 6, 30, 7), 7); g.fillStyle = '#fff'; g.fillRect(x, y + 3, w * clamp(v.hp[h.team]), 24); g.fillStyle = pisca ? '#fff' : T.c; g.fillRect(x, y + 3, w * r, 24); v.label(String(Math.max(1, Math.ceil(h.hp))), h.tx, y + 16, 30, '#fff'); if (e !== 1) g.restore();
 }
 
 export function eventoTorre(v, e, sim) { // devolve true quando o aviso já foi desenhado aqui
@@ -60,10 +60,10 @@ export function eventoTorre(v, e, sim) { // devolve true quando o aviso já foi 
   else if (e.type === 'sai') v.burst(e.x, e.y, 3, '#cfc4b5', 120, { s: 13, t: 0.4, g: -40, kind: 'dust' });
   else if (e.type === 'lasca') v.burst(e.x, e.y, e.leve ? 2 : 4, '#b9b4c6', 330, { a: e.a + Math.PI, s: 6, t: 0.4 });
   else if (e.type === 'golpe') { const i = (v.lascas = (v.lascas ?? 0) + 1); v.text('-' + e.n, e.x + [-58, 40, -16, 64][i % 4], e.y - 70 - (i % 3) * 26, '#fff', e.n > 22 ? 36 : 29, { life: 0.6 }); }
-  else if (e.type === 'racha') { v.burst(e.x, e.y - 110, 26, '#aaa5b8', 520, { s: 11, t: 0.8 }); v.burst(e.x, e.y - 60, 9, '#4a4654', 200, { s: 26, t: 0.9, g: -110, kind: 'dust' }); v.shake = Math.max(v.shake, 15); if (e.resta < 0.3) v.banner = { s: `Torre ${DELA[v.id(e.team)]}: por um fio!`, c: T.c, t: 0, life: 1.2, y: W * 0.86, z: 80 }; }
+  else if (e.type === 'racha') { v.burst(e.x, e.y - 110, 26, '#aaa5b8', 520, { s: 11, t: 0.8 }); v.burst(e.x, e.y - 60, 9, '#4a4654', 200, { s: 26, t: 0.9, g: -110, kind: 'dust' }); v.shake = Math.max(v.shake, 15); if (e.resta < 0.3) v.banner = { s: `Torre ${DELA[v.id(e.team)]}: por um fio!`, c: T.c, t: 0, life: 1.2, y: 929, z: 80 }; }
   else if (e.type === 'torrecai') {
     const P = v.T[e.por]; v.burst(e.x, e.y - 100, 70, '#aaa5b8', 900, { s: 14, t: 1.1 }); v.burst(e.x, e.y - 100, 34, T.c, 800, { s: 11, t: 0.9 }); v.burst(e.x, e.y - 50, 34, '#5a5566', 360, { s: 38, t: 1.5, g: -90, kind: 'dust' }); v.rings.push({ x: e.x, y: e.y - 40, r: 30, v: 1300, a: 1.3, c: '#fff', w: 24 }, { x: e.x, y: e.y - 40, r: 10, v: 900, a: 1.2, c: T.c, w: 18 });
-    v.shake = 38; v.flash = 0.6; v.banner = { s: `Caiu a torre ${DELA[v.id(e.team)]}!`, c: T.c, sub: `${P.name} derrubou`, subC: P.c, t: 0, life: 1.8, y: W * 0.86, z: 92 };
+    v.shake = 38; v.flash = 0.6; v.banner = { s: `Caiu a torre ${DELA[v.id(e.team)]}!`, c: T.c, sub: `${P.name} derrubou`, subC: P.c, t: 0, life: 1.8, y: 929, z: 92 };
   } else return false; return true;
 }
 export function hudTorres(v, sim) { // a vida de cada torre, quantos soldados estão em campo e o especial enchendo

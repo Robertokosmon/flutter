@@ -12,6 +12,9 @@ Para rodar no computador, sirva a pasta (`npx serve .`) e abra no Chrome. Abrir 
 - `magos.js`: mago contra mago. O chão começa sem dono, cada magia pinta um pedaço e ganha quem dominar mais quando não sobrar chão livre. Força e ritmo das magias em `MAGIA`; o desenho fica em `magia.js`.
 - `capas.mjs`: refaz as capas dos tipos de luta e os retratos dos heróis (`cenario/modo-*.webp`, `cenario/heroi-*.webp`) com os desenhos do jogo. Rode de novo se o visual mudar.
 - `torres.js`: guerra de torres. Uma torre em cada canto solta soldados sorteados, de 3 em 3; torre no chão, cor fora. Ritmo e força em `TORRE`, soldados em `TROPA`; o desenho fica em `castelo.js`.
+- `campo.js`: guerra de torres no mapa grande. O mapa não cabe na tela (`noMundo`, em `sim.js`, troca as medidas) e quem mostra é a câmera de `mapa.js`, que também desenha a floresta, a praça e as setas. Cada torre tem um caminho só, até o centro: quem enche o círculo da praça com a sua cor parte de lá para atacar uma torre. Ajustes em `CAMPO`.
+- `prontas.js`: lutas do mapa grande já simuladas e aprovadas, para a página não esperar. Mudou uma regra desse modo, rode `node prontas.mjs` de novo.
+- `contas.js`: seno, cosseno etc. feitos só com contas básicas, usados no mapa grande para a mesma semente dar a mesma luta em qualquer aparelho.
 - `pontes.js`: batalha das pontes, de duas cores (em pé e deitada). Um rio com duas pontes; de cada lado, a torre principal e duas guardas. A principal só pode ser atacada depois que cai uma guarda. Ritmo, investidas, escolha do caminho e defesa em `PONTES`; o desenho fica em `travessia.js`.
 - `monstros.js`: desenho do espectro, da gárgula e da fera.
 - `draw.js`: desenho dos guerreiros, da arena e dos efeitos.
@@ -26,7 +29,7 @@ Para rodar no computador, sirva a pasta (`npx serve .`) e abra no Chrome. Abrir 
 - O nome do jogo aparece na plaquinha do muro de baixo, no cartão do primeiro round (deitado) e na tela do campeão (`marca` e `placa`, em `draw.js`).
 - `serie.js` e `placar.js`: o vídeo deitado. `sortearSerie` escolhe os rounds e quando a série acaba (as chances de 2 a 0, 3 a 1 etc. ficam em `PERDEDOR`), `Filme` toca tudo em sequência, `CARTAO` tem o tempo dos cartões e `placar.js` desenha os cartões e os rounds vencidos. O tamanho do quadro e da arena muda em `formato()`, no `sim.js`. Em `app.js`, `TETO` e `LIMITE` controlam o tamanho do arquivo, porque o aplicativo do Claude no Android não salva mais de 200 MB: se o aparelho gerar bytes demais, a gravação recomeça mais leve sozinha. O deitado começa em 30 quadros por segundo.
 - `luta.js`: sorteio e nota das lutas. `app.js`: a tela e a gravação.
-- `node buscar.mjs 2000 arena` (ou `demonios`, `masmorra`, `guerra`, `duplas`, `magos`, `torres`, `pontes`): confere o equilíbrio entre as cores.
+- `node buscar.mjs 2000 arena` (ou `demonios`, `masmorra`, `guerra`, `duplas`, `magos`, `torres`, `campo`, `pontes`): confere o equilíbrio entre as cores.
 - `node abertura.test.mjs` e `node serie.test.mjs`: conferem as regras das lutas e das séries.
 - `node testar-serie.mjs pasta`: testa a página com o vídeo deitado.
 - `node testar.mjs pasta 30`: testa a página inteira, inclusive gravar e baixar (precisa de Playwright).

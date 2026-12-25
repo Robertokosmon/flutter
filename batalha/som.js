@@ -73,6 +73,8 @@ export function compor(roteiro, fps, trilha = null, ef = trilha?.efeitos) {
       case 'heroi': put(fx, t, b.charge, 0.3, x); if (trilha) { const [voz, alt] = [['H1', 1], ['H2', 1], ['H1', 1.13], ['H2', 0.87]][e.lado]; trecho(fx, trilha.vozes, alt, voz, t + 0.12, ['arena', 'duplas', 'torres'].includes(roteiro.modo) ? 0.6 : 0.8); }; break;
       case 'grito': put(fx, t, b.d1, 0.7); if (trilha) trecho(fx, trilha.vozes, 1, roteiro.modo === 'guerra' ? 'G' + (e.lado + 1) : 'G4', t, 1.5); else for (let i = 0; i < 14; i++) put(fx, t + r() * 0.12, pick('grito'), 0.3, 100 + 880 * r()); break;
       case 'marchar': if (trilha) trecho(fx, trilha.vozes, 1, 'G3', t, 1.1); put(fx, t, horn(146.8 * tom, 0.5), 0.5); put(fx, t + 0.42, horn(220 * tom, 1.1), 0.55); break;
+      case 'centro': put(fx, t, horn(261.6 * tom, 0.9), 0.4, x); put(fx, t + 0.05, b.d1, 0.7, x); put(fx, t + 0.3, b.d1, 0.6, x); break;
+      case 'exercito': if (e.para < 0 && !cabe('x', t, 1)) break; put(fx, t, horn(196 * tom, 0.6), 0.26, x); put(fx, t + 0.05, b.d1, 0.35, x); break;
       case 'investida': put(fx, t, horn(220 * tom, 0.75), 0.42, x); put(fx, t + 0.05, b.d1, 0.6, x); break;
       case 'leva': if (cabe('l', t, 0.35)) put(fx, t, b.knock, 0.3, x); break;
       case 'lasca': if (cabe('p', t, 0.09)) put(fx, t, pick('block'), e.leve ? 0.12 : 0.24, x); break;
@@ -170,7 +172,7 @@ export async function carregarTrilha(nome = 'sangue') {
   try { const [m, vozes, efeitos] = await Promise.all([baixar(nome), baixar('gritos'), baixar('efeitos').catch((e) => { console.warn(e); return null; })]); return { ...m, vozes, efeitos }; } catch (e) { console.warn(e); return null; }
 }
 
-const VALE = { arena: ['hit', 'block', 'clash', 'superblock'], demonios: ['dhit', 'dkill'], masmorra: ['dhit', 'dkill'], guerra: ['choque'], duplas: ['hit', 'block', 'clash', 'superblock'], magos: ['estouro', 'atinge', 'choquemagia', 'impacto'], torres: ['choque'], pontes: ['choque'] };
+const VALE = { arena: ['hit', 'block', 'clash', 'superblock'], demonios: ['dhit', 'dkill'], masmorra: ['dhit', 'dkill'], guerra: ['choque'], duplas: ['hit', 'block', 'clash', 'superblock'], magos: ['estouro', 'atinge', 'choquemagia', 'impacto'], torres: ['choque'], campo: ['choque'], pontes: ['choque'] };
 // A música explode no primeiro choque e o golpe final cai na vitória: conta quantos compassos cabem e ajusta a velocidade um tiquinho.
 export function planejar(roteiro, fps, bpm = 140) {
   const seg = (k) => k.frame / fps, win = seg(roteiro.eventos.find((e) => e.type === 'win') ?? { frame: roteiro.total }), choque = roteiro.eventos.find((e) => VALE[roteiro.modo].includes(e.type) && seg(e) > 1.6), bar = 240 / bpm;

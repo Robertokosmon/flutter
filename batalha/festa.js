@@ -5,13 +5,13 @@ const ease = (t) => 1 - Math.pow(1 - clamp(t), 3), suave = (t) => { t = clamp(t)
 export const FESTA = { moedas: 0.35, bau: 0.75, entra: 1.1, chega: 2.5, beijo: 3, solta: 3.75, fim: 6.8, atraso: 0.45, premio: 10000 }; // segundos depois da vitória
 
 // Parte da simulação: escolhe o campeão, abre espaço em volta dele e avisa cada momento (o som usa os mesmos avisos).
-const AREA = () => (DEITADO ? [600, W - 600, ARENA.y + 330, ARENA.y + ARENA.h - 200] : [420, 660, ARENA.y + 330, ARENA.y + ARENA.h - 270]);
+const AREA = () => (DEITADO ? [600, W - 600, ARENA.y + 330, ARENA.y + ARENA.h - 200] : [ARENA.x + 375, ARENA.x + ARENA.w - 375, ARENA.y + 330, ARENA.y + ARENA.h - 270]);
 const pares = (F) => F.pares ?? [F]; // nas duplas podem ser dois campeões, cada um com a sua princesa
 export function festejar(sim, fps) {
   if (sim.over === null || sim.over > 3) return; const n = sim.overFrames;
   if (!sim.festa) {
     const c = sim.centro, w = sim.herois ? sim.herois.find((h) => h.team === sim.over && h.vivo) ?? sim.soldados.filter((s) => s.vivo).reduce((a, b) => (Math.hypot(a.x - c.x, a.y - c.y) <= Math.hypot(b.x - c.x, b.y - c.y) ? a : b)) : sim.warriors[sim.over];
-    const esc = w.esc ?? (sim.soldados ? 0.5 : 1), lado = w.x < W / 2 ? 1 : -1, [x0, x1, y0, yf] = AREA(), y1 = sim.pontes && !DEITADO ? 1165 : yf; sim.festa = { w, lado, esc, x0: w.x, y0: w.y, x: clamp(w.x, x0, x1) + (Math.abs(w.x - W / 2) < 60 ? -lado * 30 : 0), y: clamp(w.y, y0, y1) }; // ela vem do lado com mais espaço; a festa é em (x, y), longe das paredes
+    const esc = w.esc ?? (sim.soldados ? 0.5 : 1), lado = w.x < W / 2 ? 1 : -1, [x0, x1, y0, yf] = AREA(), y1 = sim.pontes && !DEITADO ? 1165 : sim.grande ? yf - 230 : yf; sim.festa = { w, lado, esc, x0: w.x, y0: w.y, x: clamp(w.x, x0, x1) + (Math.abs(w.x - W / 2) < 60 ? -lado * 30 : 0), y: clamp(w.y, sim.grande ? y0 + 370 : y0, y1) }; // ela vem do lado com mais espaço; a festa é em (x, y), longe das paredes
     const F = sim.festa, V = sim.cores ? sim.alive().sort((a, b) => a.x - b.x) : []; if (V.length === 2) { F.lado = 0; F.x = W / 2; F.x0 = (V[0].x + V[1].x) / 2; F.y0 = (V[0].y + V[1].y) / 2; F.y = clamp(F.y0, AREA()[2], AREA()[3]); F.pares = V.map((w, i) => ({ w, esc: 1, lado: i ? 1 : -1, x0: w.x, y0: w.y, x: W / 2 + (i ? 165 : -165), y: F.y, atraso: i * FESTA.atraso })); } // um de cada lado do baú
   }
   const { lado, esc } = sim.festa, F = sim.festa, P = pares(F), anda = suave((n / fps - 0.3) / 1.6); for (const p of P) { const { w } = p; w.x = lerp(p.x0, p.x, anda); w.y = lerp(p.y0, p.y, anda); w.vx = w.vy = 0; if (sim.torres) w.y -= Math.sin(Math.PI * anda) * 150; } const rx = (F.pares ? 440 : 330) * Math.sqrt(esc), ry = 180 * Math.sqrt(esc);

@@ -1,5 +1,5 @@
 // Desenho do que só existe na Batalha das pontes: o rio, as pontes, os caminhos, as setas da investida, o placar e os avisos.
-import { W, ARENA, DEITADO } from './sim.js';
+import { W, ARENA, DEITADO, conta } from './sim.js';
 import { PONTES } from './pontes.js';
 import { medalha } from './brasoes.js';
 import { emblema } from './exercito.js';
@@ -19,7 +19,7 @@ export function rio(v, sim) {
   const M = sim.mapa, L = PONTES.rio, P = PONTES.ponte, [a, l] = margem(); noMapa(v, (g) => {
     g.fillStyle = INK; g.fillRect(a, M.rio - L - 15, l, L * 2 + 30); g.fillStyle = '#6f6980'; g.fillRect(a, M.rio - L - 11, l, L * 2 + 22); g.fillStyle = '#4c4657'; for (let i = 0; i * 54 < l; i++) for (const d of [-1, 1]) g.fillRect(a + i * 54 + (d > 0 ? 27 : 0), M.rio + d * (L + 5.5) - 5.5, 4, 11); // as margens de pedra
     g.fillStyle = INK; g.fillRect(a, M.rio - L - 1, l, L * 2 + 2); g.fillStyle = '#1b5f8f'; g.fillRect(a, M.rio - L + 3, l, L * 2 - 6); g.fillStyle = '#2f86b8'; g.fillRect(a, M.rio - L * 0.5, l, L); g.lineCap = 'round';
-    for (let i = 0; i < l / 46; i++) { const k = (i * 0.618) % 1, q = a + ((i * 83 + v.f * (0.8 + k * 0.9)) % (l + 80)) - 40, u = M.rio + (k - 0.5) * (L * 2 - 22); g.strokeStyle = i % 3 ? 'rgba(160,220,245,.5)' : 'rgba(255,255,255,.75)'; g.lineWidth = i % 3 ? 5 : 4; g.beginPath(); g.moveTo(q, u); g.quadraticCurveTo(q + 13, u - 7 * Math.sin(v.f * 0.05 + i), q + 26, u); g.stroke(); } // a correnteza
+    for (let i = 0; i < l / 46; i++) { const k = (i * 0.618) % 1, q = a + ((i * 83 + v.f * (0.8 + k * 0.9)) % (l + 80)) - 40, u = M.rio + (k - 0.5) * (L * 2 - 22); g.strokeStyle = i % 3 ? 'rgba(160,220,245,.5)' : 'rgba(255,255,255,.75)'; g.lineWidth = i % 3 ? 5 : 4; g.beginPath(); g.moveTo(q, u); g.quadraticCurveTo(q + 13, u - 7 * conta.sin(v.f * 0.05 + i), q + 26, u); g.stroke(); } // a correnteza
     for (const f of M.faixas) {
       g.fillStyle = 'rgba(0,0,0,.4)'; g.fillRect(f - P - 9, M.rio - L + 2, P * 2 + 18, L * 2 - 4); const n = 7, h = (L * 2 + 46) / n; g.fillStyle = INK; g.fillRect(f - P, M.rio - L - 26, P * 2, L * 2 + 52);
       for (let i = 0; i < n; i++) { const y = M.rio - L - 23 + i * h; g.fillStyle = ['#9c6a3a', '#8a5a30', '#a87443'][i % 3]; g.fillRect(f - P + 4, y + 1.5, P * 2 - 8, h - 3); g.fillStyle = 'rgba(255,230,180,.16)'; g.fillRect(f - P + 4, y + 1.5, P * 2 - 8, 3.5); g.fillStyle = 'rgba(40,20,8,.55)'; for (const d of [-1, 1]) g.fillRect(f + d * (P - 26) - 2.5, y + h / 2 - 2.5, 5, 5); }
@@ -29,8 +29,8 @@ export function rio(v, sim) {
   for (const s of v.setas ?? []) setas(v, sim, s);
 }
 function setas(v, sim, s) { // por onde a investida vai passar
-  const M = sim.mapa, d = s.casa ? -1 : 1, T = v.T[s.team], f = M.faixas[s.faixa], u0 = M.rio - d * (M.longe - 70), P = [[M.meio + (f - M.meio) * 0.35, u0], [f, u0 + d * 60], [f, M.rio + d * (M.perto - 95)]], D = [0]; for (let i = 1; i < P.length; i++) D.push(D[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
-  noMapa(v, (g) => { const n = 7; for (let i = 0; i < n; i++) { const k = (i / n + s.t * 0.55) % 1, r = k * D[2], j = r < D[1] ? 0 : 1, q = (r - D[j]) / (D[j + 1] - D[j]), x = P[j][0] + (P[j + 1][0] - P[j][0]) * q, y = P[j][1] + (P[j + 1][1] - P[j][1]) * q; g.save(); g.globalAlpha = clamp(Math.min(k * 6, (1 - k) * 6, s.t * 6, (s.dura - s.t) * 4)); g.translate(x, y); g.rotate(Math.atan2(P[j + 1][1] - P[j][1], P[j + 1][0] - P[j][0])); v.path(T.c, (g) => { g.moveTo(-20, -27); g.lineTo(6, -27); g.lineTo(28, 0); g.lineTo(6, 27); g.lineTo(-20, 27); g.lineTo(0, 0); }, 8); v.path(T.l, (g) => { g.moveTo(-10, -20); g.lineTo(3, -20); g.lineTo(20, 0); g.lineTo(12, 0); }, 0); g.restore(); } });
+  const M = sim.mapa, d = s.casa ? -1 : 1, T = v.T[s.team], f = M.faixas[s.faixa], u0 = M.rio - d * (M.longe - 70), P = [[M.meio + (f - M.meio) * 0.35, u0], [f, u0 + d * 60], [f, M.rio + d * (M.perto - 95)]], D = [0]; for (let i = 1; i < P.length; i++) D.push(D[i - 1] + conta.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
+  noMapa(v, (g) => { const n = 7; for (let i = 0; i < n; i++) { const k = (i / n + s.t * 0.55) % 1, r = k * D[2], j = r < D[1] ? 0 : 1, q = (r - D[j]) / (D[j + 1] - D[j]), x = P[j][0] + (P[j + 1][0] - P[j][0]) * q, y = P[j][1] + (P[j + 1][1] - P[j][1]) * q; g.save(); g.globalAlpha = clamp(Math.min(k * 6, (1 - k) * 6, s.t * 6, (s.dura - s.t) * 4)); g.translate(x, y); g.rotate(conta.atan2(P[j + 1][1] - P[j][1], P[j + 1][0] - P[j][0])); v.path(T.c, (g) => { g.moveTo(-20, -27); g.lineTo(6, -27); g.lineTo(28, 0); g.lineTo(6, 27); g.lineTo(-20, 27); g.lineTo(0, 0); }, 8); v.path(T.l, (g) => { g.moveTo(-10, -20); g.lineTo(3, -20); g.lineTo(20, 0); g.lineTo(12, 0); }, 0); g.restore(); } });
 }
 export function passarSetas(v, sim, dt) { if (v.setas) { for (const s of v.setas) s.t += dt; v.setas = v.setas.filter((s) => s.t < s.dura); } for (const h of sim.torres) { v.vidas ??= {}; v.vidas[h.id] = (v.vidas[h.id] ?? 1) + (h.hp / h.max - (v.vidas[h.id] ?? 1)) * 0.07; } }
 
