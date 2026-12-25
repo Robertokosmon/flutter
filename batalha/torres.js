@@ -6,17 +6,18 @@ import { CENA } from './especial.js';
 
 const raiz = (x, y) => Math.sqrt(x * x + y * y), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const TORRE = {
-  hp: 650, alto: 196, rx: 88, ry: 46, // tamanho: alto é onde o herói pisa; rx e ry, o chão que ela ocupa
-  ousados: 0.75, leva: 3, cada: 2.3, passo: 0.24, limite: 30, // ousados: quantos vão direto na torre; quantos saem, a cada quantos segundos, o tempo entre um e outro, e o máximo de cada cor em campo
-  alcance: 330, cad: 1.15, dano: [38, 60], raio: 62, // o tiro do herói, lá de cima
-  pressa: 10, apressa: 0.12, // a partir daqui as torres vão ficando mais frágeis, para a luta não arrastar
-  matou: 9, apanha: 0.15, golpe: { raio: 330, dano: [130, 210], empurra: 560, alvos: 5 }, // o que enche o especial do herói, e a força dele
+  hp: 1500, alto: 196, rx: 88, ry: 46, // tamanho: alto é onde o herói pisa; rx e ry, o chão que ela ocupa
+  ousados: 0.9, furia: [4, 18], teima: 4, // ousados: quantos vão direto na torre, e entre que segundos isso sobe até ser todo mundo; teima: quantas levas seguidas vão na mesma torre
+  leva: 3, cada: 2.3, passo: 0.24, limite: 30, // quantos saem, a cada quantos segundos, o tempo entre um e outro, e o máximo de cada cor em campo
+  chega: 120, longe: 0.6, // arqueiro e mago também têm que chegar perto da torre, e tiram menos dela
+  alcance: 330, cad: 1.15, embaixo: 0.55, dano: [16, 26], raio: 62, // o tiro do herói, lá de cima; embaixo: nos cantos de baixo ele atira mais rápido, porque a porta fica de costas para o ataque
+  matou: 4, apanha: 0.04, golpe: { raio: 330, dano: [130, 210], empurra: 560, alvos: 5 }, // o que enche o especial do herói, e a força dele
 };
 export const TROPA = { // vista: a que distância um soldado larga a torre para brigar com outro soldado
-  espada: { hp: 150, vel: 150, dano: [20, 30], alcance: 50, cad: 0.75, flecha: 0, corpo: 0.12, vista: 120 },
-  escudo: { hp: 250, vel: 118, dano: [12, 19], alcance: 48, cad: 0.95, flecha: 0.72, corpo: 0.3, vista: 105 },
-  arco: { hp: 85, vel: 122, dano: [20, 31], alcance: 330, cad: 1.7, flecha: 0, corpo: 0, vista: 230 },
-  mago: { hp: 80, vel: 112, dano: [22, 34], alcance: 270, cad: 2.8, flecha: 0, corpo: 0, vista: 190 },
+  espada: { hp: 150, vel: 150, dano: [20, 30], alcance: 50, cad: 0.75, flecha: 0, corpo: 0.12, vista: 72 },
+  escudo: { hp: 250, vel: 118, dano: [12, 19], alcance: 48, cad: 0.95, flecha: 0.72, corpo: 0.3, vista: 63 },
+  arco: { hp: 85, vel: 122, dano: [20, 31], alcance: 330, cad: 1.7, flecha: 0, corpo: 0, vista: 138 },
+  mago: { hp: 80, vel: 112, dano: [22, 34], alcance: 270, cad: 2.8, flecha: 0, corpo: 0, vista: 114 },
 };
 const TIPOS = Object.keys(TROPA);
 
@@ -26,7 +27,7 @@ export class SimTorres extends SimGuerra {
     const { x, y, w, h } = ARENA, canto = (l) => [l % 2 ? x + w - 118 : x + 118, l < 2 ? y + 338 : y + h - 34]; // lugar: em que canto cada cor nasce
     this.torres = this.herois = [0, 1, 2, 3].map((team) => {
       const [tx, ty] = canto(this.lugar[team]), dir = tx < W / 2 ? 1 : -1;
-      return { team, lado: team, i: 0, classe: 'heroi', tx, ty, dir, x: tx, y: ty - TORRE.alto, vx: 0, vy: 0, hp: TORRE.hp, max: TORRE.hp, esc: 0.8, vivo: true, alive: true, state: 'anda', st: 0, cd: 0.6 + this.r(), aim: dir > 0 ? 0 : Math.PI, face: dir, walk: 0, hurt: 0, poder: 0, cheio: 0, leva: 0.15 + this.r() * 0.5, fila: [], treme: 0, marcos: [0.5, 0.25] };
+      return { team, lado: team, i: 0, classe: 'heroi', tx, ty, dir, x: tx, y: ty - TORRE.alto, vx: 0, vy: 0, hp: TORRE.hp, max: TORRE.hp, esc: 0.8, vivo: true, alive: true, state: 'anda', st: 0, cd: 0.6 + this.r(), aim: dir > 0 ? 0 : Math.PI, face: dir, walk: 0, hurt: 0, poder: 0, cheio: 0, leva: 0.15 + this.r() * 0.5, fila: [], treme: 0, marcos: [0.75, 0.5, 0.25] };
     });
     this.exercitos = this.torres.map((h) => [h]); this.t = -ABERTURA.torres.dura; provocar(this, 'torres', seed); // exercitos: todos que já saíram de cada torre
     for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) this.cells[r * COLS + c] = this.lugar.indexOf((c < COLS / 2 ? 0 : 1) + (r < ROWS / 2 + 2 ? 0 : 2));
@@ -39,41 +40,42 @@ export class SimTorres extends SimGuerra {
     const dt = ts / FPS; this.t += dt; if (this.t < 0) { avisar(this, FPS); return; } if (!this.marchou) { this.marchou = true; this.emit('marchar', { x: W / 2, y: 935 }); }
     const n = this.soldados.length, k0 = Math.floor(this.r() * 4); for (let k = 0; k < 4; k++) this.torre(this.torres[(k0 + k) % 4], dt); // ordem sorteada: nenhuma cor age sempre primeiro
     if (n) { const o = Math.floor(this.r() * n), p = this.r() < 0.5 ? 1 : n - 1; for (let k = 0; k < n; k++) this.soldado(this.soldados[(o + k * p) % n], dt); }
-    this.voar(dt); if (this.frame % 2 === 0) { this.espalhar(); this.contornar(); } this.soldados = this.soldados.filter((s) => s.vivo);
-    for (const o of this.ondas) { o.r += 900 * dt; for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) { const i = r * COLS + c; if (this.cells[i] === o.de && raiz(ARENA.x + (c + 0.5) * CELL - o.x, ARENA.y + (r + 0.5) * CELL - o.y) < o.r) this.cells[i] = o.para; } } this.ondas = this.ondas.filter((o) => o.r < 1600); // o chão de quem caiu muda de dono
+    this.voar(dt); if (this.frame % 2 === 0) { this.espalhar(); this.contornar(); }
+    for (const o of this.ondas) { o.r += 900 * dt; for (const s of this.soldados) if (s.vivo && s.team === o.de && raiz(s.x - o.x, s.y - o.y) < o.r) this.cair(s, Math.atan2(s.y - o.y, s.x - o.x)); for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) { const i = r * COLS + c; if (this.cells[i] === o.de && raiz(ARENA.x + (c + 0.5) * CELL - o.x, ARENA.y + (r + 0.5) * CELL - o.y) < o.r) this.cells[i] = o.para; } } this.ondas = this.ondas.filter((o) => o.r < 1600); this.soldados = this.soldados.filter((s) => s.vivo); // o chão de quem caiu muda de dono
   }
 
   torre(h, dt) {
     h.treme = Math.max(0, h.treme - dt * 5); h.st += dt; if (!h.vivo || this.over !== null) return;
     if (h.state === 'especial') { if (!h.soltou && h.st > CENA.solta) this.soltar(h); if (h.st > CENA.fim) this.setState(h, 'anda'); return; }
-    if ((h.leva -= dt) <= 0) { h.leva += TORRE.cada; const rumo = this.escolher(h.team); for (let i = 0; i < TORRE.leva; i++) h.fila.push({ t: i * TORRE.passo, classe: TIPOS[Math.floor(this.r() * TIPOS.length)], rumo }); this.emit('leva', { x: h.tx, y: h.ty, team: h.team }); }
+    if ((h.leva -= dt) <= 0) { h.leva += TORRE.cada; if (!h.rumo?.vivo || h.teima-- <= 0) { h.rumo = this.escolher(h.team); h.teima = TORRE.teima - 1; } const { rumo } = h; for (let i = 0; i < TORRE.leva; i++) h.fila.push({ t: i * TORRE.passo, classe: TIPOS[Math.floor(this.r() * TIPOS.length)], rumo }); this.emit('leva', { x: h.tx, y: h.ty, team: h.team }); }
     for (const f of h.fila) f.t -= dt; while (h.fila[0]?.t <= 0) { const f = h.fila.shift(); if (this.vivos[h.team] < TORRE.limite) this.nascer(h, f); }
     const perto = this.soldados.filter((s) => s.vivo && s.team !== h.team && this.ate(s, h) < TORRE.golpe.raio - 60).length; if (h.poder >= 100) { h.cheio += dt; if (perto >= (h.cheio > 3 ? 2 : TORRE.golpe.alvos) && !this.torres.some((o) => o.state === 'especial')) { this.setState(h, 'especial'); h.poder = 0; h.soltou = false; this.freeze = Math.max(this.freeze, CENA.carga); this.emit('especial', { x: h.tx, y: h.ty, team: h.team }); return; } }
     if (h.state === 'ataque') { if (!h.deu && h.st > GUERRA.golpe) { h.deu = true; const a = h.mira; if (a.vivo) this.tiros.push({ fogo: true, heroi: true, team: h.team, x0: h.x + h.face * 30, y0: h.y - 70, x1: a.x + a.vx * 0.3, y1: a.y + a.vy * 0.3, t: 0, dur: 0.4, alto: 26 }); this.emit('bola', { x: h.x, y: h.y, team: h.team }); } if (h.st > 0.42) this.setState(h, 'anda'); return; }
     if ((h.cd -= dt) > 0) return; let best = null, bs = TORRE.alcance; for (const s of this.soldados) if (s.vivo && s.team !== h.team) { const d = this.ate(s, h); if (d < bs) { bs = d; best = s; } }
-    if (best) { h.mira = best; h.deu = false; h.cd = TORRE.cad * this.rand(0.9, 1.15); h.aim = Math.atan2(best.y - h.y, best.x - h.x); h.face = best.x > h.x ? 1 : -1; this.setState(h, 'ataque'); }
+    if (best) { h.mira = best; h.deu = false; h.cd = TORRE.cad * (h.ty > W ? TORRE.embaixo : 1) * this.rand(0.9, 1.15); h.aim = Math.atan2(best.y - h.y, best.x - h.x); h.face = best.x > h.x ? 1 : -1; this.setState(h, 'ataque'); }
   }
   soltar(h) {
     const G = TORRE.golpe; h.soltou = true; this.slow = Math.max(this.slow, 16); this.emit('solta', { x: h.tx, y: h.ty, team: h.team, raio: G.raio }); this.paint(h.tx, h.ty, G.raio * 0.8, h.team);
     for (const s of this.soldados) if (s.vivo && s.team !== h.team && this.ate(s, h) < G.raio) { const a = Math.atan2(s.y - h.ty, s.x - h.tx); s.vx += Math.cos(a) * G.empurra; s.vy += Math.sin(a) * G.empurra; this.ferir(s, h.team, this.rand(...G.dano), a); }
   }
+  furia() { return clamp((this.t - TORRE.furia[0]) / (TORRE.furia[1] - TORRE.furia[0]), 0, 1); } // com o tempo a tropa larga a briga do meio e vai toda para a torre
   ate(s, h) { return raiz(s.x - h.tx, (s.y - h.ty) * 1.25); }
   escolher(team) { // que torre a leva vai atacar: quase sempre a de um vizinho, às vezes a do outro lado
     const eu = this.torres[team], L = this.torres.filter((h) => h.vivo && h.team !== team); if (!L.length) return null; const P = L.map((h) => 1 / raiz(h.tx - eu.tx, h.ty - eu.ty)); let q = this.r() * P.reduce((a, b) => a + b); for (let i = 0; i < L.length; i++) if ((q -= P[i]) <= 0) return L[i]; return L.at(-1);
   }
   nascer(h, { classe, rumo }) {
-    const E = this.exercitos[h.team], s = { i: E.length, team: h.team, lado: h.team, classe, rumo, x: h.tx + h.dir * 34 + this.rand(-14, 14), y: h.ty + 14, vx: h.dir * 120, vy: 0, hp: TROPA[classe].hp, cd: this.rand(0, 0.5), st: 0, state: 'anda', alvo: null, re: 0.25 + this.r() * 0.3, face: h.dir, walk: this.r() * 6, hurt: 0, vivo: true, gana: this.rand(0.92, 1.08), ousado: this.r() < TORRE.ousados, sai: 0.35 }; // ousado: vai direto na torre
+    const E = this.exercitos[h.team], s = { i: E.length, team: h.team, lado: h.team, classe, rumo, x: h.tx + h.dir * 34 + this.rand(-14, 14), y: h.ty + 14, vx: h.dir * 120, vy: 0, hp: TROPA[classe].hp, cd: this.rand(0, 0.5), st: 0, state: 'anda', alvo: null, re: 0.25 + this.r() * 0.3, face: h.dir, walk: this.r() * 6, hurt: 0, vivo: true, gana: this.rand(0.92, 1.08), ousado: this.r() < TORRE.ousados + (1 - TORRE.ousados) * this.furia(), sai: 0.35 }; // ousado: vai direto na torre
     E.push(s); this.soldados.push(s); this.vivos[h.team]++; this.emit('sai', { x: s.x, y: s.y, team: h.team, classe });
   }
 
   mirar(s) { // o inimigo mais perto que dá para ver; se não tem ninguém, a torre
-    const C = TROPA[s.classe], vista = s.ousado && C.alcance < 100 ? 80 : C.vista; let best = null, bs = vista; s.re = this.rand(0.3, 0.6); if (!s.rumo?.vivo) s.rumo = this.escolher(s.team);
+    const C = TROPA[s.classe], vista = s.ousado && C.alcance < 100 ? 80 - 25 * this.furia() : C.vista * (1 - 0.45 * this.furia()); let best = null, bs = vista; s.re = this.rand(0.3, 0.6); if (!s.rumo?.vivo) s.rumo = this.escolher(s.team);
     for (const e of this.soldados) { if (!e.vivo || e.team === s.team) continue; const v = raiz(e.x - s.x, e.y - s.y) + (C.alcance > 100 ? this.r() * 120 : 0); if (v < bs) { bs = v; best = e; } }
     if (!best) for (const h of this.torres) if (h.vivo && h.team !== s.team && this.ate(s, h) < 230) best = h; s.alvo = best ?? s.rumo;
   }
   soldado(s, dt) {
     if (!s.vivo) return; const C = TROPA[s.classe], longe = C.alcance > 100; s.st += dt; s.cd -= dt; s.re -= dt; s.sai -= dt; s.hurt = Math.max(0, s.hurt - dt * 5); let ax = 0, ay = 0, vel = C.vel * s.gana;
-    if (this.over === null) {
+    if (this.over === null && this.torres[s.team].vivo) {
       if (!s.alvo?.vivo || s.re <= 0) this.mirar(s); const a = s.alvo; if (!a) return; const T = !!a.max, dx = (T ? a.tx : a.x) - s.x, dy = (T ? a.ty : a.y) - s.y, q = raiz(dx, dy) || 1, d = T ? this.ate(s, a) - TORRE.rx + 8 : q;
       if (!this.contato && !longe && !T && d < 90) { this.contato = this.t; this.emit('choque', { x: (s.x + a.x) / 2, y: (s.y + a.y) / 2 }); }
       if (s.state === 'ataque') {
@@ -81,7 +83,7 @@ export class SimTorres extends SimGuerra {
         if (s.st > 0.4) this.setState(s, 'anda');
       } else {
         if (Math.abs(dx) > 14) s.face = dx > 0 ? 1 : -1;
-        if (d < C.alcance && s.cd <= 0) { this.setState(s, 'ataque'); s.deu = false; s.cd = C.cad * this.rand(0.85, 1.2); } else if (d > C.alcance * 0.85) { ax = dx / q; ay = dy / q; }
+        const A = T ? Math.min(C.alcance, TORRE.chega) : C.alcance; if (d < A && s.cd <= 0) { this.setState(s, 'ataque'); s.deu = false; s.cd = C.cad * this.rand(0.85, 1.2); } else if (d > A * 0.85) { ax = dx / q; ay = dy / q; }
       }
     }
     const k = Math.min(1, 9 * dt); s.vx += (ax * vel - s.vx) * k; s.vy += (ay * vel - s.vy) * k; s.x += s.vx * dt; s.y += s.vy * dt; s.walk += raiz(s.vx, s.vy) * dt * 0.09;
@@ -98,7 +100,7 @@ export class SimTorres extends SimGuerra {
   voar(dt) {
     for (const f of this.tiros) {
       f.t += dt; if (f.t < f.dur || this.over !== null) continue; f.fim = true; const dano = f.heroi ? TORRE.dano : f.fogo ? TROPA.mago.dano : TROPA.arco.dano, a = Math.atan2(f.y1 - f.y0, f.x1 - f.x0);
-      if (f.fogo) this.emit('fogo', { x: f.x1, y: f.y1, team: f.team }); if (f.torre) { if (!f.fogo) this.emit('lasca', { x: f.x1, y: f.y1, team: f.team, a, leve: true }); this.ferir(f.torre, f.team, this.rand(...dano), a); continue; }
+      if (f.fogo) this.emit('fogo', { x: f.x1, y: f.y1, team: f.team }); if (f.torre) { if (!f.fogo) this.emit('lasca', { x: f.x1, y: f.y1, team: f.team, a, leve: true }); this.ferir(f.torre, f.team, this.rand(...dano) * TORRE.longe, a); continue; }
       if (f.fogo) { let n = 0; for (const e of this.soldados) if (e.vivo && e.team !== f.team && n < 5) { const dx = e.x - f.x1, dy = e.y - f.y1, d = raiz(dx, dy); if (d < TORRE.raio) { n++; e.vx += (dx / (d || 1)) * 240; e.vy += (dy / (d || 1)) * 240; this.ferir(e, f.team, this.rand(...dano), Math.atan2(dy, dx)); } } continue; }
       let alvo = null, bs = 32; for (const e of this.soldados) if (e.vivo && e.team !== f.team) { const d = raiz(e.x - f.x1, e.y - f.y1); if (d < bs) { bs = d; alvo = e; } } if (!alvo) continue;
       if (this.r() < TROPA[alvo.classe].flecha) this.emit('apara', { x: alvo.x, y: alvo.y - 26, leve: true }); else this.ferir(alvo, f.team, this.rand(...dano), a);
@@ -113,9 +115,8 @@ export class SimTorres extends SimGuerra {
   encher(h, n) { if (!h.vivo || h.poder >= 100) return; h.poder = Math.min(100, h.poder + n); if (h.poder >= 100) { h.cheio = 0; this.emit('cheio', { x: h.x, y: h.y, team: h.team }); } }
   rachar(h, team, dano) { // a torre apanha
     if (this.torres.some((o) => o.state === 'especial')) return; // no instante de um especial nenhuma torre cai, para o golpe sempre sair
-    dano *= 1 + Math.max(0, this.t - TORRE.pressa) * TORRE.apressa; h.hp -= dano; h.treme = 1; this.encher(h, dano * TORRE.apanha); if (h.hp > 0) { if (h.hp < h.max * h.marcos[0]) this.emit('racha', { x: h.tx, y: h.ty, team: h.team, resta: h.marcos.shift() }); return; }
-    h.hp = 0; h.vivo = h.alive = false; h.caiu = this.t; h.fila = []; this.kills[team]++; this.emit('torrecai', { x: h.tx, y: h.ty, team: h.team, por: team }); this.ondas.push({ x: h.tx, y: h.ty, r: 0, de: h.team, para: team });
-    for (const s of this.soldados) if (s.vivo && s.team === h.team) this.cair(s, Math.atan2(s.y - h.ty, s.x - h.tx)); // sem torre, a cor inteira cai
+    if (!this.torres[team].vivo) return; h.hp -= dano; h.treme = 1; this.emit('golpe', { x: h.tx, y: h.ty, team: h.team, por: team, n: Math.round(dano) }); this.encher(h, dano * TORRE.apanha); if (h.hp > 0) { if (h.hp < h.max * h.marcos[0]) this.emit('racha', { x: h.tx, y: h.ty, team: h.team, resta: h.marcos.shift() }); return; }
+    h.hp = 0; h.vivo = h.alive = false; h.caiu = this.t; h.fila = []; this.kills[team]++; this.emit('torrecai', { x: h.tx, y: h.ty, team: h.team, por: team }); this.ondas.push({ x: h.tx, y: h.ty, r: -180, de: h.team, para: team }); // primeiro a torre desaba; depois a onda vai derrubando os soldados que sobraram
     const V = this.torres.filter((o) => o.vivo); if (V.length === 1) this.fim(V[0]); else { this.freeze = 8; this.slow = 40; }
   }
   fim(h) { this.over = h.team; this.resumo = `Torre com ${Math.max(1, Math.round((h.hp / h.max) * 100))}% de vida`; this.slow = 45; this.freeze = 10; this.tiros = []; this.final = { x: h.x, y: h.y }; h.fila = []; h.state = 'anda'; this.emit('win', { x: h.tx, y: h.ty, team: h.team }); }
