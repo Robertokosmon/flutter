@@ -78,12 +78,12 @@ async function gravar() {
       const agora = performance.now();
       if (agora - ult > 120) {
         ult = agora; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.drawImage(cv, 0, 0, tela.width, tela.height); mostrarTempo(s.frame);
-        const falta = ((agora - t0) / (i + 1)) * (n - i - 1) / 1000; $('barra').value = (i + 1) / n; estado(`Gravando ${Math.floor(((i + 1) / n) * 100)}%${agora - t0 > 1500 ? `, faltam ${Math.ceil(falta)} s` : ''}. Deixe esta tela aberta.`);
+        const falta = ((agora - t0) / (i + 1)) * (n - i - 1) / 1000; $('barra').value = (i + 1) / n; estado(`Gravando ${Math.floor(((i + 1) / n) * 100)}%${agora - t0 > 1500 ? `, faltam ${Math.ceil(falta)} s` : ''}. Não deixe a tela apagar nem troque de aplicativo.`);
         await pausa(); if (cancelar) throw Object.assign(new Error('cancelado'), { amigavel: 'Gravação cancelada.', calmo: true });
       }
     }
     faixaV.close(); await audio; estado('Fechando o arquivo…'); await saida.finalize();
-    video = new Blob([saida.target.buffer], { type: 'video/mp4' }); saida = null; window.__video = video;
+    video = new Blob([saida.target.buffer], { type: 'video/mp4' }); saida = null;
     estado(`Vídeo pronto (${Math.round(video.size / 1e6)} MB). Toque em Salvar vídeo.`);
   } catch (e) {
     console.error(e); if (saida) await saida.cancel().catch(() => {});
