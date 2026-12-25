@@ -1,0 +1,13 @@
+<!doctype html><meta charset="utf-8"><title>Batalha</title>
+<style>@font-face{font-family:"Germania One";src:url(fonts/germania-one.woff2)}body{margin:0;background:#000;display:grid;place-items:center;height:100vh}canvas{height:100vh}</style>
+<canvas id="c" width="1080" height="1920"></canvas>
+<script type="module">
+import { Sim } from './sim.js'; import { View } from './draw.js';
+const q = new URLSearchParams(location.search), cv = document.getElementById('c'), ctx = cv.getContext('2d');
+await document.fonts.load('40px "Germania One"');
+const sim = new Sim(+q.get('seed') || 1), view = new View(ctx);
+const adv = () => { sim.step(); view.update(sim); };
+window.frameAt = (n) => { while (sim.frame < n) adv(); view.draw(sim); return cv.toDataURL('image/jpeg', 0.93).slice(23); };
+window.ready = true;
+if (!q.has('render')) { let last = performance.now(), acc = 0; const loop = (t) => { acc = Math.min(acc + t - last, 100); last = t; while (acc > 1000 / 60) { adv(); acc -= 1000 / 60; } view.draw(sim); requestAnimationFrame(loop); }; requestAnimationFrame(loop); }
+</script>

@@ -1,0 +1,360 @@
+// Simulação da batalha. Só regras: não desenha nada e é 100% determinística (mesma seed = mesma luta).
+export const W = 1080, H = 1920, FPS = 60;
+export const ARENA = { x: 45, y: 330, w: 990, h: 1170 };
+export const CELL = 30, COLS = 33, ROWS = 39;
+
+// Tudo que vale a pena ajustar para mudar o ritmo da luta está aqui.
+export const RULES = {
+  hp: 1000, damage: [100, 160], critChance: 0.1, critMult: 1.7,
+  speed: 300, chargeSpeed: 700, reach: 150, bigReach: 225, bigDamage: 1.6,
+  windup: 0.24, swing: 0.2, recover: 0.26, cooldown: [0.25, 0.75], blockChance: 0.42, retreatChance: 0.36,
+  flagHeal: 220, firstFlag: 3, flagEvery: 4, firstItem: 5.5, itemEvery: 3.2,
+  bigWeaponTime: 5, furyTime: 4, shieldBlocks: 3,
+  squireSpeed: 350, squireCarrySpeed: 285,
+  suddenDeath: 26, // a partir daqui o dano cresce, para a luta não arrastar
+};
+
+export function rng(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+// bonecos são mais altos que largos: na vertical precisam de mais espaço
+const gap = (a, b) => Math.hypot(a.x - b.x, (a.y - b.y) * 0.7);
+const angDiff = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+export class Sim {
+  constructor(seed) {
+    this.r = rng(seed);
+    this.frame = 0; this.t = 0; this.freeze = 0; this.slow = 0;
+    this.events = []; this.over = null; this.overFrames = 0; this.waves = [];
+    const { x, y, w, h } = ARENA;
+    const px = [x + 150, x + w - 150, x + 150, x + w - 150], py = [y + 190, y + 190, y + h - 130, y + h - 130];
+    this.warriors = [0, 1, 2, 3].map((i) => ({
+      kind: 'warrior', team: i, x: px[i], y: py[i], vx: 0, vy: 0, hp: RULES.hp, aim: 0, face: i % 2 ? -1 : 1,
+      state: 'run', st: 0, cd: 0, chargeCd: 0.2 + this.r() * 0.3, target: null, retarget: 0, big: 0, fury: 0, shield: 0,
+      walk: this.r() * 6, hurt: 0, radius: 44, blockDelay: 0, strafe: this.r() < 0.5 ? 1 : -1, alive: true,
+    }));
+    this.squires = [0, 1, 2, 3].map((i) => ({
+      kind: 'squire', team: i, x: px[i] + (i % 2 ? 80 : -80), y: py[i] + 60, vx: 0, vy: 0, face: i % 2 ? -1 : 1,
+      down: 0, safe: 0, carry: null, walk: 0, radius: 26, alive: true, fade: 1,
+    }));
+    this.flag = null; this.item = null;
+    this.flagT = RULES.firstFlag; this.itemT = RULES.firstItem;
+    this.bag = [];
+    this.cells = new Int8Array(COLS * ROWS);
+    for (let c = 0; c < COLS; c++) for (let r = 0; r < ROWS; r++)
+      this.cells[r * COLS + c] = (c < COLS / 2 ? 0 : 1) + (r < ROWS / 2 ? 0 : 2);
+  }
+  rand(a, b) { return a + (b - a) * this.r(); }
+  emit(type, d = {}) { this.events.push({ type, frame: this.frame, ...d }); }
+  alive() { return this.warriors.filter((w) => w.alive); }
+
+  paint(x, y, rad, team, test) {
+    const c0 = Math.floor((x - rad - ARENA.x) / CELL), c1 = Math.floor((x + rad - ARENA.x) / CELL);
+    const r0 = Math.floor((y - rad - ARENA.y) / CELL), r1 = Math.floor((y + rad - ARENA.y) / CELL);
+    for (let r = Math.max(0, r0); r <= Math.min(ROWS - 1, r1); r++)
+      for (let c = Math.max(0, c0); c <= Math.min(COLS - 1, c1); c++) {
+        const cx = ARENA.x + (c + 0.5) * CELL - x, cy = ARENA.y + (r + 0.5) * CELL - y;
+        if (cx * cx + cy * cy <= rad * rad && (!test || test(cx, cy))) this.cells[r * COLS + c] = team;
+      }
+  }
+
+  step() {
+    this.events = [];
+    this.frame++;
+    if (this.over !== null) this.overFrames++;
+    if (this.freeze > 0) { this.freeze--; return; }
+    let ts = 1;
+    if (this.slow > 0) { this.slow--; ts = 0.3; }
+    const dt = ts / FPS;
+    this.t += dt;
+    // a ordem muda a cada frame para nenhuma cor levar vantagem por agir primeiro
+    const o0 = Math.floor(this.r() * 4), dir = this.r() < 0.5 ? 1 : 3;
+    for (let k = 0; k < 4; k++) { const w = this.warriors[(o0 + k * dir) % 4]; if (w.alive) this.warrior(w, dt); }
+    for (let k = 0; k < 4; k++) this.squire(this.squires[(o0 + k * dir) % 4], dt);
+    this.separate();
+    this.spawns(dt);
+    for (const v of this.waves) {
+      v.r += 1500 * dt;
+      this.paint(v.x, v.y, v.r, v.to, (cx, cy) => {
+        const c = Math.floor((v.x + cx - ARENA.x) / CELL), r = Math.floor((v.y + cy - ARENA.y) / CELL);
+        return this.cells[r * COLS + c] === v.from;
+      });
+    }
+    this.waves = this.waves.filter((v) => v.r < 1700);
+  }
+
+  pickTarget(w) {
+    let best = null, bs = 1e9;
+    for (const o of this.alive()) {
+      if (o === w) continue;
+      const busy = this.alive().filter((e) => e !== w && e !== o && e.target === o).length;
+      const s = dist(w, o) + o.hp * 0.2 + this.r() * 300 + busy * 520 - (o.target === w ? 260 : 0);
+      if (s < bs) { bs = s; best = o; }
+    }
+    w.target = best; w.retarget = this.rand(1.8, 3.6);
+  }
+
+  setState(w, s) { w.state = s; w.st = 0; }
+
+  warrior(w, dt) {
+    const R = RULES;
+    w.st += dt; w.cd -= dt; w.chargeCd -= dt; w.retarget -= dt;
+    w.hurt = Math.max(0, w.hurt - dt * 5);
+    w.big = Math.max(0, w.big - dt); w.fury = Math.max(0, w.fury - dt);
+    const quick = w.fury > 0 ? 1.55 : 1;
+    if (this.over !== null) { w.vx *= 0.9; w.vy *= 0.9; w.state = 'win'; this.move(w, dt); return; }
+    if (!w.target || !w.target.alive || (w.retarget <= 0 && w.state === 'run')) this.pickTarget(w);
+    const o = w.target; if (!o) return;
+    const d = gap(w, o), a = Math.atan2(o.y - w.y, o.x - w.x);
+    const reach = w.big > 0 ? R.bigReach : R.reach;
+    if (w.state !== 'swing' && w.state !== 'recover' && w.state !== 'retreat') {
+      w.aim = a;
+      if (Math.abs(Math.cos(a)) > 0.15) w.face = Math.cos(a) > 0 ? 1 : -1;
+    }
+    let ax = 0, ay = 0, sp = R.speed * quick;
+    // reação ao golpe do inimigo: levanta o escudo
+    if (w.blockDelay > 0) {
+      w.blockDelay -= dt;
+      if (w.blockDelay <= 0 && (w.state === 'run' || w.state === 'charge')) { this.setState(w, 'block'); w.blockFor = 0.42; }
+    }
+    switch (w.state) {
+      case 'run':
+        if (d > 280 && w.chargeCd <= 0) { this.setState(w, 'charge'); this.emit('charge', { x: w.x, y: w.y, team: w.team }); break; }
+        if (d < reach * 0.85) {
+          if (w.cd <= 0) { this.startAttack(w, o); break; }
+          // respirando entre golpes: guarda alta, rodeando o rival
+          ax = -Math.sin(a) * w.strafe - Math.cos(a) * 0.35; ay = Math.cos(a) * w.strafe - Math.sin(a) * 0.35; sp *= 0.6;
+        } else { ax = Math.cos(a); ay = Math.sin(a); }
+        break;
+      case 'charge':
+        ax = Math.cos(a); ay = Math.sin(a); sp = R.chargeSpeed;
+        if (d < reach * 0.95) { w.chargeCd = this.rand(1.6, 3); this.startAttack(w, o, true); }
+        else if (w.st > 0.75) { w.chargeCd = this.rand(1.2, 2.4); this.setState(w, 'run'); }
+        break;
+      case 'windup':
+        if (w.st > (R.windup * (w.charged ? 0.6 : 1)) / quick) {
+          this.setState(w, 'swing'); w.didHit = false;
+          w.vx += Math.cos(w.aim) * 420; w.vy += Math.sin(w.aim) * 420;
+          this.emit('swing', { x: w.x, y: w.y, team: w.team, big: w.big > 0 });
+        }
+        break;
+      case 'swing':
+        if (!w.didHit && w.st > 0.07) { w.didHit = true; this.resolveHit(w, reach); }
+        if (w.state === 'swing' && w.st > R.swing) { this.setState(w, 'recover'); w.recoverFor = R.recover / quick; }
+        break;
+      case 'recover':
+        if (w.st > w.recoverFor) { this.setState(w, 'run'); w.cd = this.rand(...R.cooldown) / quick; if (this.r() < 0.4) w.strafe *= -1; if (this.r() < R.retreatChance) this.retreat(w); }
+        break;
+      case 'retreat': { // abre distância para investir de novo
+        const dx = w.rx - w.x, dy = w.ry - w.y, k = Math.hypot(dx, dy) || 1; ax = dx / k; ay = dy / k; sp *= 1.35;
+        if (Math.abs(dx) > 30) w.face = dx > 0 ? 1 : -1; w.aim = Math.atan2(dy, dx);
+        if (k < 50 || w.st > 1.25) { w.chargeCd = 0; w.cd = 0; this.setState(w, 'run'); }
+        break; }
+      case 'block':
+        ax = Math.cos(a) * 0.3; ay = Math.sin(a) * 0.3;
+        if (w.st > w.blockFor) this.setState(w, 'run');
+        break;
+      case 'stun':
+        if (w.st > w.stunFor) { this.setState(w, 'run'); if (this.r() < R.retreatChance * 0.6) this.retreat(w); }
+        break;
+    }
+    const steer = w.state === 'charge' ? 14 : 9;
+    if (['run', 'charge', 'block', 'retreat'].includes(w.state)) {
+      w.vx += (ax * sp - w.vx) * Math.min(1, steer * dt); w.vy += (ay * sp - w.vy) * Math.min(1, steer * dt);
+    } else { const f = Math.exp(-5.5 * dt); w.vx *= f; w.vy *= f; }
+    this.move(w, dt);
+    this.paint(w.x, w.y, 62, w.team);
+  }
+
+  retreat(w) {
+    const { x, y, w: aw, h } = ARENA; let bs = -1;
+    for (let i = 0; i < 6; i++) { // procura o espaço mais vazio da arena
+      const px = x + aw * this.rand(0.12, 0.88), py = y + h * this.rand(0.16, 0.92);
+      const s = Math.min(...this.alive().filter((o) => o !== w).map((o) => Math.hypot(o.x - px, o.y - py))) - Math.hypot(px - w.x, py - w.y) * 0.35;
+      if (s > bs || i === 0) { bs = s; w.rx = px; w.ry = py; }
+    }
+    this.setState(w, 'retreat');
+  }
+
+  startAttack(w, o, charged = false) {
+    this.setState(w, 'windup'); w.charged = charged;
+    for (const e of this.alive()) {
+      if (e === w || dist(e, w) > 260 || e.target !== w && e !== o) continue;
+      if (this.r() < RULES.blockChance) e.blockDelay = this.rand(0.03, 0.12);
+    }
+  }
+
+  resolveHit(w, reach) {
+    this.paint(w.x, w.y, reach + 30, w.team, (cx, cy) => angDiff(Math.atan2(cy, cx), w.aim) < 1.0);
+    for (const o of this.alive()) {
+      if (o === w || !w.alive) continue;
+      const d = gap(w, o), a = Math.atan2(o.y - w.y, o.x - w.x);
+      if (d > reach + 25 || angDiff(a, w.aim) > 1.05) continue;
+      const mx = w.x + Math.cos(a) * d * 0.6, my = w.y + Math.sin(a) * d * 0.6 - 30;
+      const push = (e, ang, f) => { e.vx += Math.cos(ang) * f; e.vy += Math.sin(ang) * f; };
+      if (o.shield > 0) { // escudo reforçado: bloqueia de qualquer lado e arremessa quem bateu
+        o.shield--; push(w, a + Math.PI, 1050); this.setState(w, 'stun'); w.stunFor = 0.5;
+        this.setState(o, 'block'); o.blockFor = 0.15; o.cd = 0; o.target = w;
+        this.emit('superblock', { x: mx, y: my, team: o.team }); this.freeze = 4; continue;
+      }
+      const facing = angDiff(o.aim, a + Math.PI) < 1.3;
+      if (facing && (o.state === 'swing' || (o.state === 'windup' && o.st > 0.12)) && o.target === w) {
+        push(w, a + Math.PI, 620); push(o, a, 620); // arma contra arma
+        for (const e of [w, o]) { this.setState(e, 'recover'); e.recoverFor = 0.3; e.didHit = true; }
+        this.emit('clash', { x: mx, y: my, team: w.team }); this.freeze = 4; continue;
+      }
+      if (facing && o.state === 'block') {
+        push(w, a + Math.PI, 420); push(o, a, 330);
+        this.setState(w, 'recover'); w.recoverFor = 0.5; o.cd = 0; o.target = w; this.setState(o, 'run');
+        this.emit('block', { x: mx, y: my, team: o.team }); this.freeze = 3; continue;
+      }
+      const crit = this.r() < RULES.critChance || (w.charged && this.r() < 0.25);
+      let dmg = this.rand(...RULES.damage) * (crit ? RULES.critMult : 1) * (w.big > 0 ? RULES.bigDamage : 1);
+      dmg *= 1 + Math.max(0, this.t - RULES.suddenDeath) * 0.05;
+      dmg = Math.round(dmg);
+      o.hp -= dmg; o.hurt = 1; push(o, a, crit || w.big > 0 ? 1000 : 680);
+      this.setState(o, 'stun'); o.stunFor = crit ? 0.36 : 0.24; o.blockDelay = 0;
+      if (this.r() < 0.6) { o.target = w; o.retarget = 2; }
+      this.emit('hit', { x: mx, y: my, tx: o.x, ty: o.y, team: w.team, victim: o.team, dmg, crit, a });
+      this.freeze = crit ? 6 : 3;
+      if (o.hp <= 0) this.kill(o, w);
+    }
+    for (const s of this.squires) {
+      if (s.team === w.team || !s.alive || s.down > 0 || s.safe > 0) continue;
+      const a = Math.atan2(s.y - w.y, s.x - w.x);
+      if (dist(w, s) < reach && angDiff(a, w.aim) < 0.95) this.knock(s, a, 1.8, 800);
+    }
+  }
+
+  kill(o, w) {
+    o.hp = 0; o.alive = false; o.state = 'dead';
+    this.waves.push({ x: o.x, y: o.y, r: 0, from: o.team, to: w.team });
+    const sq = this.squires[o.team]; this.drop(sq); sq.alive = false;
+    this.emit('death', { x: o.x, y: o.y, team: o.team, by: w.team });
+    this.freeze = 10; this.slow = 45;
+    if (this.alive().length === 1) {
+      this.over = w.team; this.slow = 80;
+      for (const s of this.squires) this.drop(s);
+      this.flag = this.item = null;
+      this.emit('win', { x: w.x, y: w.y, team: w.team });
+    }
+  }
+
+  knock(s, a, time, force) {
+    this.drop(s); s.down = time; s.safe = time + 0.8;
+    s.vx += Math.cos(a) * force; s.vy += Math.sin(a) * force;
+    this.emit('knock', { x: s.x, y: s.y, team: s.team });
+  }
+  drop(s) {
+    if (!s.carry) return;
+    s.carry.by = null; s.carry.x = s.x; s.carry.y = s.y; s.carry.lock = 0.35; s.carry = null;
+  }
+
+  squire(s, dt) {
+    const lord = this.warriors[s.team], R = RULES;
+    s.safe -= dt;
+    if (!s.alive) { // o guerreiro caiu: o escudeiro foge da arena
+      const ex = s.x < W / 2 ? -1 : 1; s.face = ex; s.vx = ex * 480; s.vy *= 0.9;
+      s.x += s.vx * dt; s.y += s.vy * dt; s.walk += dt * 14;
+      if (s.x < ARENA.x + 20 || s.x > ARENA.x + ARENA.w - 20) s.fade = Math.max(0, s.fade - dt * 5);
+      return;
+    }
+    if (s.down > 0) { s.down -= dt; s.vx *= Math.exp(-5 * dt); s.vy *= Math.exp(-5 * dt); this.move(s, dt); return; }
+    let gx = lord.x - lord.face * 95, gy = lord.y + 45, sp = R.squireSpeed, slack = 25;
+    if (this.over !== null) { /* fica junto do vencedor */ }
+    else if (s.carry) {
+      gx = lord.x; gy = lord.y; sp = R.squireCarrySpeed; slack = 0;
+      if (dist(s, lord) < 72) { this.deliver(s, lord); return; }
+    } else {
+      let best = 1e9;
+      for (const it of [this.flag, this.item]) {
+        if (!it) continue;
+        if (it.by && it.by.team === s.team) continue;
+        const px = it.by ? it.by.x : it.x, py = it.by ? it.by.y : it.y;
+        const need = it.kind === 'flag' ? (lord.hp / R.hp) * 260 : 160;
+        const c = Math.hypot(px - s.x, py - s.y) + need + (it.by ? 120 : 0);
+        if (c < best) { best = c; gx = px; gy = py; slack = 0; s.want = it; }
+      }
+      const it = best < 1e9 ? s.want : null;
+      if (it && !it.by && it.lock <= 0 && Math.hypot(it.x - s.x, it.y - s.y) < 44) {
+        it.by = s; s.carry = it; this.emit('grab', { x: s.x, y: s.y, team: s.team, kind: it.kind });
+      } else if (it && it.by && it.by.safe <= 0 && dist(s, it.by) < 60) { // rasteira em quem carrega
+        const v = it.by; this.knock(v, Math.atan2(v.y - s.y, v.x - s.x), 1.1, 420);
+      }
+    }
+    let dx = gx - s.x, dy = gy - s.y; const d = Math.hypot(dx, dy) || 1;
+    if (d < slack) { dx = dy = 0; } else { dx /= d; dy /= d; }
+    if (this.over === null) for (const w of this.alive()) { // desvia dos guerreiros inimigos
+      if (w.team === s.team) continue;
+      const wd = dist(w, s); if (wd < 190) { const k = (1 - wd / 190) * 1.7; dx += ((s.x - w.x) / wd) * k; dy += ((s.y - w.y) / wd) * k; }
+    }
+    s.vx += (dx * sp - s.vx) * Math.min(1, 9 * dt); s.vy += (dy * sp - s.vy) * Math.min(1, 9 * dt);
+    if (Math.abs(s.vx) > 40) s.face = s.vx > 0 ? 1 : -1;
+    this.move(s, dt);
+  }
+
+  deliver(s, w) {
+    const it = s.carry; s.carry = null;
+    if (it.kind === 'flag') {
+      const heal = Math.min(RULES.flagHeal, RULES.hp - w.hp); w.hp += heal;
+      this.flag = null; this.flagT = RULES.flagEvery;
+      this.emit('flag', { x: w.x, y: w.y, team: w.team, heal: Math.round(heal) });
+    } else {
+      if (it.kind === 'weapon') w.big = RULES.bigWeaponTime;
+      if (it.kind === 'shield') w.shield = RULES.shieldBlocks;
+      if (it.kind === 'fury') w.fury = RULES.furyTime;
+      this.item = null; this.itemT = RULES.itemEvery;
+      this.emit('buff', { x: w.x, y: w.y, team: w.team, kind: it.kind });
+    }
+  }
+
+  spawnPoint(center) {
+    const { x, y, w, h } = ARENA; let best, bs = -1;
+    for (let i = 0; i < 8; i++) { // o mais longe possível dos guerreiros
+      const p = center ? { x: x + w * this.rand(0.3, 0.7), y: y + h * this.rand(0.32, 0.68) } : { x: x + w * this.rand(0.12, 0.88), y: y + h * this.rand(0.14, 0.9) };
+      const s = Math.min(...this.alive().map((o) => dist(o, p))); if (s > bs) { bs = s; best = p; }
+    }
+    return best;
+  }
+  spawns(dt) {
+    for (const it of [this.flag, this.item]) if (it) { it.lock -= dt; it.age += dt; if (it.by) { it.x = it.by.x; it.y = it.by.y; } }
+    if (this.over !== null) return;
+    if (!this.flag && (this.flagT -= dt) <= 0) {
+      this.flag = { kind: 'flag', ...this.spawnPoint(true), by: null, lock: 0.3, age: 0 };
+      this.emit('spawn', { x: this.flag.x, y: this.flag.y, kind: 'flag' });
+    }
+    if (!this.item && (this.itemT -= dt) <= 0) {
+      if (!this.bag.length) { this.bag = ['weapon', 'shield', 'fury']; for (let i = 2; i > 0; i--) { const j = Math.floor(this.r() * (i + 1)); [this.bag[i], this.bag[j]] = [this.bag[j], this.bag[i]]; } }
+      this.item = { kind: this.bag.pop(), ...this.spawnPoint(false), by: null, lock: 0.3, age: 0 };
+      this.emit('spawn', { x: this.item.x, y: this.item.y, kind: this.item.kind });
+    }
+  }
+
+  move(e, dt) {
+    e.x += e.vx * dt; e.y += e.vy * dt; e.walk += Math.hypot(e.vx, e.vy) * dt * 0.034;
+    const m = e.radius, { x, y, w, h } = ARENA;
+    const top = e.kind === 'warrior' ? 105 : 60;
+    if (e.x < x + m) { e.x = x + m; e.vx = Math.abs(e.vx) * 0.4; } if (e.x > x + w - m) { e.x = x + w - m; e.vx = -Math.abs(e.vx) * 0.4; }
+    e.y = clamp(e.y, y + top, y + h - 14);
+  }
+  separate() {
+    const L = this.alive();
+    for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
+      const a = L[i], b = L[j], d = gap(a, b) || 1, min = 112;
+      if (d < min) { const k = (min - d) / 2 / d, dx = (b.x - a.x) * k, dy = (b.y - a.y) * k; a.x -= dx; a.y -= dy; b.x += dx; b.y += dy; this.move(a, 0); this.move(b, 0); }
+    }
+    const S = this.squires.filter((s) => s.alive);
+    for (let i = 0; i < S.length; i++) for (let j = i + 1; j < S.length; j++) {
+      const a = S[i], b = S[j], d = dist(a, b) || 1;
+      if (d < 50) { const k = (50 - d) / 2 / d, dx = (b.x - a.x) * k, dy = (b.y - a.y) * k; a.x -= dx; a.y -= dy; b.x += dx; b.y += dy; this.move(a, 0); this.move(b, 0); }
+    }
+  }
+}
