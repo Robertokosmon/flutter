@@ -6,23 +6,25 @@ import { avaliar, criar, roteiro, CORES } from './luta.js';
 import { cartao, apagar } from './placar.js';
 export const DE_DOIS = ['duplas', 'magos', 'masmorra', 'guerra']; // só os modos de duas cores têm rounds
 const CARTAO = { primeiro: 3, outros: 2.2, decisivo: 2.7 }; // segundos do cartão antes de cada round
+const PERDEDOR = { 3: [0, 1, 1], 5: [0, 1, 1, 2, 2, 2] }; // quantos rounds o perdedor ganha: em 3, um terço acaba em 2 a 0; em 5, um sexto em 3 a 0 e um terço em 3 a 1
 
 // receita: { modo, n, par: [esquerda, direita], seeds, fala }. A mesma receita dá sempre o mesmo vídeo.
 export function montar({ modo, n, par, seeds, fala }) {
   const placar = [0, 0], rounds = []; let ini = 0;
-  seeds.forEach((seed, vez) => {
-    const final = vez === seeds.length - 1, serie = { par, n, vez, placar: [...placar], final, fala, modo }, R = roteiro(seed, modo, serie), card = Math.round(FPS * (vez === 0 ? CARTAO.primeiro : final ? CARTAO.decisivo : CARTAO.outros));
+  seeds.forEach((seed, vez) => { // decide e quase (quem está a um round do título) vêm só do placar: o cartão não entrega que a série vai acabar
+    const final = vez === seeds.length - 1, m = (n + 1) / 2, decide = placar.every((q) => q === m - 1), quase = decide ? -1 : placar.indexOf(m - 1), serie = { par, n, vez, placar: [...placar], final, decide, quase, fala, modo }, R = roteiro(seed, modo, serie), card = Math.round(FPS * (vez === 0 ? CARTAO.primeiro : decide ? CARTAO.decisivo : CARTAO.outros));
     placar[par.indexOf(R.vencedor)]++; rounds.push({ seed, serie, roteiro: R, card, ini, total: card + R.total }); ini += card + R.total;
   });
   return { modo, n, par, seeds, fala, seed: seeds[0], dupla: par, rounds, placar, total: ini, vencedor: rounds.at(-1).roteiro.vencedor };
 }
 export const avulsa = (seed, modo) => { const R = roteiro(seed, modo); return { ...R, rounds: [{ seed, serie: null, roteiro: R, card: 0, ini: 0, total: R.total }] }; }; // a luta única, em pé
 
-// Sorteia as cores e simula lutas até ter boas vitórias para os dois lados. A série vai sempre até o último round, que decide.
-export async function sortearSerie(vencedor, modo, n, antes = null, ms = n * (modo === 'guerra' ? 1000 : 600)) {
+// Sorteia as cores e simula lutas até ter boas vitórias para os dois lados. A série acaba quando um lado chega à maioria: pode ser 2 a 0 ou 2 a 1, 3 a 0, 3 a 1 ou 3 a 2.
+export async function sortearSerie(vencedor, modo, n, antes = null, ms = n * (modo === 'guerra' ? 1000 : 600), perde = null) {
   const um = (L) => L[Math.floor(Math.random() * L.length)], velha = antes?.dupla ?? []; let v, p;
   do { v = vencedor ?? Math.floor(Math.random() * 4); p = um([0, 1, 2, 3].filter((c) => c !== v)); } while (velha.includes(v) && velha.includes(p)); // nunca a mesma dupla de cores duas vezes seguidas
-  const par = Math.random() < 0.5 ? [v, p] : [p, v], boas = { [CORES[v]]: [], [CORES[p]]: [] }, quer = { [CORES[v]]: (n + 1) / 2, [CORES[p]]: (n - 1) / 2 }, falta = () => Object.keys(quer).some((c) => boas[c].length < quer[c]), t0 = performance.now();
+  const par = Math.random() < 0.5 ? [v, p] : [p, v], boas = { [CORES[v]]: [], [CORES[p]]: [] }, quer = { [CORES[v]]: (n + 1) / 2, [CORES[p]]: perde ?? um(PERDEDOR[n]) }, t0 = performance.now(), total = quer[CORES[v]] + quer[CORES[p]], poucas = (c) => modo === 'guerra' && quer[c] > 0 && performance.now() - t0 < ms * 3 && new Set(boas[c].map((l) => l.formacao)).size < total, falta = () => Object.keys(quer).some((c) => boas[c].length < quer[c] || poucas(c)); // no 100 contra 100, insiste até ter formações diferentes para todos os rounds
+ 
   for (let k = 1; k < 3000 && (falta() || performance.now() - t0 < ms); k++) { const l = avaliar(1 + Math.floor(Math.random() * 1e9), modo, par); if (l) boas[l.vence].push(l); if (modo === 'guerra' || k % 3 === 0) await new Promise((r) => setTimeout(r)); }
   const usadas = new Set(), tira = (c) => { const L = boas[CORES[c]].sort((a, b) => b.nota - a.nota), i = Math.max(0, L.findIndex((l) => !l.formacao || !usadas.has(l.formacao))), [l] = L.splice(i, 1); usadas.add(l.formacao); return l.seed; }; // no 100 contra 100, cada round tem outra formação
   const ultimo = tira(v), resto = [...Array(quer[CORES[v]] - 1).fill(v), ...Array(quer[CORES[p]]).fill(p)].map(tira); for (let i = resto.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [resto[i], resto[j]] = [resto[j], resto[i]]; }

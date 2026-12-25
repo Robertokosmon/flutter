@@ -200,7 +200,7 @@ export async function comporSerie(luta, fps, musica, trilhaDe, saida, aviso = ()
 }
 function vinheta(o, a, dura, S, ef) {
   const b = ef ? gravados(ef) : banco(), G = b.novos, N = o[0].length, um = (s) => (Array.isArray(s) ? s[S.vez % s.length] : s), put = (t, s, g) => { s = um(s); const i0 = a + Math.floor(t * SR); for (let i = 0, n = Math.min(s.length, N - i0); i < n; i++) { o[0][i0 + i] += s[i] * g; o[1][i0 + i] += s[i] * g; } };
-  put(0, b.charge, 0.4); put(0.36, b.clash, 0.55); put(0.36, b.d1, 0.55); put(0.5, b.gongo, 0.5); if (S.final && G) put(0.9, G.torcida[0], 0.45); if (S.final || S.vez === 0) put(dura - 0.62, b.carga, 0.45);
+  put(0, b.charge, 0.4); put(0.36, b.clash, 0.55); put(0.36, b.d1, 0.55); put(0.5, b.gongo, 0.5); if (S.decide && G) put(0.9, G.torcida[0], 0.45); if (S.decide || S.quase >= 0 || S.vez === 0) put(dura - 0.62, b.carga, 0.45);
 }
 export function mixar({ fx, mu }, musica) { // com a orquestra tocando, os golpes ficam um degrau abaixo dela
   const N = fx[0].length, f = Math.floor(0.35 * SR); let m = 1e-9;

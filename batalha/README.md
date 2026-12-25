@@ -1,6 +1,6 @@
 # Batalha medieval (vídeos em pé e deitados)
 
-Página para assistir e gravar batalhas: quatro guerreiros lutam até sobrar um, e cada um tem um escudeiro que busca a bandeira (vida) e os itens. O vídeo sai em MP4 com som, gerado no próprio navegador: 1080x1920 com uma luta, ou 1920x1080 com 3 ou 5 rounds entre as mesmas duas cores.
+Página para assistir e gravar batalhas: quatro guerreiros lutam até sobrar um, e cada um tem um escudeiro que busca a bandeira (vida) e os itens. O vídeo sai em MP4 com som, gerado no próprio navegador: 1080x1920 com uma luta, ou 1920x1080 com uma melhor de 3 ou de 5 rounds entre as mesmas duas cores.
 
 Para rodar no computador, sirva a pasta (`npx serve .`) e abra no Chrome. Abrir o `index.html` direto não funciona, por causa dos módulos.
 
@@ -18,7 +18,7 @@ Para rodar no computador, sirva a pasta (`npx serve .`) e abra no Chrome. Abrir 
 - `papo.js`: os balõezinhos durante a luta (frases em `FALAS` e `PARES`; tamanho em `BALAO`, no `draw.js`); não mudam o resultado.
 - `festa.js`: o fim da luta, com as moedas, o baú e o beijo da princesa, uma para cada campeão vivo nas duplas (tempos em `FESTA`).
 - `musica/`: as seis músicas, os gritos e os efeitos. `efeitos.py` corta, equaliza e junta num arquivo só os sons gerados no ElevenLabs. `compor.py` tem os instrumentos, a mesa de som e a primeira; `temas.py` tem as outras cinco e grava tudo. Para somar uma, é só descrever em `TEMAS` e pôr o nome em `MUSICAS` (`som.js`). Origem e licenças em `musica/LICENCAS.md`.
-- `serie.js` e `placar.js`: o vídeo deitado. `sortearSerie` escolhe os rounds (o último sempre decide), `Filme` toca tudo em sequência, `CARTAO` tem o tempo dos cartões e `placar.js` desenha os cartões e os rounds vencidos. O tamanho do quadro e da arena muda em `formato()`, no `sim.js`. Em `app.js`, `TETO` limita o tamanho do arquivo, porque o aplicativo do Claude no Android não salva mais de 200 MB.
+- `serie.js` e `placar.js`: o vídeo deitado. `sortearSerie` escolhe os rounds e quando a série acaba (as chances de 2 a 0, 3 a 1 etc. ficam em `PERDEDOR`), `Filme` toca tudo em sequência, `CARTAO` tem o tempo dos cartões e `placar.js` desenha os cartões e os rounds vencidos. O tamanho do quadro e da arena muda em `formato()`, no `sim.js`. Em `app.js`, `TETO` limita o tamanho do arquivo, porque o aplicativo do Claude no Android não salva mais de 200 MB.
 - `luta.js`: sorteio e nota das lutas. `app.js`: a tela e a gravação.
 - `node buscar.mjs 2000 arena` (ou `demonios`, `masmorra`, `guerra`, `duplas`, `magos`): confere o equilíbrio entre as cores.
 - `node abertura.test.mjs` e `node serie.test.mjs`: conferem as regras das lutas e das séries.

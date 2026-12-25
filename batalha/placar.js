@@ -24,8 +24,8 @@ export function cartao(v, S, t, dura) { // os escudos se chocam, o round aparece
   S.par.forEach((c, i) => { const d = i ? 1 : -1, x = meio + d * (u < 0 ? lerp(1250, 300, (t / bate) ** 2) : lerp(300, 560, ease(u / 0.4))), T = COR(v, c); v.halo(x, 560, 420, T.c, 0.75 * sai); escudo(v, c, x, 560, 4.3, u < 0 ? 0 : d * 0.1 * Math.exp(-u * 6)); if (u > 0.1) { g.save(); g.globalAlpha = sai * clamp((u - 0.1) * 6); v.label(T.name, x, 830, 96, T.c); g.restore(); } });
   if (u > 0) {
     const k = back(u / 0.25); g.save(); g.translate(meio, 560); g.scale(k, k); v.label(primeiro ? 'x' : `${S.placar[0]} a ${S.placar[1]}`, 0, 0, primeiro ? 190 : 170, '#fff'); g.restore();
-    const z = back((u - 0.12) / 0.25); if (u > 0.12) { g.save(); g.translate(meio, 215); g.scale(z, z); v.label(S.final ? 'Round decisivo' : `Round ${S.vez + 1}`, 0, 0, 180, S.final ? OURO : '#fff'); g.restore(); }
-    if (primeiro) v.label(TITULO[S.modo], meio, 70, 66, '#ff8a94'); if (u > 0.3) { g.globalAlpha = sai * clamp((u - 0.3) * 6); v.label(primeiro ? `Escolha sua cor! Melhor de ${S.n}` : S.final ? 'Quem vencer leva tudo!' : `Melhor de ${S.n}: ganha quem vencer ${(S.n + 1) / 2}`, meio, 975, 72, primeiro || S.final ? '#fff' : '#cfc7dc'); }
+    const z = back((u - 0.12) / 0.25); if (u > 0.12) { g.save(); g.translate(meio, 215); g.scale(z, z); v.label(S.decide ? 'Round decisivo' : `Round ${S.vez + 1}`, 0, 0, 180, S.decide ? OURO : '#fff'); g.restore(); }
+    if (primeiro) v.label(TITULO[S.modo], meio, 70, 66, '#ff8a94'); if (u > 0.3) { g.globalAlpha = sai * clamp((u - 0.3) * 6); v.label(primeiro ? `Escolha sua cor! Melhor de ${S.n}` : S.decide ? 'Quem vencer leva tudo!' : S.quase >= 0 ? `Se o ${COR(v, S.par[S.quase]).name} vencer, acabou!` : `Melhor de ${S.n}: ganha quem vencer ${(S.n + 1) / 2}`, meio, 975, 72, S.quase >= 0 ? COR(v, S.par[S.quase]).c : primeiro || S.decide ? '#fff' : '#cfc7dc'); }
   }
   g.restore();
 }

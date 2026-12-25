@@ -34,7 +34,7 @@ const musicas = (n) => { const e = proxima(); return Array.from({ length: n }, (
 async function preparaSom() { // só compõe quando precisa. Devolve false se a pessoa trocou de luta no meio
   const l = luta, M = l.musicas, comMusica = escolhida() !== 'nenhuma'; if (l.n) { // a série é montada round a round, direto no som final, para caber na memória do celular
     if (buffer) return true; const b = new AudioBuffer({ length: Math.floor((l.total / FPS) * SR), numberOfChannels: 2, sampleRate: SR }), vale = () => l === luta && M === l.musicas && comMusica === (escolhida() !== 'nenhuma');
-    const ok = await comporSerie(l, FPS, comMusica, (i) => carregarTrilha(M[i]), [b.getChannelData(0), b.getChannelData(1)], async (i) => { if (!vale()) return false; estado(`Afinando a orquestra: round ${i + 1} de ${l.n}…`); await pausa(20); return vale(); }); if (ok) buffer = b; return ok; }
+    const ok = await comporSerie(l, FPS, comMusica, (i) => carregarTrilha(M[i]), [b.getChannelData(0), b.getChannelData(1)], async (i) => { if (!vale()) return false; estado(`Afinando a orquestra: round ${i + 1} de ${l.rounds.length}…`); await pausa(20); return vale(); }); if (ok) buffer = b; return ok; }
   if (!som) { const m = M[0], t = await carregarTrilha(m); if (l === luta && M === l.musicas) som ??= compor(l, FPS, t); else return preparaSom(); }
   mix ??= mixar(som, escolhida() !== 'nenhuma');
   if (!buffer) { buffer = new AudioBuffer({ length: mix[0].length, numberOfChannels: 2, sampleRate: SR }); mix.forEach((c, i) => buffer.copyToChannel(c, i)); }
@@ -61,9 +61,9 @@ function abrir(receita) { // { seed, modo, musicas } ou uma série: { modo, n, p
 }
 async function nova() {
   if (ocupado) return; pausar(); ocupado = 'sorteio'; botoes(); const n = rodadas(); if (n && !DE_DOIS.includes(tipo())) $('t-duplas').checked = true;
-  estado(n ? `Sorteando ${n} lutas boas com as mesmas duas cores…` : 'Sorteando uma luta boa…'); await pausa(30);
+  estado(n ? `Sorteando uma melhor de ${n} com as mesmas duas cores…` : 'Sorteando uma luta boa…'); await pausa(30);
   const v = document.querySelector('input[name=vence]:checked').value, vence = v === '' ? null : +v, antes = luta, modo = tipo(); let pronto = false;
-  try { formato(!!n); const s = n ? await sortearSerie(vence, modo, n, antes) : { modo, seed: await sortear(vence, modo, antes.n ? null : antes) }; abrir({ ...s, musicas: musicas(n || 1) }); historico.push(antes.receita); pronto = true; estado(n ? `Série nova pronta: ${n} rounds, ${mmss(luta.total / FPS)}. Aperte play.` : 'Luta nova pronta. Aperte play.'); } finally { if (!pronto) abrir(antes.receita); ocupado = false; botoes(); }
+  try { formato(!!n); const s = n ? await sortearSerie(vence, modo, n, antes) : { modo, seed: await sortear(vence, modo, antes.n ? null : antes) }; abrir({ ...s, musicas: musicas(s.seeds?.length ?? 1) }); historico.push(antes.receita); pronto = true; estado(n ? `Série nova pronta: melhor de ${n}, acaba em ${luta.rounds.length} rounds, ${mmss(luta.total / FPS)}. Aperte play.` : 'Luta nova pronta. Aperte play.'); } finally { if (!pronto) abrir(antes.receita); ocupado = false; botoes(); }
 }
 
 const script = (src) => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error('não carregou ' + src)); document.head.append(s); });
@@ -137,10 +137,10 @@ $('nova').onclick = nova; $('gravar').onclick = gravar;
 $('anterior').onclick = () => { const h = historico.pop(); abrir(h); estado('Voltou para a luta anterior.'); botoes(); };
 for (const e of document.querySelectorAll('input[name=vence], input[name=tipo]')) e.onchange = nova;
 for (const e of document.querySelectorAll('input[name=musica]')) e.onchange = () => { // a luta é a mesma, só muda a música
-  const t = tocando, m = escolhida(); pausar(); if (MUSICAS[m] && luta.musicas.some((x) => x !== m)) { luta.musicas = luta.musicas.map(() => m); som = null; carregarTrilha(m); } else if (!m && luta.n) luta.musicas = musicas(luta.n); luta.receita.musicas = luta.musicas; mix = buffer = video = null; guarda.gravar({ escolha: m, toca: luta.musicas[0], ...(luta.n && { serie: luta.receita }) }); legenda(); botoes(); if (t) tocar(); };
+  const t = tocando, m = escolhida(); pausar(); if (MUSICAS[m] && luta.musicas.some((x) => x !== m)) { luta.musicas = luta.musicas.map(() => m); som = null; carregarTrilha(m); } else if (!m && luta.n) luta.musicas = musicas(luta.rounds.length); luta.receita.musicas = luta.musicas; mix = buffer = video = null; guarda.gravar({ escolha: m, toca: luta.musicas[0], ...(luta.n && { serie: luta.receita }) }); legenda(); botoes(); if (t) tocar(); };
 $('fluido').onchange = () => { video = null; guarda.gravar({ fluido: $('fluido').checked }); botoes(); };
 document.addEventListener('visibilitychange', () => { if (document.hidden) pausar(); });
 await Promise.race([document.fonts.load('40px "Germania One"'), pausa(3000)]);
-const salva = Number.isInteger(cfg.seed) && cfg.seed > 0, S = cfg.serie, boa = S && [3, 5].includes(S.n) && DE_DOIS.includes(S.modo) && S.seeds?.length === S.n && S.seeds.every(Number.isInteger) && S.par?.length === 2 && S.musicas?.length === S.n && S.musicas.every((m) => MUSICAS[m]);
+const salva = Number.isInteger(cfg.seed) && cfg.seed > 0, S = cfg.serie, boa = S && [3, 5].includes(S.n) && DE_DOIS.includes(S.modo) && S.seeds?.length > S.n / 2 && S.seeds.length <= S.n && S.seeds.every(Number.isInteger) && S.par?.length === 2 && S.musicas?.length === S.seeds.length && S.musicas.every((m) => MUSICAS[m]);
 abrir(boa ? S : { seed: salva ? cfg.seed : 140, modo: salva && $('t-' + cfg.modo) ? cfg.modo : 'arena', musicas: [MUSICAS[cfg.toca] ? cfg.toca : 'sangue'] }); ocupado = false; botoes(); estado('Aperte play para assistir ou grave direto.');
 document.body.classList.add('pronto');
