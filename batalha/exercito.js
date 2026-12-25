@@ -9,7 +9,7 @@ export function arco(v, puxa = 0) { // de pé, ponta para a direita, centrado na
   if (puxa > 0) { g.strokeStyle = INK; g.lineWidth = 11; g.beginPath(); g.moveTo(-8 - puxa * 34, 0); g.lineTo(56, 0); g.stroke(); g.strokeStyle = '#f4f1ec'; g.lineWidth = 5; g.stroke(); v.path(STEEL, (g) => { g.moveTo(52, -10); g.lineTo(76, 0); g.lineTo(52, 10); }, 5); }
 }
 export function cajado(v, T, brilho = 0) {
-  v.path(WOOD, (g) => g.roundRect(-6, -78, 12, 150, 5)); v.path(GOLD, (g) => { g.moveTo(-20, -72); g.lineTo(20, -72); g.lineTo(12, -56); g.lineTo(-12, -56); }, 6); v.path(brilho ? '#ffb02a' : T.l, (g) => g.arc(0, -94, 21 + 7 * brilho, 0, TAU)); if (brilho) v.path('#fff3c0', (g) => g.arc(0, -94, 14, 0, TAU), 0);
+  v.path(WOOD, (g) => g.roundRect(-6, -78, 12, 150, 5)); v.path(GOLD, (g) => { g.moveTo(-20, -72); g.lineTo(20, -72); g.lineTo(12, -56); g.lineTo(-12, -56); }, 6); v.path(brilho ? v.magico?.[0] ?? '#ffb02a' : T.l, (g) => g.arc(0, -94, 21 + 7 * brilho, 0, TAU)); if (brilho) v.path(v.magico?.[1] ?? '#fff3c0', (g) => g.arc(0, -94, 14, 0, TAU), 0);
 }
 function base(v, T, run, longa) {
   const s = Math.sin(run), perna = (dx, k) => v.path('#2b2733', (g) => g.roundRect(dx - 13, -30 - Math.max(0, k) * 14, 26, 30, 8)); perna(-18, s); perna(18, -s);

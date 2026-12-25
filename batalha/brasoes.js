@@ -11,26 +11,26 @@ export function simbolo(v, team, lw = 5, aco = false) { // centrado em (0,0), un
   else v.path(aco ? '#fff' : '#fffbe6', lua, lw);
 }
 
-const COR = [['#ff7a1a', '#ffd23a'], ['#6fb4ff', '#ffffff'], ['#3fd06a', '#d8ffb8'], ['#ffc928', '#fffbe6']];
+export const COR = [['#ff7a1a', '#ffd23a'], ['#6fb4ff', '#ffffff'], ['#3fd06a', '#d8ffb8'], ['#ffc928', '#fffbe6']];
 export function aoEspecial(v, e, solta) { // recebe os eventos 'especial' e 'solta'
   v.golpes = (v.golpes ?? []).filter((x) => x.team !== e.team || x.solta); v.golpes.push({ ...e, solta, t: 0, dura: solta ? 0.95 : 0.8 });
-  const [a, b] = COR[e.team]; if (!solta) return;
+  const [a, b] = COR[v.id(e.team)]; if (!solta) return;
   v.shake = 30; v.flash = Math.max(v.flash, 0.35); v.rings.push({ x: e.x, y: e.y - 30, r: 30, v: 1050, a: 1, c: a, w: 22 }, { x: e.x, y: e.y - 30, r: 10, v: 760, a: 1, c: b, w: 12 });
   v.burst(e.x, e.y - 40, 34, a, 900, { s: 10, t: 0.7 }); v.burst(e.x, e.y - 40, 20, b, 700, { s: 6, t: 0.6 }); v.burst(e.x, e.y, 12, '#cfc4b5', 360, { s: 26, t: 0.8, g: -60, kind: 'dust' });
 }
 export function passar(v, dt) { if (!v.golpes) return; for (const x of v.golpes) x.t += dt; v.golpes = v.golpes.filter((x) => x.t < x.dura); v.escuro = clamp((v.escuro ?? 0) + (v.golpes.some((x) => !x.solta) ? 9 : -4) * dt); }
-export function noChao(v) { for (const x of v.golpes ?? []) if (x.solta) GOLPE[x.team](v, x); } // por baixo dos bonecos
+export function noChao(v) { for (const x of v.golpes ?? []) if (x.solta) GOLPE[v.id(x.team)](v, x); } // por baixo dos bonecos
 export function carregando(v, sim, area) { // a luta para e escurece: só quem vai soltar o golpe fica aceso
   const g = v.g; if (v.escuro > 0) { g.globalAlpha = 0.66 * v.escuro; g.fillStyle = '#07050c'; g.fillRect(area.x, area.y, area.w, area.h); g.globalAlpha = 1; }
   for (const x of v.golpes ?? []) {
-    const w = sim.herois?.find((h) => h.team === x.team) ?? sim.warriors[x.team], [a, b] = COR[x.team]; if (x.solta) { if (x.t < 0.7) nome(v, x, 1 - clamp((x.t - 0.5) * 5)); continue; } if (!w.alive) continue; const k = clamp(x.t / 0.5), cy = w.y - 60;
+    const w = sim.herois?.find((h) => h.team === x.team) ?? sim.warriors[x.team], [a, b] = COR[v.id(x.team)]; if (x.solta) { if (x.t < 0.7) nome(v, x, 1 - clamp((x.t - 0.5) * 5)); continue; } if (!w.alive) continue; const k = clamp(x.t / 0.5), cy = w.y - 60;
     v.halo(w.x, cy, 160 + 190 * k, a, 0.9); g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.5 * k; g.fillStyle = a; g.translate(w.x, cy);
     for (let i = 0; i < 10; i++) { const q = (i / 10) * TAU + v.f * 0.035; g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(q - 0.09) * 330 * k, Math.sin(q - 0.09) * 330 * k); g.lineTo(Math.cos(q + 0.09) * 330 * k, Math.sin(q + 0.09) * 330 * k); g.fill(); } g.restore();
     g.fillStyle = b; for (let i = 0; i < 14; i++) { const q = i * 2.4, r = 260 * (1 - ((x.t * 2.2 + i * 0.137) % 1)); g.beginPath(); g.arc(w.x + Math.cos(q) * r, cy + Math.sin(q) * r, 6, 0, TAU); g.fill(); }
-    if (w.esc) v.heroi(w, sim); else v.fighter(w, sim); g.save(); g.translate(w.x, w.y - 262); const s = 2.1 * back(x.t / 0.22); g.scale(s, s); simbolo(v, x.team, 4); g.restore(); nome(v, x, 1);
+    v.boneco(w, sim); g.save(); g.translate(w.x, w.y - (sim.magos ? 320 : 262)); const s = 2.1 * back(x.t / 0.22); g.scale(s, s); simbolo(v, v.id(x.team), 4); g.restore(); nome(v, x, 1);
   }
 }
-function nome(v, x, a) { const g = v.g, s = x.solta ? 1 : 0.7 + 0.3 * back(x.t / 0.2); g.save(); g.globalAlpha = a; g.translate(clamp(x.x, 290, 790), x.y - 385 < (v.banner ? 640 : 490) ? x.y + 95 : x.y - 385); g.scale(s, s); v.label(NOMES[x.team], 0, 0, 92, COR[x.team][1]); g.restore(); }
+function nome(v, x, a) { const g = v.g, s = x.solta ? 1 : 0.7 + 0.3 * back(x.t / 0.2); g.save(); g.globalAlpha = a; g.translate(clamp(x.x, 290, 790), x.y - 385 < (v.banner ? 640 : 490) ? x.y + 95 : x.y - 385); g.scale(s, s); v.label(NOMES[v.id(x.team)], 0, 0, 92, COR[v.id(x.team)][1]); g.restore(); }
 
 const GOLPE = [
   (v, x) => { // roda de labaredas que se abre

@@ -1,8 +1,8 @@
 // Confere que uma luta nova não repete a abertura da anterior e que os rivais trocam durante a luta: node abertura.test.mjs
-import assert from 'node:assert/strict'; import { criar, aberturaNova, sortear, roteiro, FINAL } from './luta.js'; import { MELHORIAS } from './masmorra.js'; import { CLASSES, FORMACOES } from './guerra.js'; import { ARENA } from './sim.js'; import { planejar } from './som.js'; import fs from 'node:fs';
+import assert from 'node:assert/strict'; import { criar, aberturaNova, sortear, roteiro, avaliar, CORES, FINAL } from './luta.js'; import { MELHORIAS } from './masmorra.js'; import { CLASSES, FORMACOES } from './guerra.js'; import { ARENA } from './sim.js'; import { planejar } from './som.js'; import fs from 'node:fs';
 import { fork } from 'node:child_process';
 const parte = process.argv[2], so = (l) => l.filter((m) => m === parte); // cada modo é testado num processo, todos ao mesmo tempo
-if (!parte) { const r = await Promise.all(['arena', 'demonios', 'masmorra', 'guerra'].map((m) => new Promise((ok) => fork(import.meta.filename, [m]).on('exit', ok)))); if (r.some(Boolean)) process.exit(1); console.log('tudo ok'); process.exit(0); }
+if (!parte) { const r = await Promise.all(['arena', 'demonios', 'masmorra', 'guerra', 'duplas', 'magos'].map((m) => new Promise((ok) => fork(import.meta.filename, [m]).on('exit', ok)))); if (r.some(Boolean)) process.exit(1); console.log('tudo ok'); process.exit(0); }
 if (parte === 'arena') {
 const n = 4000, par = Array.from({ length: 4 }, () => [0, 0, 0, 0]), perto = (v, p, m) => assert.ok(Math.abs(v / n - p) < 0.03, m), duplas = {};
 for (let i = 1; i <= n; i++) {
@@ -31,26 +31,37 @@ for (let i = 1; i <= 60; i++) { // antes da guerra: herói, grito, herói, grito
 }
 { const g = roteiro(5, 'guerra'); for (let i = 1; i < 40; i++) if (aberturaNova(i, 'guerra', g)) { const s = criar('guerra', i); assert.notEqual(s.formacao, g.formacao); assert.ok(!s.dupla.every((t) => g.dupla.includes(t))); } }
 }
-for (const modo of so(['arena', 'demonios', 'masmorra'])) {
-  let antes = roteiro(7, modo); for (let k = 0; k < 8; k++) { const seed = await sortear(k % 4, modo, antes, 150), a = roteiro(seed, modo); assert.equal(a.vencedor, k % 4); assert.ok(aberturaNova(seed, modo, antes)); if (modo === 'arena') assert.ok(a.rival.every((r, i) => r !== antes.rival[i])); if (modo === 'masmorra') assert.ok(!a.dupla.every((t) => antes.dupla.includes(t))); antes = a; }
+if (parte === 'duplas') {
+  let dois = 0; for (let i = 1; i <= 150; i++) { // parceiro nunca fere parceiro, e a luta só acaba quando uma cor inteira caiu
+    const s = criar('duplas', i), par = (t) => t >> 1; assert.deepEqual(s.cores, [s.par[0], s.par[0], s.par[1], s.par[1]]); assert.notEqual(s.par[0], s.par[1]); assert.ok([...s.cells].every((c) => s.par.includes(c)));
+    while (s.over === null || s.overFrames < FINAL * 60) { const vida = s.warriors.map((w) => w.hp); s.step(); for (const e of s.events) if (e.type === 'hit') assert.notEqual(par(e.team), par(e.victim)); for (const w of s.warriors) if (w.alive && w.target?.alive && s.over === null) assert.notEqual(par(w.target.team), par(w.team)); assert.ok(s.frame < 9000); }
+    const V = s.alive(); assert.ok(V.length && V.every((w) => par(w.team) === par(s.over))); assert.equal((s.festa.pares ?? [1]).length, V.length, 'uma princesa para cada herói vivo'); for (const p of s.festa.pares ?? []) assert.ok(p.w.alive && Math.abs(p.w.x - p.x) < 1); if (V.length === 2) dois++;
+    if (i <= 40) assert.equal(avaliar(i, 'duplas').vence, CORES[roteiro(i, 'duplas').vencedor]);
+  } assert.ok(dois > 20 && dois < 130, 'nem sempre sobra a mesma quantidade: ' + dois); console.log('dupla inteira de pé:', dois + '/150');
 }
-for (const [modo, n] of [['arena', 4], ['demonios', 4], ['masmorra', 2]].filter(([m]) => m === parte)) for (let i = 1; i <= 60; i++) { // nos outros modos: todos falam, gritam juntos, e ninguém se mexe antes disso
+if (parte === 'magos') for (let i = 1; i <= 150; i++) { // o placar é verdadeiro: ganha quem tem mais chão, e só acaba quando não sobra chão livre
+  const s = criar('magos', i), [a, b] = s.dupla; let menor = s.total; while (s.over === null) { s.step(); assert.ok(s.restam <= menor, 'o chão livre só diminui'); menor = s.restam; assert.ok(s.frame < 6000); } const c = [0, 0, 0, 0, 0]; for (const t of s.cells) c[t]++; assert.equal(c[4], 0); assert.equal(c[a] + c[b], s.total); assert.equal(s.over, c[a] > c[b] ? a : b); assert.equal(s.feitos, 2, 'dois duelos de raios'); if (i <= 40) assert.equal(avaliar(i, 'magos').vence, CORES[roteiro(i, 'magos').vencedor]);
+}
+for (const modo of so(['arena', 'demonios', 'masmorra', 'duplas', 'magos'])) {
+  let antes = roteiro(7, modo); for (let k = 0; k < 8; k++) { const seed = await sortear(k % 4, modo, antes, 150), a = roteiro(seed, modo); assert.equal(a.vencedor, k % 4); assert.ok(aberturaNova(seed, modo, antes)); if (modo === 'arena') assert.ok(a.rival.every((r, i) => r !== antes.rival[i])); if (a.dupla) assert.ok(!a.dupla.every((t) => antes.dupla.includes(t))); antes = a; }
+}
+for (const [modo, n] of [['arena', 4], ['demonios', 4], ['masmorra', 2], ['duplas', 4], ['magos', 2]].filter(([m]) => m === parte)) for (let i = 1; i <= 60; i++) { // nos outros modos: todos falam, gritam juntos, e ninguém se mexe antes disso
   const s = criar(modo, i), L = [], pos = () => JSON.stringify(s.warriors.map((w) => [w.x, w.y, w.hp])), P = pos(); assert.equal(s.falas.length, n); assert.equal(new Set(s.falantes).size, n); assert.ok(s.falas.every((f) => f && !f.includes('{') && f.length <= 25), s.falas.join());
   for (let k = 0; k < s.abre.dura * 60; k++) { s.step(); L.push(...s.events); assert.equal(pos(), P); } assert.deepEqual(L.map((e) => e.type), [...Array(n).fill('heroi'), 'grito', ...(modo === 'demonios' ? ['roar'] : [])]); s.step(); assert.ok(s.t > 0); assert.ok(s.abre.dura < 4);
 }
-for (const modo of so(['arena', 'demonios', 'masmorra', 'guerra'])) for (let i = 1; i <= 12; i++) { const R = roteiro(i, modo); for (const m of ['sangue', 'cavalgada', 'requiem', 'esperanca', 'norte', 'areias']) { // cada música termina exatamente na vitória, quase sem mudar de velocidade
+for (const modo of so(['arena', 'demonios', 'masmorra', 'guerra', 'duplas', 'magos'])) for (let i = 1; i <= 12; i++) { const R = roteiro(i, modo); for (const m of ['sangue', 'cavalgada', 'requiem', 'esperanca', 'norte', 'areias']) { // cada música termina exatamente na vitória, quase sem mudar de velocidade
   const T = JSON.parse(fs.readFileSync(new URL(`musica/${m}.json`, import.meta.url))), p = planejar(R, 60, T.bpm); assert.ok(p.trechos.every((q) => T.trechos[q])); assert.ok(p.vel >= 0.95 && p.vel <= 1.05, 'velocidade ' + p.vel); assert.ok(p.entra >= 0.3 && p.entra < 9, 'entrada ' + p.entra); assert.ok(Math.abs(p.entra + (p.trechos.length * 4 + p.resto) * p.compasso - p.win) < 1e-6); assert.equal(p.trechos.at(-1), 'X');
 } }
 for (const modo of so(['demonios', 'masmorra'])) for (let i = 1; i <= 60; i++) { // a contagem na tela é verdadeira: desce de um em um e a luta só acaba no último
   const s = criar(modo, i); let n = s.total, menor = n; const avisos = []; assert.ok(n > 70); while (s.over === null) { s.step(); const mortos = s.events.filter((e) => e.type === 'dkill').length; assert.equal(s.restam, n - mortos); n = s.restam; for (const e of s.events) if (e.type === 'faltam') { assert.equal(e.n, n); avisos.push(n); } assert.ok(s.nascidos <= s.total); }
   if (s.over < 4) { assert.equal(s.restam, 0, 'acabou no último'); assert.equal(s.demons.length, 0); assert.ok(avisos.length >= 3, avisos.join()); }
 }
-for (const modo of so(['arena', 'demonios', 'masmorra', 'guerra'])) for (let i = 1; i <= 40; i++) { // especial: só com a barra cheia, um de cada vez, e o golpe sempre sai
-  const s = criar(modo, i), P = [false, false, false, false]; let solto = 0, armado = 0; while (s.over === null) { s.step(); for (const e of s.events) { if (e.type === 'cheio') P[e.team] = true; if (e.type === 'especial') { assert.ok(P[e.team], 'só com a barra cheia'); P[e.team] = false; armado++; assert.ok((s.herois ?? s.warriors).filter((w) => w.alive && w.state === 'especial').length === 1); } if (e.type === 'solta') solto++; } } assert.equal(armado - solto, 0); assert.ok(solto >= 1, modo + ' ' + i);
+for (const modo of so(['arena', 'demonios', 'masmorra', 'guerra', 'duplas', 'magos'])) for (let i = 1; i <= 40; i++) { // especial: só com a barra cheia, um de cada vez, e o golpe sempre sai
+  const s = criar(modo, i), P = [false, false, false, false]; let solto = 0, armado = 0; while (s.over === null) { s.step(); for (const e of s.events) { if (e.type === 'cheio' || e.type === 'vinganca') P[e.team] = true; if (e.type === 'especial') { assert.ok(P[e.team], 'só com a barra cheia'); P[e.team] = false; armado++; assert.ok((s.herois ?? s.warriors).filter((w) => w.alive && w.state === 'especial').length === 1); } if (e.type === 'solta') solto++; } } assert.equal(armado - solto, 0); assert.ok(solto >= 1, modo + ' ' + i);
 }
 const eles = (s) => s.herois ?? s.warriors, dono = (s, e) => (s.exercitos ? s.exercitos[s.dupla.indexOf(e.team)][e.i] : s.warriors[e.team]);
-for (const modo of so(['arena', 'demonios', 'masmorra', 'guerra'])) for (let i = 1; i <= 25; i++) { // balõezinhos: curtos, só de quem está vivo, nunca no meio de um especial; e no fim a festa inteira
+for (const modo of so(['arena', 'demonios', 'masmorra', 'guerra', 'duplas', 'magos'])) for (let i = 1; i <= 25; i++) { // balõezinhos: curtos, só de quem está vivo, nunca no meio de um especial; e no fim a festa inteira
   const s = criar(modo, i), T = {}; let n = 0, ult = -9; while (s.over === null || s.overFrames < FINAL * 60) { s.step(); for (const e of s.events) { T[e.type] = (T[e.type] ?? 0) + 1; if (e.type !== 'fala') continue; n++; assert.equal(s.over, null); assert.ok(e.s.length <= 24 && !/[{}]|undefined/.test(e.s), e.s); assert.ok(eles(s).every((w) => !w.alive || w.state !== 'especial')); const w = dono(s, e); assert.ok(w.alive !== false && w.vivo !== false); assert.ok(e.frame / 60 - ult > 0.55); ult = e.frame / 60; } }
-  assert.ok(n >= 6, modo + ' falas ' + n); if (s.over > 3) { assert.ok(!T.beijo); continue; } for (const k of ['moedas', 'bau', 'princesa', 'beijo']) assert.equal(T[k], 1, modo + ' ' + k); const F = s.festa; assert.equal(F.w.team, s.over); assert.ok(F.w.vivo ?? F.w.alive); assert.ok(Math.abs(F.w.x - F.x) < 1 && Math.abs(F.w.y - F.y) < 1); if (modo === 'guerra' && s.herois.some((h) => h.vivo)) assert.equal(F.w.classe, 'heroi');
+  assert.ok(n >= 6, modo + ' falas ' + n); if (s.over > 3) { assert.ok(!T.beijo); continue; } const F = s.festa; for (const k of ['moedas', 'bau', 'princesa', 'beijo']) assert.equal(T[k], F.pares && /p|j/.test(k) ? 2 : 1, modo + ' ' + k); if (F.pares) continue; assert.equal(F.w.team, s.over); assert.ok(F.w.vivo ?? F.w.alive); assert.ok(Math.abs(F.w.x - F.x) < 1 && Math.abs(F.w.y - F.y) < 1); if (modo === 'guerra' && s.herois.some((h) => h.vivo)) assert.equal(F.w.classe, 'heroi');
 }
 console.log(parte, 'ok');
