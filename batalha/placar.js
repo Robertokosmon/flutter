@@ -24,8 +24,8 @@ export function cartao(v, S, t, dura) { // os escudos se chocam, o round aparece
   S.par.forEach((c, i) => { const d = i ? 1 : -1, x = meio + d * (u < 0 ? lerp(1250, 300, (t / bate) ** 2) : lerp(300, 560, ease(u / 0.4))), T = COR(v, c); v.halo(x, 560, 420, T.c, 0.75 * sai); escudo(v, c, x, 560, 4.3, u < 0 ? 0 : d * 0.1 * Math.exp(-u * 6)); if (u > 0.1) { g.save(); g.globalAlpha = sai * clamp((u - 0.1) * 6); v.label(T.name, x, 830, 96, T.c); g.restore(); } });
   if (u > 0) {
     const k = back(u / 0.25); g.save(); g.translate(meio, 560); g.scale(k, k); v.label(primeiro ? 'x' : `${S.placar[0]} a ${S.placar[1]}`, 0, 0, primeiro ? 190 : 170, '#fff'); g.restore();
-    const z = back((u - 0.12) / 0.25); if (u > 0.12) { g.save(); g.translate(meio, 215); g.scale(z, z); v.label(S.decide ? 'Round decisivo' : `Round ${S.vez + 1}`, 0, 0, 180, S.decide ? OURO : '#fff'); g.restore(); }
-    if (primeiro) v.label(TITULO[S.modo], meio, 70, 66, '#ff8a94'); if (u > 0.3) { g.globalAlpha = sai * clamp((u - 0.3) * 6); v.label(primeiro ? `Escolha sua cor! Melhor de ${S.n}` : S.decide ? 'Quem vencer leva tudo!' : S.quase >= 0 ? `Se o ${COR(v, S.par[S.quase]).name} vencer, acabou!` : `Melhor de ${S.n}: ganha quem vencer ${(S.n + 1) / 2}`, meio, 975, 72, S.quase >= 0 ? COR(v, S.par[S.quase]).c : primeiro || S.decide ? '#fff' : '#cfc7dc'); }
+    const z = back((u - 0.12) / 0.25); if (u > 0.12) { g.save(); g.translate(meio, primeiro ? 130 : 215); g.scale(z, z); if (primeiro) v.marca(0, 0, 190); else v.label(S.decide ? 'Round decisivo' : `Round ${S.vez + 1}`, 0, 0, 180, S.decide ? OURO : '#fff'); g.restore(); }
+    if (primeiro) v.label(`${TITULO[S.modo]}`, meio, 285, 78, '#ff8a94'); if (u > 0.3) { g.globalAlpha = sai * clamp((u - 0.3) * 6); v.label(primeiro ? `Escolha sua cor! Melhor de ${S.n}` : S.decide ? 'Quem vencer leva tudo!' : S.quase >= 0 ? `Se o ${COR(v, S.par[S.quase]).name} vencer, acabou!` : `Melhor de ${S.n}: ganha quem vencer ${(S.n + 1) / 2}`, meio, 975, 72, S.quase >= 0 ? COR(v, S.par[S.quase]).c : primeiro || S.decide ? '#fff' : '#cfc7dc'); }
   }
   g.restore();
 }
@@ -33,5 +33,5 @@ export function sombraDoTexto(v, z) { const g = v.g, s = g.createLinearGradient(
 export function resultado(v, sim, k, plural) { // k: segundos desde que o texto pode aparecer. Fica à esquerda; o vencedor, à direita
   const S = sim.serie, c = v.id(v.winner), T = COR(v, c), g = v.g, x = 455, s = back(k / 0.35), nome = plural ?? T.name, y = S.final ? 415 : 500; g.save(); g.translate(x, y); g.scale(s, s); v.label(nome, 0, 0, 168, T.c); v.label(S.final ? (plural ? 'são os campeões!' : 'é o campeão!') : `${plural ? 'venceram' : 'venceu'} o round ${S.vez + 1}!`, 0, 122, S.final ? 104 : 92, '#fff');
   const i = S.par.indexOf(c); v.label(S.final ? `${plural ? 'Venceram' : 'Venceu'} por ${S.placar[i] + 1} a ${S.placar[1 - i]}` : sim.resumo ?? '', 0, 228, 62, OURO); g.restore();
-  if (!S.final) return; contador(v, x, y + 345, (v.f - v.winAt) / 60); if (k > 3.7) { g.globalAlpha = clamp((k - 3.7) * 4); v.label('Acertou? Comenta sua cor', x, y + 490, 66, '#fff'); g.globalAlpha = 1; }
+  if (!S.final) return; contador(v, x, y + 345, (v.f - v.winAt) / 60); if (k > 1) { g.save(); g.globalAlpha = clamp((k - 1) * 4); g.translate(x, y + 580); const m = back((k - 1) / 0.3); g.scale(m, m); v.marca(0, 0, 108); g.restore(); } if (k > 3.7) { g.globalAlpha = clamp((k - 3.7) * 4); v.label('Acertou? Comenta sua cor', x, y + 465, 62, '#fff'); g.globalAlpha = 1; }
 }
