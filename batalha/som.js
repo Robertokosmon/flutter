@@ -74,6 +74,8 @@ export function compor(roteiro, fps, trilha = null, ef = trilha?.efeitos) {
       case 'grito': put(fx, t, b.d1, 0.7); if (trilha) trecho(fx, trilha.vozes, 1, roteiro.modo === 'guerra' ? 'G' + (e.lado + 1) : 'G4', t, 1.5); else for (let i = 0; i < 14; i++) put(fx, t + r() * 0.12, pick('grito'), 0.3, 100 + 880 * r()); break;
       case 'marchar': if (trilha) trecho(fx, trilha.vozes, 1, 'G3', t, 1.1); put(fx, t, horn(146.8 * tom, 0.5), 0.5); put(fx, t + 0.42, horn(220 * tom, 1.1), 0.55); break;
       case 'centro': put(fx, t, horn(261.6 * tom, 0.9), 0.4, x); put(fx, t + 0.05, b.d1, 0.7, x); put(fx, t + 0.3, b.d1, 0.6, x); break;
+      case 'catapulta': put(fx, t, pick('block'), 0.5, x); put(fx, t, b.knock, 0.8, x); put(fx, t + 0.04, pick('swing'), 0.8, x); if (G) put(fx, t + 0.05, G.bola, 0.7, x); break;
+      case 'pedrada': if (G) { put(fx, t, G.cratera, 0.85, x); put(fx, t, b.d2, 0.5, x); } else { put(fx, t, b.d1, 0.9, x); put(fx, t, b.crit, 0.5, x); } break;
       case 'exercito': if (e.para < 0 && !cabe('x', t, 1)) break; put(fx, t, horn(196 * tom, 0.6), 0.26, x); put(fx, t + 0.05, b.d1, 0.35, x); break;
       case 'investida': put(fx, t, horn(220 * tom, 0.75), 0.42, x); put(fx, t + 0.05, b.d1, 0.6, x); break;
       case 'leva': if (cabe('l', t, 0.35)) put(fx, t, b.knock, 0.3, x); break;

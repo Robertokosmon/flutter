@@ -7,7 +7,7 @@ import { SimGuerra } from './guerra.js';
 import { SimDuplas } from './duplas.js';
 import { SimMagos } from './magos.js';
 import { SimTorres, TORRE } from './torres.js';
-import { SimCampo } from './campo.js';
+import { SimCampo, CENTRO, FUNDO } from './campo.js';
 import { SimPontes, PONTES } from './pontes.js';
 import { FRASES, provocar } from './provoca.js';
 import { FESTA, festejar } from './festa.js';
@@ -77,15 +77,15 @@ function avaliarMagos(seed, par) {
   return { seed, nota: +(Math.max(0, 8 - dif * 0.8) + Math.min(trocas, 8) * 0.6 + (ultima / dur) * 5 + (dur > 30 && dur < 50 ? 2 : 0) + Math.min(c.solta, 4) * 0.5).toFixed(2), dur: +dur.toFixed(1), vence: CORES[s.over], dupla: s.dupla.map((t) => CORES[t]).join(' x '), dif: +dif.toFixed(1), maior: +(maior / (s.total / 100)).toFixed(0), trocas, ultima: +ultima.toFixed(1), ...c };
 }
 function avaliarTorres(seed, par, Tipo = SimTorres) {
-  const s = new Tipo(seed), grande = Tipo === SimCampo, quedas = [], c = { solta: 0, racha: 0, levas: 99, perto: 99 }, levas = [0, 0, 0, 0], H = [[], [], [], []]; let tombo = 0, lead = -1, trocas = 0, ultima = 0, gente = 0;
+  const s = new Tipo(seed), grande = Tipo === SimCampo, quedas = [], c = { solta: 0, racha: 0, levas: 99, perto: 99, meio: 0 }, levas = [0, 0, 0, 0], H = [[], [], [], []]; let tombo = 0, lead = -1, trocas = 0, ultima = 0, gente = 0, baixas = 0, meio = 0;
   while (s.over === null && s.frame < FPS * (grande ? MAXIMO : 150)) {
-    s.step(); for (const e of s.events) { if (e.type in c) c[e.type]++; if (e.type === 'leva') levas[e.team] += s.torres[e.team].hp < s.K.hp * 0.9; if (e.type === 'torrecai') { quedas.push(+s.t.toFixed(1)); c.levas = Math.min(c.levas, levas[e.team]); c.perto = Math.min(c.perto, s.soldados.filter((q) => q.vivo && q.team !== e.team && s.ate(q, s.torres[e.team]) < 240).length); } } gente = Math.max(gente, s.soldados.length);
+    s.step(); for (const e of s.events) { if (e.type in c) c[e.type]++; if (grande && e.type === 'baixa') { baixas++; meio += conta.hypot(e.x - CENTRO.x, (e.y - CENTRO.y) / FUNDO) < CENTRO.r + 60; } if (e.type === 'leva') levas[e.team] += s.torres[e.team].hp < s.K.hp * 0.9; if (e.type === 'torrecai') { quedas.push(+s.t.toFixed(1)); c.levas = Math.min(c.levas, levas[e.team]); c.perto = Math.min(c.perto, s.soldados.filter((q) => q.vivo && q.team !== e.team && s.ate(q, s.torres[e.team]) < 240).length); } } gente = Math.max(gente, s.soldados.length);
     for (const h of s.torres) { const L = H[h.team]; L.push(h.hp); if (L.length > 60) tombo = Math.max(tombo, (L.shift() - h.hp) / h.max); } // a maior queda de vida em 1 segundo
     const V = s.torres.filter((h) => h.vivo), m = V.reduce((a, b) => (b.hp > a.hp ? b : a)); if (m.team !== lead && m.hp > (s.torres[lead]?.vivo ? s.torres[lead].hp + 25 : 0)) { lead = m.team; trocas++; ultima = s.t; }
   }
   if (s.over === null) return null; const dur = s.t, w = s.torres[s.over], fim = w.hp / w.max; // boa guerra: as torres caem uma de cada vez, quem vence quase caiu e já esteve atrás
   const nota = (dur > 38 && dur < 62 ? 4 : 0) - Math.max(0, dur - 64) * 0.5 + (1 - fim) * 5 + Math.min(trocas, 8) * 0.4 + (ultima / dur) * 3 + (quedas[0] > 16 && quedas[0] < 34 ? 1.5 : 0) + Math.min(quedas[1] - quedas[0], quedas[2] - quedas[1], 6) * 0.5 + Math.min(c.solta, 5) * 0.4;
-  if (grande) return { seed, nota: +((dur > 75 && dur < 112 ? 4 : 0) + (1 - fim) * 5 + Math.min(trocas, 6) * 0.6 + (ultima / dur) * 3 + (quedas[0] < 52 ? 2 : 0) + Math.min(quedas[1] - quedas[0], quedas[2] - quedas[1], 14) * 0.2).toFixed(2), valida: c.solta > 1 && c.levas >= 1 && c.perto >= 2 && tombo < 0.5 && dur > 65 && dur < 122 && quedas[0] < 74 && quedas[2] - quedas[1] > 3, tombo: +tombo.toFixed(2),
+  c.meio = +(meio / Math.max(1, baixas)).toFixed(2); if (grande) return { seed, nota: +((dur > 75 && dur < 112 ? 4 : 0) + (1 - fim) * 5 + Math.min(trocas, 6) * 0.6 + (ultima / dur) * 3 + (quedas[0] < 52 ? 2 : 0) + Math.min(quedas[1] - quedas[0], quedas[2] - quedas[1], 14) * 0.2 + c.meio * 6).toFixed(2), valida: c.meio >= 0.55 && fim < 0.95 && c.solta > 0 && c.levas >= 1 && c.perto >= 2 && tombo < 0.5 && dur > 65 && dur < 115 && quedas[0] < 68 && quedas[2] - quedas[1] > 3, tombo: +tombo.toFixed(2),
     dur: +dur.toFixed(1), vence: CORES[s.over], canto: s.lugar[s.over], fim: +fim.toFixed(2), queda1: quedas[0], queda2: quedas[1], trocas, ultima: +ultima.toFixed(1), gente, ...c };
   return { seed, nota: +nota.toFixed(2), valida: c.solta > 0 && c.levas >= 3 && c.perto >= 2 && tombo < 0.34, // só vale luta em que toda torre caiu num cerco: gente em volta batendo, soldado ainda saindo dela, e a vida descendo aos poucos
     dur: +dur.toFixed(1), vence: CORES[s.over], canto: s.lugar[s.over], fim: +fim.toFixed(2), queda1: quedas[0], queda2: quedas[1], trocas, ultima: +ultima.toFixed(1), gente, ...c };

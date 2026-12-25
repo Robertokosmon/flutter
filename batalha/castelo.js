@@ -70,6 +70,7 @@ export function hudTorres(v, sim) { // a vida de cada torre, quantos soldados es
   const g = v.g, bw = 228, gap = 20, x0 = (W - bw * 4 - gap * 3) / 2, y = 208;
   sim.torres.forEach((h, i) => { const T = v.T[i], x = x0 + i * (bw + gap); g.save(); if (!h.vivo) g.globalAlpha = 0.4; v.label(T.name, x + 2, y + 2, 36, h.vivo ? T.c : '#8b8794', { align: 'left' });
     if (h.vivo) { g.save(); g.translate(x + bw - 60, y - 3); g.scale(0.32, 0.32); emblema(v, T, i, 'escudo'); g.restore(); v.label(String(sim.vivos[i]), x + bw - 22, y - 1, 42, '#fff'); }
+    if (sim.dono === i && h.vivo) { const o = (k) => Math.sin(v.f * 0.14 + k * 3) * 2.5; g.save(); g.translate(x + bw / 2 - 26, y - 78 + Math.abs(Math.sin(v.f * 0.1)) * -5); v.path('#7a4a26', (g) => g.roundRect(-3, 0, 6, 50, 3), 6); g.translate(3, 3); v.path(T.c, (g) => { g.moveTo(0, 0); g.quadraticCurveTo(24, o(0.5), 54, 3 + o(1)); g.lineTo(43, 16); g.lineTo(54, 30 + o(1)); g.quadraticCurveTo(24, 27 + o(0.5), 0, 28); }, 6); g.restore(); } // quem está com a bandeira do centro
     v.path('#1d1924', (g) => g.roundRect(x, y + 28, bw, 26, 7), 8); if (v.hp[i] > 0.01) { g.fillStyle = '#fff'; g.fillRect(x + 3, y + 31, (bw - 6) * clamp(v.hp[i]), 20); } g.fillStyle = T.c; g.fillRect(x + 3, y + 31, (bw - 6) * clamp(h.hp / h.max), 20); g.restore();
     if (h.vivo) barraPoder(v, i, x + 3, y + 64, bw - 6, 9, h.poder, '#fff0ae'); else v.label('caiu', x + bw / 2, y + 42, 32, '#ff7a86'); });
 }
