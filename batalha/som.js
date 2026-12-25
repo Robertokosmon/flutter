@@ -54,7 +54,9 @@ export function compor(roteiro, fps, trilha = null) {
       case 'bola': if (cabe('b', t, 0.1)) put(fx, t, b.charge, 0.22, x); break;
       case 'fogo': if (cabe('g', t, 0.08)) { put(fx, t, b.knock, 0.5, x); put(fx, t, b.d2, 0.16, x); } break;
       case 'baixa': if (cabe('m', t, 0.09)) put(fx, t, pick('hit'), 0.42, x); break;
-      case 'marchar': put(fx, t, horn(146.8 * tom, 0.5), 0.5); put(fx, t + 0.42, horn(220 * tom, 1.1), 0.55); break;
+      case 'heroi': put(fx, t, b.charge, 0.3, x); if (trilha) trecho(fx, trilha, 1, 'H' + (e.lado + 1), t + 0.12, 0.8); break;
+      case 'grito': put(fx, t, b.d1, 0.7); if (trilha) trecho(fx, trilha, 1, 'G' + (e.lado + 1), t, 1.5); else for (let i = 0; i < 14; i++) put(fx, t + r() * 0.12, pick('grito'), 0.3, 100 + 880 * r()); break;
+      case 'marchar': if (trilha) trecho(fx, trilha, 1, 'G3', t, 1.1); put(fx, t, horn(146.8 * tom, 0.5), 0.5); put(fx, t + 0.42, horn(220 * tom, 1.1), 0.55); break;
       case 'choque': put(fx, t, b.d1, 1.1); for (let i = 0; i < 6; i++) put(fx, t + i * 0.05, pick('clash'), 0.4, 200 + 130 * i); break;
       case 'marco': mortes.push(t); put(fx, t, b.gongo, 0.55); break;
       case 'swing': put(fx, t, pick('swing'), e.big ? 0.5 : 0.3, x); break;
@@ -88,10 +90,11 @@ export function compor(roteiro, fps, trilha = null) {
   return { fx, mu };
 
   function tambores() { // reserva, se o arquivo da orquestra não carregar: tambores de guerra que aceleram a cada morte
+    const avanco = (ev.find((e) => e.type === 'marchar')?.frame ?? 0) / fps;
       const pat = [1, 0, 0, 0.5, 0, 0, 0.8, 0, 1, 0, 0.5, 0, 0.8, 0, 0.6, 0.6], full = [1, 0.3, 0.5, 0.6, 0.4, 0.3, 0.9, 0.4, 1, 0.4, 0.6, 0.4, 0.9, 0.5, 0.8, 0.8];
     for (let t = 0, i = 0; t < win - 0.05; i++) {
       const escolhendo = cartas.some((c) => t > c && t < c + 3), sala = salas.filter((d) => d <= t).length - 1;
-      const lv = roteiro.modo === 'masmorra' ? (escolhendo ? 0 : Math.min(3, sala)) : roteiro.modo === 'guerra' ? (t < 2.3 ? 0 : Math.min(3, 1 + (mortes.filter((d) => d <= t).length >> 1))) : roteiro.modo === 'demonios' ? Math.min(3, Math.floor(t / 14)) : mortes.filter((d) => d <= t).length, st = 60 / (118 + 12 * lv) / 4, j = i % 16, v = (lv ? full : pat)[j];
+      const lv = roteiro.modo === 'masmorra' ? (escolhendo ? 0 : Math.min(3, sala)) : roteiro.modo === 'guerra' ? (t < avanco ? 0 : Math.min(3, 1 + (mortes.filter((d) => d <= t).length >> 1))) : roteiro.modo === 'demonios' ? Math.min(3, Math.floor(t / 14)) : mortes.filter((d) => d <= t).length, st = 60 / (118 + 12 * lv) / 4, j = i % 16, v = (lv ? full : pat)[j];
       if (pat[j] > 0.7) put(mu, t, b.big, 0.6 * pat[j]); else if (v) put(mu, t, b.tom, 0.33 * v, 300 + 480 * (i % 2));
       if (lv >= 2) put(mu, t, b.hat, 0.12);
       if (i % 64 === 0) put(mu, t, horn([73.4, 73.4, 87.3, 65.4][(i / 64) % 4], Math.min(st * 60, Math.max(0.4, win - t))), 0.34);
@@ -122,11 +125,12 @@ export function planejar(roteiro, fps, bpm = 140) {
   const meio = L[q] ?? 'A1 A2 B1 ' + 'A1 A2 B1 '.repeat(Math.floor((q - 10) / 3)) + ['', 'A2 ', 'A1 A2 '][(q - 10) % 3] + 'A2 B1 B2 K C1 C2 X';
   return { win, entra, vel, compasso: bar / vel, resto: n % 4, trechos: meio.split(' ') };
 }
+function trecho(o, T, vel, nome, t, g = 1, de = 0, liga = 0.004) { // toca o trecho com o tempo 'de' (segundos da gravação) caindo em t
+  const [ini, dur] = T.trechos[nome], fim = T.zero + Math.floor((ini + dur) * SR) - 3, x0 = T.zero + (ini + T.antes + de) * SR, a = Math.max(0, Math.ceil((de ? t - 0.02 : t - T.antes / vel) * SR)), N = o[0].length;
+  for (let k = 0; k < 2; k++) { const s = T.c[k], d = o[k]; for (let i = a; i < N; i++) { const q = x0 + (i - t * SR) * vel, j = Math.floor(q); if (j >= fim) break; if (j < 1) continue; const f = q - j, y0 = s[j - 1], y1 = s[j], y2 = s[j + 1], y3 = s[j + 2], e = Math.min(1, (i - a) / (liga * SR)); d[i] += g * e * (y1 + 0.5 * f * (y2 - y0 + f * (2 * y0 - 5 * y1 + 4 * y2 - y3 + f * (3 * (y1 - y2) + y3 - y0)))); } }
+}
 function orquestra(o, T, p) {
-  const poe = (nome, t, g = 1, de = 0, liga = 0.004) => { // toca o trecho com o tempo 'de' (segundos da música) caindo em t
-    const [ini, dur] = T.trechos[nome], fim = T.zero + Math.floor((ini + dur) * SR) - 3, x0 = T.zero + (ini + T.antes + de) * SR, a = Math.max(0, Math.ceil((de ? t - 0.02 : t - T.antes / p.vel) * SR)), N = o[0].length;
-    for (let k = 0; k < 2; k++) { const s = T.c[k], d = o[k]; for (let i = a; i < N; i++) { const q = x0 + (i - t * SR) * p.vel, j = Math.floor(q); if (j >= fim) break; if (j < 1) continue; const f = q - j, y0 = s[j - 1], y1 = s[j], y2 = s[j + 1], y3 = s[j + 2], e = Math.min(1, (i - a) / (liga * SR)); d[i] += g * e * (y1 + 0.5 * f * (y2 - y0 + f * (2 * y0 - 5 * y1 + 4 * y2 - y3 + f * (3 * (y1 - y2) + y3 - y0)))); } }
-  };
+  const poe = (...a) => trecho(o, T, p.vel, ...a);
   const c = p.compasso, C = (240 / T.bpm); poe('E', 0.03, 0.55); poe('I', 0, 1, Math.max(0.001, 5 * C - p.entra * p.vel), 0.4); poe('E', p.entra, 0.8);
   let t = p.entra; if (p.resto) { poe('P', t, 1, (4 - p.resto) * C); t += p.resto * c; }
   for (const n of p.trechos) { poe(n, t); t += 4 * c; }

@@ -4,8 +4,9 @@ A composição e a mixagem são próprias deste projeto (`compor.py`). As grava�
 
 - **Orquestra e percussão:** [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) e [VCSL](https://github.com/sgossner/VCSL), da Versilian Studios. Domínio público (CC0 1.0). Não pedem crédito.
 - **Coral:** Fluid R3 GM, de Frank Wen, na versão distribuída pelo Debian e pelo Ubuntu (`fluid-soundfont-gm`). Licença MIT, reproduzida abaixo.
+- **Gritos dos heróis e dos exércitos:** [Male Grunt/Yelling sounds](https://opengameart.org/content/male-gruntyelling-sounds), do OpenGameArt, oferecido em CC0 ou OGA-BY 3.0. Aqui vale a CC0, que não pede crédito.
 
-Para gravar de novo: `python3 compor.py <pasta com vsco-2-ce e vcsl> <pasta com aah_60.wav, ooh_60.wav...> <saída>`.
+Para gravar de novo: `python3 compor.py <pasta com vsco-2-ce, vcsl e gritos> <pasta com aah_60.wav, ooh_60.wav...> <saída>`.
 
 ## Fluid R3 GM
 

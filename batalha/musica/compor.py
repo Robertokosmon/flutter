@@ -212,12 +212,27 @@ def v(): # vitória em mi maior: E, C, D, E
     melodia(b, [('G#4', .67), ('B4', .67), ('E5', .66), ('G5', 1), ('A5', 1), ('B5', 9)], 0, [('tpt', 0, 1.15, 'metais', .15, 3), ('trompa', -1, 1.1, 'metais', -.3, 3), ('aah', 0, 1., 'coro', 0, 2)]); melodia(b, [('G#5', 9)], 4, [('tpt', 0, .9, 'metais', .3, 2)])
     b.rufo('tomA', 2, 4, .25, .6, 1.1, pan=.3); b.rufo('caixa', 3, 4, .125, .5, 1.1, 'caixa'); estouro(b, 4, 1.2); b.nota('vlcT', 40, 4, 9, .9, 'cordas'); s = b; s.bate('timpR', 4, .8, 'perc', 0, 2, 4.); return b
 def e_golpe(): b = Bloco(1, 12); estouro(b, 0, 1.2); b.bate('taiko', 0, 1.2); b.bate('gongo', 0, .7, 'metal'); b.nota('tuba', 38, 0, 2, 1., 'metalG'); b.nota('tbn', 38, 0, 2, .9, 'metalG', .2, 2); return b # golpe avulso: abre o vídeo e marca o primeiro choque
-TRECHOS = {'E': e_golpe, 'I': intro, 'P': pre, 'A1': a1, 'A2': a2, 'B1': b1, 'B2': b2, 'K': k, 'C1': c1, 'C2': c2, 'X': x, 'V': v}
+# ---------- gritos de guerra: poucos homens gravados, somados até virar um exército ----------
+HOMENS = sorted(glob.glob(FONTE + '/gritos/*yell*.wav')); LONGOS = [FONTE + f'/gritos/{q}.wav' for q in ('3yell16', '3yell6', '3yell9', '2yell6', '3yell1', 'yell10', 'yell2', 'yell11', '2yell4', 'yell5', '3yell2', 'yell4', '3yell10')]
+def voz(b, p, t, grave, vel, pan=0., bus='tropa', dur=None):
+    x, sr, _ = ler(p); y = toca(x, sr, 2 ** (-grave / 12), dur).copy(); z = min(len(y), int(.25 * SR)); y[-z:] *= np.linspace(1, 0, z)[:, None]; b.soma(bus, y, t, vel, pan)
+def tropa(semente, quantos, longo, grave):
+    b = Bloco(2 if longo else 1, semente); r = b.r
+    for i in range(quantos): L = LONGOS if longo or i % 3 == 0 else HOMENS; voz(b, L[r.integers(len(L))], max(-.03, r.normal(.03, .035)) + (r.uniform(0, .5) if longo and i % 2 else 0), grave + r.normal(0, 1.5), r.uniform(.5, 1) / quantos ** .5, r.uniform(-.9, .9))
+    for t in ((0,) if not longo else (0, 1, 2, 3)): b.bate('taiko', t, .9); b.bate('gran', t, .9)
+    return b
+def chefe(semente, p, grave): b = Bloco(1, semente); voz(b, FONTE + f'/gritos/{p}.wav', 0, grave, 1., 0, 'chefe'); return b
+def g1(): return tropa(21, 42, False, 4.5)
+def g2(): return tropa(22, 42, False, 6)
+def g3(): return tropa(23, 64, True, 5)
+def h1(): return chefe(24, 'yell4', 4)
+def h2(): return chefe(25, '3yell11', 6)
+TRECHOS = {'E': e_golpe, 'I': intro, 'P': pre, 'A1': a1, 'A2': a2, 'B1': b1, 'B2': b2, 'K': k, 'C1': c1, 'C2': c2, 'X': x, 'V': v, 'G1': g1, 'G2': g2, 'G3': g3, 'H1': h1, 'H2': h2}
 
 # ---------- mesa de som ----------
 # volume de cada grupo (dB) e quanto vai para a reverberação da sala
-MESA = {'perc': (10.5, .2), 'caixa': (3, .22), 'bigorna': (1, .25), 'metal': (5, .25), 'grave': (0, .12), 'metalG': (-1, .28), 'metais': (4, .3), 'cordasS': (-1, .2), 'cordas': (2, .34), 'coro': (-.5, .42), 'orgao': (-5, .4), 'sinos': (2, .45)}
-CORTE = {'cordasS': 90, 'cordas': 120, 'metais': 140, 'coro': 170, 'caixa': 150, 'sinos': 250, 'metal': 250, 'bigorna': 500, 'metalG': 45, 'orgao': 45}
+MESA = {'perc': (10.5, .2), 'caixa': (3, .22), 'bigorna': (1, .25), 'metal': (5, .25), 'grave': (0, .12), 'metalG': (-1, .28), 'metais': (4, .3), 'cordasS': (-1, .2), 'cordas': (2, .34), 'coro': (-.5, .42), 'orgao': (-5, .4), 'sinos': (2, .45), 'tropa': (6, .34), 'chefe': (5, .3)}
+CORTE = {'cordasS': 90, 'cordas': 120, 'metais': 140, 'coro': 170, 'caixa': 150, 'sinos': 250, 'metal': 250, 'bigorna': 500, 'metalG': 45, 'orgao': 45, 'tropa': 110, 'chefe': 110}
 def sala():
     r = np.random.default_rng(5); m = int(2.4 * SR); t = np.arange(m) / SR; h = np.zeros((m, 2))
     for lo, hi, rt in ((120, 500, 2.3), (500, 2500, 2.), (2500, 8000, 1.1)): h += sosfilt(butter(2, [lo, hi], 'band', fs=SR, output='sos'), r.normal(size=(m, 2)), axis=0) * (10 ** (-3 * t / rt))[:, None]
@@ -225,12 +240,12 @@ def sala():
     for q, g in ((.011, .5), (.017, -.4), (.026, .35), (.037, .3)): h[int(q * SR), 0] += g * 6; h[int((q + .004) * SR), 1] += g * 6
     return h / np.sqrt((h ** 2).sum(0)) * .9
 def mixar(b, ir, so=None):
-    p = np.abs(b.bus['perc']).max(1) * 10 ** (MESA['perc'][0] / 20); p = uniform_filter1d(maximum_filter1d(p, int(.03 * SR)), int(.03 * SR)); abre = (1 - .38 * np.clip(p / (np.percentile(p, 98) + 1e-9), 0, 1))[:, None] # a orquestra abre espaço para cada batida
+    p = np.abs(b.bus.get('perc', np.zeros((b.N, 2)))).max(1) * 10 ** (MESA['perc'][0] / 20); p = uniform_filter1d(maximum_filter1d(p, int(.03 * SR)), int(.03 * SR)); abre = (1 - .38 * np.clip(p / (np.percentile(p, 98) + 1e-9), 0, 1))[:, None] # a orquestra abre espaço para cada batida
     seco = np.zeros((b.N, 2)); envio = np.zeros((b.N, 2)); med = {}
     for k, y in b.bus.items():
         g, rv = MESA[k]; y = y * 10 ** (g / 20)
         if k in CORTE: y = sosfilt(butter(2, CORTE[k], 'high', fs=SR, output='sos'), y, axis=0)
-        if k not in ('perc', 'caixa', 'metal', 'bigorna'): y = y * abre
+        if k not in ('perc', 'caixa', 'metal', 'bigorna', 'tropa', 'chefe'): y = y * abre
         if so and k not in so: continue
         med[k] = int(round(20 * np.log10(float(np.sqrt((y ** 2).mean())) + 1e-9))); seco += y * (1 - rv * .4); envio += y * rv
     m = seco + np.stack([fftconvolve(envio[:, i], ir[:, i])[:b.N] for i in (0, 1)], 1); m = sosfilt(butter(2, 32, 'high', fs=SR, output='sos'), m, axis=0)
@@ -246,7 +261,8 @@ if __name__ == '__main__':
     os.makedirs(SAIDA, exist_ok=True); R = list(ProcessPoolExecutor(4).map(faz, TRECHOS)); ref = np.sqrt((np.concatenate([m for q, _, m, _ in R if q in ('B1', 'C1')]) ** 2).mean()); G = .145 / ref; out = [np.zeros((SR // 4, 2), 'float32')]; out[0][1200] = .95 # estalo: marca o ponto zero do arquivo
     pos = SR // 4; mapa = {}; INI = int(.2 * SR); F = {}
     for nome, d, m, med in R:
-        y = master(m, G)[: INI + int((d + CAUDA) * SR)].astype('float32'); z = int(.6 * SR); y[-z:] *= (np.linspace(1, 0, z) ** 2)[:, None]; mapa[nome] = [round((pos - 1200) / SR, 5), round(len(y) / SR, 5)]; out += [y, np.zeros((2400, 2), 'float32')]; pos += len(y) + 2400; F[nome] = y
+        y = master(m, G if nome[0] not in 'GH' else .3 / np.sqrt(np.sort((m ** 2).mean(1))[-int(.5 * SR):].mean())) # gritos: todos no mesmo volume
+        y = y[: INI + int((d + CAUDA) * SR)].astype('float32'); z = int(.6 * SR); y[-z:] *= (np.linspace(1, 0, z) ** 2)[:, None]; mapa[nome] = [round((pos - 1200) / SR, 5), round(len(y) / SR, 5)]; out += [y, np.zeros((2400, 2), 'float32')]; pos += len(y) + 2400; F[nome] = y
         c = y[INI:INI + int(d * SR)]; print(nome, 'rms %.1f pico %.2f' % (20 * np.log10(np.sqrt((c ** 2).mean())), np.abs(c).max()), med)
     np.savez(SAIDA + '/blocos.npz', **F); sf.write(SAIDA + '/musica.wav', np.concatenate(out), SR, subtype='PCM_16'); json.dump({'bpm': BPM, 'antes': .2, 'trechos': mapa}, open(SAIDA + '/musica.json', 'w'))
     subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', SAIDA + '/musica.wav', '-c:a', 'libmp3lame', '-b:a', '160k', SAIDA + '/musica.mp3'], check=True); print(mapa, os.path.getsize(SAIDA + '/musica.mp3'))

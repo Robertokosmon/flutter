@@ -17,6 +17,10 @@ for (let i = 1; i <= 24; i++) {
   const s = criar('guerra', i), [A, B] = s.exercitos; A.forEach((a, j) => { assert.equal(a.classe, B[j].classe); assert.ok(Math.abs(a.x - B[j].x) < 1e-6 && Math.abs(a.y + B[j].y - (A[0].y + B[0].y)) < 1e-6, 'formação espelhada'); assert.ok(a.y > ARENA.y + 50 && B[j].y < ARENA.y + ARENA.h, 'dentro da arena'); });
   while (s.over === null) { s.step(); assert.ok(s.frame < 7200); } const v = s.dupla.indexOf(s.over); assert.equal(s.vivos[1 - v], 0); assert.equal(s.vivos[v], s.exercitos[v].filter((q) => q.vivo).length); assert.equal(s.vivos[v], Object.values(s.cont[v]).reduce((a, b) => a + b));
 }
+for (let i = 1; i <= 60; i++) { // antes da guerra: herói, grito, herói, grito e só então avançam, sem demorar
+  const s = criar('guerra', i), L = []; let y = s.soldados[0].y; assert.ok(s.falas.length === 2 && s.falas.every((f) => f && !f.includes('{') && f.length <= 25), s.falas.join()); while (!s.marchou) { assert.equal(s.soldados[0].y, y); s.step(); L.push(...s.events); }
+  assert.deepEqual(L.map((e) => e.type + (e.lado ?? '')), ['heroi0', 'grito0', 'heroi1', 'grito1', 'marchar']); assert.ok(L.at(-1).frame / 60 < 5.2);
+}
 { const g = roteiro(5, 'guerra'); for (let i = 1; i < 40; i++) if (aberturaNova(i, 'guerra', g)) { const s = criar('guerra', i); assert.notEqual(s.formacao, g.formacao); assert.ok(!s.dupla.every((t) => g.dupla.includes(t))); } }
 for (const modo of ['arena', 'demonios', 'masmorra', 'guerra']) for (let i = 1; i <= 12; i++) { // a música termina exatamente na vitória, quase sem mudar de velocidade
   const p = planejar(roteiro(i, modo), 60); assert.ok(p.vel >= 0.965 && p.vel <= 1.035, 'velocidade ' + p.vel); assert.ok(p.entra >= 0.3 && p.entra < 9, 'entrada ' + p.entra); assert.ok(Math.abs(p.entra + (p.trechos.length * 4 + p.resto) * p.compasso - p.win) < 1e-6); assert.equal(p.trechos.at(-1), 'X');

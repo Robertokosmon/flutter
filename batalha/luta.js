@@ -48,7 +48,7 @@ function avaliarGuerra(seed) {
   const s = new SimGuerra(seed); let lead = -1, trocas = 0, ultima = 0, maior = 0;
   while (s.over === null && s.frame < FPS * 120) { s.step(); const d = s.vivos[0] - s.vivos[1], l = d > 1 ? 0 : d < -1 ? 1 : lead; maior = Math.max(maior, Math.abs(d)); if (l !== lead) { lead = l; trocas++; ultima = s.t; } }
   if (s.over === null) return null;
-  const dur = s.frame / FPS, sobram = Math.max(...s.vivos); // boa guerra: poucos de pé no fim, com viradas, e a última tarde
+  const dur = s.t, sobram = Math.max(...s.vivos); // boa guerra: poucos de pé no fim, com viradas, e a última tarde
   const nota = Math.max(0, 9 - sobram * 0.6) + Math.min(trocas, 8) * 0.5 + (ultima / dur) * 5 + (dur > 26 && dur < 40 ? 2 : 0);
   return { seed, nota: +nota.toFixed(2), dur: +dur.toFixed(1), vence: CORES[s.over], dupla: s.dupla.map((t) => CORES[t]).join(' x '), formacao: s.formacao, sobram, maior, trocas, ultima: +ultima.toFixed(1), lado: s.over === s.dupla[0] ? 0 : 1 };
 }
@@ -58,14 +58,14 @@ export const avaliar = (seed, modo) => ({ arena: avaliarArena, demonios: avaliar
 export function roteiro(seed, modo = 'arena') {
   const s = criar(modo, seed), eventos = [], { rival } = s, inicio = saida(s);
   while (s.over === null || s.overFrames < FINAL * FPS) { s.step(); eventos.push(...s.events); if (s.frame > FPS * 150) break; }
-  return { seed, modo, saida: inicio, rival, dupla: s.dupla, formacao: s.formacao, total: s.frame, vencedor: s.over, eventos };
+  return { seed, modo, saida: inicio, rival, dupla: s.dupla, formacao: s.formacao, fala: s.fala, total: s.frame, vencedor: s.over, eventos };
 }
 
 const saida = (s) => s.warriors.map((w) => (w.fora ? null : [w.x, w.y]));
 // Uma abertura é nova quando toda cor sai de outro lugar e, na arena, ninguém repete o primeiro rival.
 export function aberturaNova(seed, modo, antes) {
   if (!antes) return true; const s = criar(modo, seed), P = saida(s), mesmo = modo === antes.modo;
-  if (modo === 'guerra' && mesmo && s.formacao === antes.formacao) return false; // outra formação
+  if (modo === 'guerra' && mesmo && (s.formacao === antes.formacao || s.fala === antes.fala)) return false; // outra formação e outra provocação
   if (modo === 'masmorra' || modo === 'guerra') return !mesmo || !s.dupla.every((t) => antes.dupla.includes(t)); // outra dupla de cores
   return P.every((p, i) => !p || !antes.saida[i] || Math.hypot(p[0] - antes.saida[i][0], p[1] - antes.saida[i][1]) > 230) && (modo !== 'arena' || !mesmo || s.rival.every((r, i) => r !== antes.rival[i]));
 }
