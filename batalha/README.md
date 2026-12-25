@@ -1,16 +1,14 @@
 # Batalha medieval (vídeos verticais)
 
-Quatro guerreiros lutam até sobrar um. Cada um tem um escudeiro que busca a bandeira (vida) e os itens. Gera MP4 1080x1920 a 60 fps com som.
+Página para assistir e gravar batalhas: quatro guerreiros lutam até sobrar um, e cada um tem um escudeiro que busca a bandeira (vida) e os itens. O vídeo sai em MP4 1080x1920 com som, gerado no próprio navegador.
 
-```
-node buscar.mjs 2000            # simula lutas e lista as mais emocionantes
-node render.mjs 1211 luta.mp4   # renderiza a luta de número (seed) 1211
-```
-
-Precisa de Node 22+, Playwright com Chromium, ffmpeg e Python 3 com numpy.
+Para rodar no computador, sirva a pasta (`npx serve .`) e abra no Chrome. Abrir o `index.html` direto não funciona, por causa dos módulos.
 
 - `sim.js`: regras da luta. Vida, dano, tempos e velocidades ficam em `RULES`.
-- `draw.js`: visual. Os bonecos são provisórios (`body`, `weapon`, `shield`, `squireDraw`).
-- `audio.py`: trilha e efeitos, sintetizados a partir dos eventos da luta.
+- `draw.js`: desenho dos guerreiros, da arena e dos efeitos.
+- `som.js`: música e efeitos, sintetizados a partir dos eventos da luta.
+- `luta.js`: sorteio e nota das lutas. `app.js`: a tela e a gravação.
+- `node buscar.mjs 2000`: confere o equilíbrio entre as cores.
+- `node testar.mjs pasta 30`: testa a página inteira, inclusive gravar e baixar (precisa de Playwright).
 
-Mudar `RULES` muda o resultado de cada seed: rode `buscar.mjs` de novo. Fonte: Germania One (OFL).
+Mudar `RULES` muda o resultado de cada número de luta. `libs/` traz o Mediabunny (MPL 2.0) e o codificador AAC do FFmpeg (LGPL). Fonte: Germania One (OFL).

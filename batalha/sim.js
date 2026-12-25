@@ -37,7 +37,7 @@ export class Sim {
     const { x, y, w, h } = ARENA;
     const px = [x + 150, x + w - 150, x + 150, x + w - 150], py = [y + 190, y + 190, y + h - 130, y + h - 130];
     this.warriors = [0, 1, 2, 3].map((i) => ({
-      kind: 'warrior', team: i, x: px[i], y: py[i], vx: 0, vy: 0, hp: RULES.hp, aim: 0, face: i % 2 ? -1 : 1,
+      kind: 'warrior', team: i, x: px[i], y: py[i], vx: 0, vy: 0, hp: RULES.hp, aim: i % 2 ? Math.PI : 0, face: i % 2 ? -1 : 1,
       state: 'run', st: 0, cd: 0, chargeCd: 0.2 + this.r() * 0.3, target: null, retarget: 0, big: 0, fury: 0, shield: 0,
       walk: this.r() * 6, hurt: 0, radius: 44, blockDelay: 0, strafe: this.r() < 0.5 ? 1 : -1, alive: true,
     }));

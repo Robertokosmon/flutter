@@ -1,0 +1,34 @@
+// Escolha da luta: simula sem desenhar e dá nota para a emoção.
+import { Sim, RULES, FPS } from './sim.js';
+export const CORES = ['vermelho', 'azul', 'verde', 'amarelo'];
+const KEYS = ['flag', 'weapon', 'shield', 'fury', 'block', 'clash', 'superblock', 'hit'];
+export const FINAL = 3.6; // segundos de comemoração depois da vitória
+export function avaliar(seed) {
+  const s = new Sim(seed), c = Object.fromEntries(KEYS.map((k) => [k, 0])); let lead = -1, trocas = 0, first = 0, clump = 0, n = 0;
+  while (s.over === null && s.frame < FPS * 120) {
+    s.step(); for (const e of s.events) { if (e.type in c) c[e.type]++; if (e.type === 'buff') c[e.kind]++; if (e.type === 'death' && !first) first = s.frame / FPS; }
+    if (s.frame % 10) continue; const al = s.alive(), l = al.reduce((a, b) => (b.hp > a.hp + 60 ? b : a)).team; if (l !== lead) { lead = l; trocas++; }
+    if (al.length > 2) { n++; const X = al.map((w) => w.x), Y = al.map((w) => w.y); if (Math.hypot(Math.max(...X) - Math.min(...X), Math.max(...Y) - Math.min(...Y)) < 420) clump++; }
+  }
+  if (s.over === null) return null; const dur = s.frame / FPS, fim = s.warriors[s.over].hp / RULES.hp, bolo = clump / n;
+  const nota = (dur >= 30 && dur <= 45 ? 4 : 0) + (1 - fim) * 4 + Math.min(trocas, 10) * 0.25 + Math.min(c.flag, 5) * 0.5 + ['weapon', 'shield', 'fury'].filter((k) => c[k]).length + (first > 10 && first < 22 ? 2 : 0) + Math.min(c.clash, 6) * 0.2 + Math.min(c.superblock, 3) * 0.3 - bolo * 6;
+  return { seed, nota: +nota.toFixed(2), dur: +dur.toFixed(1), first: +first.toFixed(1), vence: CORES[s.over], fim: +fim.toFixed(2), bolo: +bolo.toFixed(2), trocas, ...c };
+}
+
+// Luta inteira de uma vez: duração, vencedor e todos os eventos (o som precisa saber o futuro).
+export function roteiro(seed) {
+  const s = new Sim(seed), eventos = [];
+  while (s.over === null || s.overFrames < FINAL * FPS) { s.step(); eventos.push(...s.events); if (s.frame > FPS * 150) break; }
+  return { seed, total: s.frame, vencedor: s.over, eventos };
+}
+
+// Sorteia lutas por ~1 segundo e devolve a melhor. vencedor: 0 a 3, ou null para surpresa.
+export async function sortear(vencedor = null, ms = 1000) {
+  const t0 = performance.now(); let best = null, n = 0;
+  while (n < 5000 && (!best || performance.now() - t0 < ms)) {
+    const l = avaliar(1 + Math.floor(Math.random() * 1e9)); n++;
+    if (l && (vencedor === null || l.vence === CORES[vencedor]) && (!best || l.nota > best.nota)) best = l;
+    if (n % 3 === 0) await new Promise((r) => setTimeout(r));
+  }
+  return best.seed;
+}

@@ -12,8 +12,8 @@ const lerp = (a, b, t) => a + (b - a) * t, clamp = (v, a = 0, b = 1) => Math.max
 const ease = (t) => 1 - Math.pow(1 - clamp(t), 3), back = (t) => { t = clamp(t) - 1; return 1 + 2.7 * t * t * t + 1.7 * t * t; };
 
 export class View {
-  constructor(ctx) {
-    this.g = ctx; this.r = rng(99); this.parts = []; this.texts = []; this.rings = []; this.arcs = []; this.marks = [];
+  constructor(ctx, scale = 1) {
+    this.g = ctx; this.k = scale; this.r = rng(99); this.parts = []; this.texts = []; this.rings = []; this.arcs = []; this.marks = [];
     this.shake = 0; this.flash = 0; this.banner = null; this.hp = [1, 1, 1, 1]; this.f = 0; this.score = [0, 0, 0, 0];
     this.noise = Array.from({ length: COLS * ROWS }, () => this.r());
     this.glow = {};
@@ -88,27 +88,34 @@ export class View {
 
   path(fill, fn, lw = 7) { const g = this.g; g.beginPath(); fn(g); g.closePath(); g.lineJoin = 'round'; if (lw) { g.lineWidth = lw; g.strokeStyle = INK; g.stroke(); } g.fillStyle = fill; g.fill(); }
 
-  floor(sim) {
-    const g = this.g, { x, y, w, h } = ARENA, C = sim.cells;
-    for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
-      const i = r * COLS + c, f = TEAMS[C[i]].floor, k = 0.86 + this.noise[(r >> 1) * COLS + ((c + (r >> 1 & 1)) >> 1)] * 0.3; // lajes de pedra 2x2
-      g.fillStyle = `rgb(${f[0] * k | 0},${f[1] * k | 0},${f[2] * k | 0})`; g.fillRect(x + c * CELL, y + r * CELL, CELL + 0.5, CELL + 0.5);
+  floor(sim) { // chão em cache: só as lajes que mudaram de dono são redesenhadas
+    const { x, y, w, h } = ARENA, C = sim.cells;
+    if (!this.tiles) {
+      this.tiles = new OffscreenCanvas(w, h); this.base = new OffscreenCanvas(w, h); this.own = new Int8Array(C.length).fill(-1);
+      this.vig = new OffscreenCanvas(w, h); const g = this.vig.getContext('2d'), v = g.createRadialGradient(w / 2, h / 2, 380, w / 2, h / 2, 850);
+      v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.5)'); g.fillStyle = v; g.fillRect(0, 0, w, h);
     }
-    g.strokeStyle = 'rgba(0,0,0,.22)'; g.lineWidth = 3; g.beginPath();
-    for (let r = 0; r <= ROWS; r += 2) { g.moveTo(x, y + r * CELL); g.lineTo(x + w, y + r * CELL); }
-    for (let r = 0; r < ROWS; r += 2) for (let c = (r >> 1 & 1); c <= COLS; c += 2) { g.moveTo(x + c * CELL, y + r * CELL); g.lineTo(x + c * CELL, y + Math.min(ROWS, r + 2) * CELL); }
-    g.stroke();
-    // fronteiras acesas entre as cores
-    const P = [0, 1, 2, 3].map(() => new Path2D()), n = 3;
+    const t = this.tiles.getContext('2d'); let changed = false;
     for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
-      const a = C[r * COLS + c], X = x + c * CELL, Y = y + r * CELL;
-      if (c + 1 < COLS) { const b = C[r * COLS + c + 1]; if (b !== a) { P[a].moveTo(X + CELL - n, Y); P[a].lineTo(X + CELL - n, Y + CELL); P[b].moveTo(X + CELL + n, Y); P[b].lineTo(X + CELL + n, Y + CELL); } }
-      if (r + 1 < ROWS) { const b = C[(r + 1) * COLS + c]; if (b !== a) { P[a].moveTo(X, Y + CELL - n); P[a].lineTo(X + CELL, Y + CELL - n); P[b].moveTo(X, Y + CELL + n); P[b].lineTo(X + CELL, Y + CELL + n); } }
+      const i = r * COLS + c; if (this.own[i] === C[i]) continue; this.own[i] = C[i]; changed = true;
+      const o = r >> 1 & 1, X = c * CELL, Y = r * CELL, f = TEAMS[C[i]].floor, k = 0.86 + this.noise[(r >> 1) * COLS + ((c + o) >> 1)] * 0.3; // lajes de pedra 2x2
+      t.fillStyle = `rgb(${f[0] * k | 0},${f[1] * k | 0},${f[2] * k | 0})`; t.fillRect(X, Y, CELL, CELL); t.fillStyle = 'rgba(0,0,0,.22)';
+      t.fillRect(X, r % 2 ? Y + CELL - 1.5 : Y, CELL, 1.5); t.fillRect((c + o) % 2 ? X + CELL - 1.5 : X, Y, 1.5, CELL);
     }
-    g.save(); g.globalCompositeOperation = 'lighter'; g.lineCap = 'square';
-    P.forEach((p, i) => { g.strokeStyle = TEAMS[i].c; g.globalAlpha = 0.14; g.lineWidth = 20; g.stroke(p); g.globalAlpha = 0.95; g.lineWidth = 4; g.stroke(p); });
-    g.restore();
-    const v = g.createRadialGradient(W / 2, y + h / 2, 380, W / 2, y + h / 2, 850); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.5)'); g.fillStyle = v; g.fillRect(x, y, w, h);
+    if (changed) {
+      const g = this.base.getContext('2d'); g.drawImage(this.tiles, 0, 0);
+      // fronteiras acesas entre as cores
+      const P = [0, 1, 2, 3].map(() => new Path2D()), n = 3;
+      for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+        const a = C[r * COLS + c], X = c * CELL, Y = r * CELL;
+        if (c + 1 < COLS) { const b = C[r * COLS + c + 1]; if (b !== a) { P[a].moveTo(X + CELL - n, Y); P[a].lineTo(X + CELL - n, Y + CELL); P[b].moveTo(X + CELL + n, Y); P[b].lineTo(X + CELL + n, Y + CELL); } }
+        if (r + 1 < ROWS) { const b = C[(r + 1) * COLS + c]; if (b !== a) { P[a].moveTo(X, Y + CELL - n); P[a].lineTo(X + CELL, Y + CELL - n); P[b].moveTo(X, Y + CELL + n); P[b].lineTo(X + CELL, Y + CELL + n); } }
+      }
+      g.save(); g.globalCompositeOperation = 'lighter'; g.lineCap = 'square';
+      P.forEach((p, i) => { g.strokeStyle = TEAMS[i].c; g.globalAlpha = 0.14; g.lineWidth = 20; g.stroke(p); g.globalAlpha = 0.95; g.lineWidth = 4; g.stroke(p); });
+      g.restore(); g.drawImage(this.vig, 0, 0);
+    }
+    this.g.drawImage(this.base, x, y);
   }
   walls() {
     const g = this.g, { x, y, w, h } = ARENA; g.lineJoin = 'round';
@@ -247,7 +254,7 @@ export class View {
       if (!w.alive) { g.strokeStyle = '#ff4354'; g.lineWidth = 9; g.lineCap = 'round'; g.beginPath(); g.moveTo(x + bw / 2 - 26, y - 22); g.lineTo(x + bw / 2 + 26, y + 24); g.moveTo(x + bw / 2 + 26, y - 22); g.lineTo(x + bw / 2 - 26, y + 24); g.stroke(); } });
   }
   draw(sim) {
-    const g = this.g; g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.fillStyle = '#0a080e'; g.fillRect(0, 0, W, H);
+    const g = this.g; g.setTransform(this.k, 0, 0, this.k, 0, 0); g.globalAlpha = 1; g.fillStyle = '#0a080e'; g.fillRect(0, 0, W, H);
     g.save(); const q = this.f * 2.1; g.translate(Math.sin(q) * this.shake, Math.cos(q * 1.3) * this.shake);
     let z = 0; if (this.winAt) { const w = sim.warriors[this.winner]; z = ease((this.f - this.winAt - 25) / 60); const s = 1 + z * 0.32, cx = clamp(w.x, W / 2 / s + 0, W - W / 2 / s), cy = w.y - 60; g.translate(lerp(cx, W / 2, 0), lerp(cy, 900, z * 0.55)); g.scale(s, s); g.translate(-cx, -cy); }
     this.floor(sim);
