@@ -1,4 +1,4 @@
-// Trilha e efeitos sonoros, sintetizados a partir dos eventos da luta. Nada de arquivo de áudio.
+// Som da luta: efeitos sintetizados a partir dos eventos, e a trilha de orquestra montada do tamanho de cada luta.
 import { rng } from './sim.js';
 export const SR = 48000;
 const TAU = Math.PI * 2;
@@ -40,8 +40,8 @@ function banco() {
 }
 
 // Devolve efeitos e música separados, para poder desligar só a música.
-export function compor(roteiro, fps) {
-  const b = banco(), dur = roteiro.total / fps, N = Math.floor(dur * SR), novo = () => [new Float32Array(N), new Float32Array(N)], fx = novo(), mu = novo(); r = rng(roteiro.seed);
+export function compor(roteiro, fps, trilha = null) {
+  const b = banco(), dur = roteiro.total / fps, N = Math.floor(dur * SR), novo = () => [new Float32Array(N), new Float32Array(N)], fx = novo(), mu = novo(), plano = planejar(roteiro, fps, trilha?.bpm), tom = trilha ? plano.vel : 1; r = rng(roteiro.seed);
   const put = (o, t, s, g = 1, x = 540) => { const a = Math.floor(t * SR), p = (0.5 + (x / 1080 - 0.5) * 0.6) * Math.PI / 2, l = g * Math.cos(p) * 1.41, d = g * Math.sin(p) * 1.41, n = Math.min(s.length, N - a), L = o[0], R = o[1]; for (let i = 0; i < n; i++) { L[a + i] += s[i] * l; R[a + i] += s[i] * d; } };
   const pick = (k) => b[k][Math.floor(r() * b[k].length)], mortes = [], salas = [], cartas = [], ev = roteiro.eventos; let win = dur;
   const livre = {}, cabe = (k, t, d) => { if (t < (livre[k] ?? -1)) return false; livre[k] = t + d; return true; }; // com 200 na tela, nem todo golpe faz barulho
@@ -54,7 +54,7 @@ export function compor(roteiro, fps) {
       case 'bola': if (cabe('b', t, 0.1)) put(fx, t, b.charge, 0.22, x); break;
       case 'fogo': if (cabe('g', t, 0.08)) { put(fx, t, b.knock, 0.5, x); put(fx, t, b.d2, 0.16, x); } break;
       case 'baixa': if (cabe('m', t, 0.09)) put(fx, t, pick('hit'), 0.42, x); break;
-      case 'marchar': put(fx, t, horn(146.8, 0.5), 0.5); put(fx, t + 0.42, horn(220, 1.1), 0.55); break;
+      case 'marchar': put(fx, t, horn(146.8 * tom, 0.5), 0.5); put(fx, t + 0.42, horn(220 * tom, 1.1), 0.55); break;
       case 'choque': put(fx, t, b.d1, 1.1); for (let i = 0; i < 6; i++) put(fx, t + i * 0.05, pick('clash'), 0.4, 200 + 130 * i); break;
       case 'marco': mortes.push(t); put(fx, t, b.gongo, 0.55); break;
       case 'swing': put(fx, t, pick('swing'), e.big ? 0.5 : 0.3, x); break;
@@ -81,28 +81,63 @@ export function compor(roteiro, fps) {
       case 'flag': put(fx, t, b.flag, 0.75, x); break;
       case 'buff': put(fx, t, b.buff, 0.6, x); put(fx, t, b.buff2, 0.3, x); break;
       case 'death': mortes.push(t); put(fx, t, b.d1, 1.3); put(fx, t, b.d2, 0.6); put(fx, t, b.d3, 0.4); break;
-      case 'win': win = t; if (roteiro.modo !== 'arena') put(fx, t, b.gongo, 0.9); break;
+      case 'win': win = t; if (roteiro.modo !== 'arena' && !trilha) put(fx, t, b.gongo, 0.9); break;
     }
   }
-  // tambores de guerra que aceleram a cada morte
-  const pat = [1, 0, 0, 0.5, 0, 0, 0.8, 0, 1, 0, 0.5, 0, 0.8, 0, 0.6, 0.6], full = [1, 0.3, 0.5, 0.6, 0.4, 0.3, 0.9, 0.4, 1, 0.4, 0.6, 0.4, 0.9, 0.5, 0.8, 0.8];
-  for (let t = 0, i = 0; t < win - 0.05; i++) {
-    const escolhendo = cartas.some((c) => t > c && t < c + 3), sala = salas.filter((d) => d <= t).length - 1;
-    const lv = roteiro.modo === 'masmorra' ? (escolhendo ? 0 : Math.min(3, sala)) : roteiro.modo === 'guerra' ? (t < 2.3 ? 0 : Math.min(3, 1 + (mortes.filter((d) => d <= t).length >> 1))) : roteiro.modo === 'demonios' ? Math.min(3, Math.floor(t / 14)) : mortes.filter((d) => d <= t).length, st = 60 / (118 + 12 * lv) / 4, j = i % 16, v = (lv ? full : pat)[j];
-    if (pat[j] > 0.7) put(mu, t, b.big, 0.6 * pat[j]); else if (v) put(mu, t, b.tom, 0.33 * v, 300 + 480 * (i % 2));
-    if (lv >= 2) put(mu, t, b.hat, 0.12);
-    if (i % 64 === 0) put(mu, t, horn([73.4, 73.4, 87.3, 65.4][(i / 64) % 4], Math.min(st * 60, Math.max(0.4, win - t))), 0.34);
-    if (i % 128 === 112) { put(mu, t, horn(146.8, st * 7), 0.22); put(mu, t + st * 8, horn(174.6, st * 7), 0.22); }
-    t += st;
-  }
-  for (const [d, f, l] of [[0, 293.7, 0.22], [0.24, 293.7, 0.22], [0.48, 293.7, 0.22], [0.72, 440, 1.7]]) {
-    for (const [m, g] of [[1, 0.4], [0.5, 0.4], [l > 1 ? 1.26 : 1, 0.18]]) put(mu, win + 0.55 + d, horn(f * m, l), g);
-    put(mu, win + 0.55 + d, b.big, 0.7);
-  }
+  if (trilha) { orquestra(mu, trilha, plano); for (const c of cartas) abafar(mu, c, Math.min(win, c + 3)); } else tambores();
   return { fx, mu };
+
+  function tambores() { // reserva, se o arquivo da orquestra não carregar: tambores de guerra que aceleram a cada morte
+      const pat = [1, 0, 0, 0.5, 0, 0, 0.8, 0, 1, 0, 0.5, 0, 0.8, 0, 0.6, 0.6], full = [1, 0.3, 0.5, 0.6, 0.4, 0.3, 0.9, 0.4, 1, 0.4, 0.6, 0.4, 0.9, 0.5, 0.8, 0.8];
+    for (let t = 0, i = 0; t < win - 0.05; i++) {
+      const escolhendo = cartas.some((c) => t > c && t < c + 3), sala = salas.filter((d) => d <= t).length - 1;
+      const lv = roteiro.modo === 'masmorra' ? (escolhendo ? 0 : Math.min(3, sala)) : roteiro.modo === 'guerra' ? (t < 2.3 ? 0 : Math.min(3, 1 + (mortes.filter((d) => d <= t).length >> 1))) : roteiro.modo === 'demonios' ? Math.min(3, Math.floor(t / 14)) : mortes.filter((d) => d <= t).length, st = 60 / (118 + 12 * lv) / 4, j = i % 16, v = (lv ? full : pat)[j];
+      if (pat[j] > 0.7) put(mu, t, b.big, 0.6 * pat[j]); else if (v) put(mu, t, b.tom, 0.33 * v, 300 + 480 * (i % 2));
+      if (lv >= 2) put(mu, t, b.hat, 0.12);
+      if (i % 64 === 0) put(mu, t, horn([73.4, 73.4, 87.3, 65.4][(i / 64) % 4], Math.min(st * 60, Math.max(0.4, win - t))), 0.34);
+      if (i % 128 === 112) { put(mu, t, horn(146.8, st * 7), 0.22); put(mu, t + st * 8, horn(174.6, st * 7), 0.22); }
+      t += st;
+    }
+    for (const [d, f, l] of [[0, 293.7, 0.22], [0.24, 293.7, 0.22], [0.48, 293.7, 0.22], [0.72, 440, 1.7]]) {
+      for (const [m, g] of [[1, 0.4], [0.5, 0.4], [l > 1 ? 1.26 : 1, 0.18]]) put(mu, win + 0.55 + d, horn(f * m, l), g);
+      put(mu, win + 0.55 + d, b.big, 0.7);
+    }
+  }
 }
-export function mixar({ fx, mu }, musica) {
+
+// ---- orquestra: trechos gravados (musica/), montados do tamanho exato da luta ----
+let pedido;
+export const carregarTrilha = () => (pedido ??= (async () => {
+  const [mapa, mp3] = await Promise.all(['json', 'mp3'].map(async (x) => { const q = await fetch('musica/musica.' + x); if (!q.ok) throw new Error('música: ' + q.status); return x === 'json' ? q.json() : q.arrayBuffer(); }));
+  const a = await new OfflineAudioContext(2, 1, SR).decodeAudioData(mp3), c = [a.getChannelData(0), a.getChannelData(1)]; let zero = 0; while (Math.abs(c[0][zero]) < 0.4 && zero < SR) zero++; // o estalo do começo marca o ponto zero
+  if (zero >= SR) throw new Error('música sem marca'); return { ...mapa, c, zero };
+})().catch((e) => { console.warn(e); pedido = null; return null; }));
+
+const VALE = { arena: ['hit', 'block', 'clash', 'superblock'], demonios: ['dhit', 'dkill'], masmorra: ['dhit', 'dkill'], guerra: ['choque'] };
+// A música explode no primeiro choque e o golpe final cai na vitória: conta quantos compassos cabem e ajusta a velocidade um tiquinho.
+export function planejar(roteiro, fps, bpm = 140) {
+  const seg = (k) => k.frame / fps, win = seg(roteiro.eventos.find((e) => e.type === 'win') ?? { frame: roteiro.total }), choque = roteiro.eventos.find((e) => VALE[roteiro.modo].includes(e.type) && seg(e) > 1.6), bar = 240 / bpm;
+  let entra = Math.min(choque ? seg(choque) : 3, 7.5, win - bar * 4), n = Math.max(4, Math.round((win - entra) / bar)); const vel = Math.max(0.965, Math.min(1.035, (n * bar) / (win - entra))); entra = win - (n * bar) / vel;
+  const q = n >> 2, L = { 1: 'X', 2: 'C1 X', 3: 'B1 C1 X', 4: 'B1 B2 C1 X', 5: 'A2 B1 B2 C1 X', 6: 'A1 B1 B2 C1 C2 X', 7: 'A1 A2 B1 B2 C1 C2 X', 8: 'A1 A2 B1 B2 K C1 C2 X', 9: 'A1 A2 B1 A2 B2 K C1 C2 X', 10: 'A1 A2 B1 A2 B1 B2 K C1 C2 X' };
+  const meio = L[q] ?? 'A1 A2 B1 ' + 'A1 A2 B1 '.repeat(Math.floor((q - 10) / 3)) + ['', 'A2 ', 'A1 A2 '][(q - 10) % 3] + 'A2 B1 B2 K C1 C2 X';
+  return { win, entra, vel, compasso: bar / vel, resto: n % 4, trechos: meio.split(' ') };
+}
+function orquestra(o, T, p) {
+  const poe = (nome, t, g = 1, de = 0, liga = 0.004) => { // toca o trecho com o tempo 'de' (segundos da música) caindo em t
+    const [ini, dur] = T.trechos[nome], fim = T.zero + Math.floor((ini + dur) * SR) - 3, x0 = T.zero + (ini + T.antes + de) * SR, a = Math.max(0, Math.ceil((de ? t - 0.02 : t - T.antes / p.vel) * SR)), N = o[0].length;
+    for (let k = 0; k < 2; k++) { const s = T.c[k], d = o[k]; for (let i = a; i < N; i++) { const q = x0 + (i - t * SR) * p.vel, j = Math.floor(q); if (j >= fim) break; if (j < 1) continue; const f = q - j, y0 = s[j - 1], y1 = s[j], y2 = s[j + 1], y3 = s[j + 2], e = Math.min(1, (i - a) / (liga * SR)); d[i] += g * e * (y1 + 0.5 * f * (y2 - y0 + f * (2 * y0 - 5 * y1 + 4 * y2 - y3 + f * (3 * (y1 - y2) + y3 - y0)))); } }
+  };
+  const c = p.compasso, C = (240 / T.bpm); poe('E', 0.03, 0.55); poe('I', 0, 1, Math.max(0.001, 5 * C - p.entra * p.vel), 0.4); poe('E', p.entra, 0.8);
+  let t = p.entra; if (p.resto) { poe('P', t, 1, (4 - p.resto) * C); t += p.resto * c; }
+  for (const n of p.trechos) { poe(n, t); t += 4 * c; }
+  for (const d of o) for (let i = Math.floor((p.win - 0.27) * SR), f = Math.floor(p.win * SR); i < f; i++) d[i] *= 1 - 0.9 * Math.min(1, (i / SR - p.win + 0.27) / 0.07); // o vácuo antes do golpe final
+  poe('V', p.win);
+}
+function abafar(o, de, ate) { // enquanto escolhem cartas, a música parece vir de outra sala
+  const a = Math.floor((de - 0.1) * SR), b = Math.min(o[0].length, Math.floor((ate + 0.25) * SR)); for (const x of o) { let y1 = 0, y2 = 0; for (let i = Math.max(0, a); i < b; i++) { const t = i / SR, m = Math.max(0, Math.min(1, (t - de + 0.1) / 0.25, (ate + 0.25 - t) / 0.3)); y1 += 0.055 * (x[i] - y1); y2 += 0.055 * (y1 - y2); x[i] = x[i] * (1 - m) + y2 * 0.85 * m; } }
+}
+export function mixar({ fx, mu }, musica) { // com a orquestra tocando, os golpes ficam um degrau abaixo dela
   const N = fx[0].length, f = Math.floor(0.35 * SR); let m = 1e-9;
-  const out = [0, 1].map((c) => { const o = new Float32Array(N), a = fx[c], b = mu[c], g = musica ? 0.75 : 0; for (let i = 0; i < N; i++) { let v = Math.tanh((a[i] * 0.8 + b[i] * g) * 0.95); if (N - i < f) v *= (N - i) / f; o[i] = v; if (Math.abs(v) > m) m = Math.abs(v); } return o; });
+  const out = [0, 1].map((c) => { const o = new Float32Array(N), a = fx[c], b = mu[c], g = musica ? 1 : 0, h = musica ? 0.46 : 0.8; for (let i = 0; i < N; i++) { let v = Math.tanh((a[i] * h + b[i] * g) * 0.95); if (N - i < f) v *= (N - i) / f; o[i] = v; if (Math.abs(v) > m) m = Math.abs(v); } return o; });
   for (const o of out) for (let i = 0; i < N; i++) o[i] *= 0.89 / m; return out;
 }

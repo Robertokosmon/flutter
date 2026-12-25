@@ -1,5 +1,5 @@
 // Confere que uma luta nova não repete a abertura da anterior e que os rivais trocam durante a luta: node abertura.test.mjs
-import assert from 'node:assert/strict'; import { criar, aberturaNova, sortear, roteiro } from './luta.js'; import { MELHORIAS } from './masmorra.js'; import { CLASSES, FORMACOES } from './guerra.js'; import { ARENA } from './sim.js';
+import assert from 'node:assert/strict'; import { criar, aberturaNova, sortear, roteiro } from './luta.js'; import { MELHORIAS } from './masmorra.js'; import { CLASSES, FORMACOES } from './guerra.js'; import { ARENA } from './sim.js'; import { planejar } from './som.js';
 const n = 4000, par = Array.from({ length: 4 }, () => [0, 0, 0, 0]), perto = (v, p, m) => assert.ok(Math.abs(v / n - p) < 0.03, m), duplas = {};
 for (let i = 1; i <= n; i++) {
   const s = criar('arena', i); s.rival.forEach((r, t) => { par[t][r]++; assert.equal(s.rival[r], t, 'rivais em dupla'); assert.equal(s.warriors[t].target.team, r); });
@@ -18,5 +18,8 @@ for (let i = 1; i <= 24; i++) {
   while (s.over === null) { s.step(); assert.ok(s.frame < 7200); } const v = s.dupla.indexOf(s.over); assert.equal(s.vivos[1 - v], 0); assert.equal(s.vivos[v], s.exercitos[v].filter((q) => q.vivo).length); assert.equal(s.vivos[v], Object.values(s.cont[v]).reduce((a, b) => a + b));
 }
 { const g = roteiro(5, 'guerra'); for (let i = 1; i < 40; i++) if (aberturaNova(i, 'guerra', g)) { const s = criar('guerra', i); assert.notEqual(s.formacao, g.formacao); assert.ok(!s.dupla.every((t) => g.dupla.includes(t))); } }
+for (const modo of ['arena', 'demonios', 'masmorra', 'guerra']) for (let i = 1; i <= 12; i++) { // a música termina exatamente na vitória, quase sem mudar de velocidade
+  const p = planejar(roteiro(i, modo), 60); assert.ok(p.vel >= 0.965 && p.vel <= 1.035, 'velocidade ' + p.vel); assert.ok(p.entra >= 0.3 && p.entra < 9, 'entrada ' + p.entra); assert.ok(Math.abs(p.entra + (p.trechos.length * 4 + p.resto) * p.compasso - p.win) < 1e-6); assert.equal(p.trechos.at(-1), 'X');
+}
 const x = roteiro(5, 'masmorra'), y = roteiro(5, 'masmorra'); assert.deepEqual(x, y, 'mesmo número, mesma luta');
 console.log('aberturas ok; lutas em que cada cor enfrentou as três:', variados + '/200');

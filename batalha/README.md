@@ -10,7 +10,8 @@ Para rodar no computador, sirva a pasta (`npx serve .`) e abra no Chrome. Abrir 
 - `guerra.js`: 100 contra 100, sempre com a mesma formação espelhada. Classes em `CLASSES`, formações em `FORMACOES`. Os bonecos ficam em `exercito.js`.
 - `monstros.js`: desenho do espectro, da gárgula e da fera.
 - `draw.js`: desenho dos guerreiros, da arena e dos efeitos.
-- `som.js`: música e efeitos, sintetizados a partir dos eventos da luta.
+- `som.js`: efeitos sintetizados a partir dos eventos, e a trilha montada do tamanho exato de cada luta (o primeiro choque e a vitória caem no compasso).
+- `musica/`: a orquestra. `compor.py` tem a partitura e a mesa de som, e grava os trechos de `musica.mp3`. Origem e licenças em `musica/LICENCAS.md`.
 - `luta.js`: sorteio e nota das lutas. `app.js`: a tela e a gravação.
 - `node buscar.mjs 2000 arena` (ou `demonios`, `masmorra`, `guerra`): confere o equilíbrio entre as cores.
 - `node testar.mjs pasta 30`: testa a página inteira, inclusive gravar e baixar (precisa de Playwright).

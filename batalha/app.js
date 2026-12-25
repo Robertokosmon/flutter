@@ -2,7 +2,7 @@
 import { W, H, FPS } from './sim.js';
 import { View } from './draw.js';
 import { roteiro, sortear, criar } from './luta.js';
-import { compor, mixar, SR } from './som.js';
+import { compor, mixar, carregarTrilha, SR } from './som.js';
 
 const $ = (id) => document.getElementById(id), tela = $('tela'), ctx = tela.getContext('2d', { alpha: false });
 const guarda = { ler() { try { return JSON.parse(localStorage.getItem('batalha') || '{}'); } catch { return {}; } }, gravar(d) { try { localStorage.setItem('batalha', JSON.stringify({ ...this.ler(), ...d })); } catch { /* sem memória local, segue sem lembrar */ } } };
@@ -10,7 +10,7 @@ const pausa = (ms = 0) => new Promise((r) => setTimeout(r, ms));
 const K = tela.width / W; // prévia em resolução menor, para rodar liso no celular; o vídeo sai em 1080x1920
 
 let luta, sim, view, som, mix, buffer, ac, fonte, tocando = false, inicio = 0, base = 0, ocupado = false, cancelar = false, video = null;
-const historico = [];
+const historico = []; let pedido = 0; // só o último toque no play vale
 const downloads = window.claude?.use ? window.claude.use('downloads').catch(() => null) : Promise.resolve(undefined);
 
 const quadro = () => Math.min(luta.total, base + (tocando ? Math.max(0, Math.floor((ac.currentTime - inicio) * FPS)) : 0));
@@ -28,14 +28,17 @@ function botoes() {
   const g = $('gravar'); g.disabled = ocupado === 'sorteio'; g.textContent = ocupado === 'video' ? 'Cancelar' : video ? 'Salvar vídeo' : 'Gravar vídeo';
 }
 
-function preparaSom() { // só compõe quando precisa
-  som ??= compor(luta, FPS); mix ??= mixar(som, $('musica').checked);
+async function preparaSom() { // só compõe quando precisa
+  if (!som) { const l = luta, t = await carregarTrilha(); if (l === luta) som ??= compor(l, FPS, t); else return preparaSom(); }
+  mix ??= mixar(som, $('musica').checked);
   if (!buffer) { buffer = new AudioBuffer({ length: mix[0].length, numberOfChannels: 2, sampleRate: SR }); mix.forEach((c, i) => buffer.copyToChannel(c, i)); }
 }
 function calar() { if (fonte) { fonte.onended = null; try { fonte.stop(); } catch { /* já parou */ } fonte = null; } }
-function pausar() { if (!tocando) return; base = quadro(); tocando = false; calar(); botoes(); }
+function pausar() { pedido++; if (!tocando) return; base = quadro(); tocando = false; calar(); botoes(); }
 async function tocar() {
-  if (ocupado || tocando) return; ac ??= new AudioContext(); ac.resume(); preparaSom();
+  if (ocupado || tocando) return; ac ??= new AudioContext(); ac.resume(); const l = luta, vez = ++pedido;
+  if (!som) { const e = $('estado').textContent; estado('Afinando a orquestra…'); await pausa(20); await preparaSom(); estado(e); } else await preparaSom();
+  if (vez !== pedido || l !== luta || ocupado || tocando || document.hidden) return;
   if (base >= luta.total) base = 0;
   fonte = ac.createBufferSource(); fonte.buffer = buffer; fonte.connect(ac.destination); inicio = ac.currentTime + 0.05; fonte.start(inicio, base / FPS); tocando = true; botoes(); requestAnimationFrame(ciclo);
 }
@@ -66,7 +69,7 @@ async function gravar() {
     const M = window.Mediabunny;
     if (!(await M.canEncodeAudio('aac', { numberOfChannels: 2, sampleRate: SR, bitrate: 160e3 })) && !window.MediabunnyAacEncoder) { await script('libs/mediabunny-aac-encoder.js'); window.MediabunnyAacEncoder.registerAacEncoder(); }
     if (!(await M.canEncodeVideo('avc', { width: W, height: H, bitrate: 8e6 }))) throw Object.assign(new Error('h264'), { amigavel: 'Este navegador não gera MP4 em alta resolução. Tente no Chrome atualizado ou em outro aparelho.' });
-    preparaSom();
+    await preparaSom();
     const fps = $('fluido').checked ? 60 : 30, passo = FPS / fps, n = Math.floor(luta.total / passo), cv = new OffscreenCanvas(W, H), g = cv.getContext('2d', { alpha: false }), s = criar(luta.modo, luta.seed), v = new View(g);
     saida = new M.Output({ format: new M.Mp4OutputFormat({ fastStart: 'in-memory' }), target: new M.BufferTarget() });
     const faixaV = new M.CanvasSource(cv, { codec: 'avc', bitrate: fps === 60 ? 8e6 : 6e6, keyFrameInterval: 2 }), faixaA = new M.AudioBufferSource({ codec: 'aac', bitrate: 160e3 });
@@ -114,4 +117,4 @@ $('fluido').onchange = () => { video = null; guarda.gravar({ fluido: $('fluido')
 document.addEventListener('visibilitychange', () => { if (document.hidden) pausar(); });
 await Promise.race([document.fonts.load('40px "Germania One"'), pausa(3000)]);
 const salva = Number.isInteger(cfg.seed) && cfg.seed > 0; abrir(salva ? cfg.seed : 198, salva && $('t-' + cfg.modo) ? cfg.modo : 'arena'); ocupado = false; botoes(); estado('Aperte play para assistir ou grave direto.');
-document.body.classList.add('pronto');
+document.body.classList.add('pronto'); carregarTrilha();
