@@ -6,6 +6,6 @@ else {
   const n = +process.argv[2] || 1000, modo = process.argv[3] || 'arena', k = os.cpus().length;
   const all = (await Promise.all(Array.from({ length: k }, (_, i) => new Promise((r, j) => new Worker(new URL(import.meta.url), { workerData: { a: i + 1, n, k, modo } }).on('message', r).on('error', j))))).flat();
   const pct = (key) => { const v = all.map((x) => x[key]).sort((a, b) => a - b); return [0.1, 0.5, 0.9].map((p) => v[Math.floor(p * v.length)]).join('/'); };
-  console.log(`${all.length}/${n} lutas terminaram |`, [...CORES, 'demonios'].map((c) => `${c} ${all.filter((x) => x.vence === c).length}`).join(', '), '| p10/50/90:', (modo === 'arena' ? ['dur', 'bolo'] : modo === 'guerra' ? ['dur', 'sobram', 'maior', 'trocas', 'ultima', 'lado'] : modo === 'masmorra' ? ['dur', 'dif', 'decide', 'chefeEm', 'trocas', 'ultima'] : ['dur', 'vivos', 'dif', 'decide', 'trocas', 'morte1']).map((c) => c + ' ' + pct(c)).join(', '));
+  console.log(`${all.length}/${n} lutas terminaram |`, [...CORES, 'demonios'].map((c) => `${c} ${all.filter((x) => x.vence === c).length}`).join(', '), '| p10/50/90:', (modo === 'arena' ? ['dur', 'bolo'] : modo === 'guerra' ? ['dur', 'sobram', 'maior', 'trocas', 'ultima', 'lado', 'solta', 'heroi1', 'heroiVence'] : modo === 'masmorra' ? ['dur', 'dif', 'decide', 'chefeEm', 'trocas', 'ultima'] : ['dur', 'vivos', 'dif', 'decide', 'trocas', 'morte1']).map((c) => c + ' ' + pct(c)).join(', '));
   console.table(all.sort((a, b) => b.nota - a.nota).slice(0, 6));
 }

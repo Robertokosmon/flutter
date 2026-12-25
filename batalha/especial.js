@@ -5,6 +5,7 @@ export const CENA = { carga: 30, solta: 0.1, fim: 0.42 }; // quadros com a luta 
 export const ESPECIAL = { // quanto cada coisa enche (de 100), e o golpe: alcance, dano, quantos alvos espera ter por perto
   arena: { bate: 12, apanha: 12, defende: 5, raio: 310, perto: 235, dano: [150, 190], empurra: 1250, tonto: 0.6, alvos: 1 },
   demonios: { bate: 4.6, apanha: 9, defende: 3, raio: 330, perto: 300, dano: [300, 380], empurra: 900, alvos: 4 },
+  guerra: { bate: 5, apanha: 1.1, defende: 0.6, raio: 240, perto: 200, dano: [150, 240], empurra: 620, alvos: 6, heroi: 1.4 }, // heroi: quanto pesa a mais no herói inimigo
   masmorra: { bate: 4, apanha: 9, defende: 3, raio: 330, perto: 300, dano: [300, 380], empurra: 900, alvos: 4 },
 };
 const longe = (a, b) => Math.hypot(a.x - b.x, (a.y - b.y) * 0.7);
@@ -21,7 +22,7 @@ export function especial(sim, w, dt, inimigos) {
     if (!w.soltou && w.st > CENA.solta) { w.soltou = true; sim.slow = Math.max(sim.slow, 16); sim.emit('solta', { x: w.x, y: w.y, team: w.team, raio: E.raio }); sim.paint(w.x, w.y, E.raio * 0.8, w.team); sim.solta(w, E, inimigos.filter((o) => longe(w, o) < E.raio + (o.kind === 'demon' ? o.radius * 0.5 : 0))); }
     if (w.st > CENA.fim) { sim.setState(w, 'run'); w.cd = 0; } return true;
   }
-  if (w.poder < 100 || ['swing', 'windup', 'stun'].includes(w.state) || sim.warriors.some((o) => o.state === 'especial' && o.alive)) return false; // um de cada vez
+  if (w.poder < 100 || ['swing', 'windup', 'stun'].includes(w.state) || (sim.herois ?? sim.warriors).some((o) => o.state === 'especial' && o.alive)) return false; // um de cada vez
   w.cheio += dt; const n = inimigos.filter((o) => longe(w, o) < E.perto).length; if (n < (w.cheio > 3 ? 1 : E.alvos)) return false; // espera juntar gente
   sim.setState(w, 'especial'); w.poder = 0; w.soltou = false; w.vx = w.vy = 0; sim.freeze = Math.max(sim.freeze, CENA.carga); sim.emit('especial', { x: w.x, y: w.y, team: w.team }); return true;
 }

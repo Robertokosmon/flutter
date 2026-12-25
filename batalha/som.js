@@ -28,6 +28,8 @@ function rugido(f, d, k) { let p = 0; const n = noise(d, 200, 2200), x = buf(d, 
 let B; // banco de sons: criado uma vez só
 function banco() {
   return (B ??= {
+    bolha: buf(0.08, (t) => { const f = 340 + 3800 * t; return Math.sin(TAU * f * t) * Math.sin((Math.PI * t) / 0.08) ** 2; }), moeda: [2093, 2349, 2637, 3136, 3520].map((f) => env(add(metal(f / 1.47, 0.35, 13), bell([f, f * 1.5], 0.3, 0.035)), (t) => Math.exp(-t * 9))),
+    beijo: buf(0.3, (t) => (t < 0.13 ? Math.sin(TAU * (900 + 5200 * t) * t) * 0.35 * (t / 0.13) ** 2 * (0.6 + 0.4 * Math.sin(t * 520)) : 0) + (t > 0.13 ? Math.sin(TAU * (1500 * (t - 0.13) - 3600 * (t - 0.13) ** 2)) * Math.exp(-(t - 0.13) * 42) : 0)), // o estalo do beijo
     flecha: whoosh(0.13, 1600, 7000), swing: [0, 1, 2, 3].map((i) => whoosh(0.2, 500 + 150 * i, 3200 + 300 * i)), hit: [0, 1, 2, 3, 4, 5].map(crunch),
     block: [0, 1, 2, 3].map((i) => metal(520 + 70 * i, 0.5, 11)), clash: [0, 1, 2, 3].map((i) => metal(880 + 120 * i, 0.9, 5)),
     crit: drum(48, 0.6, 6), sblock: metal(330, 1.2, 4), sdrum: drum(55), charge: whoosh(0.55, 120, 900), knock: drum(150, 0.2, 20),
@@ -82,6 +84,12 @@ export function compor(roteiro, fps, trilha = null) {
       case 'especial': put(fx, t, b.carga, 1.05, x); if (trilha) trecho(fx, trilha.vozes, [1, 1.08, 1.18, 0.9][e.team], e.team % 2 ? 'H2' : 'H1', t + 0.1, 0.8); break;
       case 'solta': put(fx, t, b.d1, 1.05, x); put(fx, t, b.d2, 0.5, x); put(fx, t, b.especial[e.team], 0.8, x); break;
       case 'faltam': if (e.n > 5) put(fx, t, b.gongo, 0.5); else put(fx, t, b.bip, 0.9); break;
+      case 'fala': put(fx, t, b.bolha, 0.16, x); break;
+      case 'heroicaiu': mortes.push(t); put(fx, t, b.d1, 1.2); put(fx, t, b.d2, 0.5); put(fx, t, b.gongo, 0.5); break;
+      case 'moedas': for (let i = 0; i < 90; i++) { const q = t + 0.6 + 2.9 * (i / 90) + r() * 0.06; put(fx, q, b.moeda[Math.floor(r() * 5)], (0.1 + 0.16 * r()) * (i > 70 ? (90 - i) / 20 : 1), 140 + 800 * r()); } break;
+      case 'bau': put(fx, t + 0.28, b.knock, 0.9, x); put(fx, t + 0.28, b.tom, 0.5, x); for (let i = 0; i < 12; i++) put(fx, t + 0.5 + i * 0.03, b.moeda[i % 5], 0.22, x); break;
+      case 'princesa': put(fx, t, bell([587, 740, 880, 1175, 1480, 1760], 0.9, 0.075), 0.32, x); break;
+      case 'beijo': put(fx, t, b.beijo, 1.5, x); put(fx, t + 0.16, bell([1175, 1480, 1760, 2349], 1.1, 0.09), 0.4, x); if (trilha) trecho(fx, trilha.vozes, 1, 'G4', t + 0.35, 1); break; // e a plateia comemora
       case 'block': put(fx, t, pick('block'), 0.5, x); break;
       case 'clash': put(fx, t, pick('clash'), 0.5, x); break;
       case 'superblock': put(fx, t, b.sblock, 0.7, x); put(fx, t, b.sdrum, 0.6, x); break;

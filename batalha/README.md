@@ -13,6 +13,8 @@ Para rodar no computador, sirva a pasta (`npx serve .`) e abra no Chrome. Abrir 
 - `provoca.js`: antes da luta, os heróis se provocam nos cantos e gritam. Tempos em `ABERTURA`, frases em `FRASES`. A luta fica parada nesse tempo, então o resultado não muda.
 - `som.js`: efeitos sintetizados a partir dos eventos, e a trilha montada do tamanho exato de cada luta (o primeiro choque e a vitória caem no compasso).
 - `especial.js` e `brasoes.js`: o golpe especial (quanto cada ação enche a barra e a força do golpe ficam em `ESPECIAL`) e os símbolos de cada cor, no escudo e no golpe.
+- `papo.js`: os balõezinhos durante a luta (frases em `FALAS` e `PARES`); não mudam o resultado.
+- `festa.js`: o fim da luta, com as moedas, o baú e o beijo da princesa (tempos em `FESTA`).
 - `musica/`: as seis músicas e os gritos. `compor.py` tem os instrumentos, a mesa de som e a primeira; `temas.py` tem as outras cinco e grava tudo. Para somar uma, é só descrever em `TEMAS` e pôr o nome em `MUSICAS` (`som.js`). Origem e licenças em `musica/LICENCAS.md`.
 - `luta.js`: sorteio e nota das lutas. `app.js`: a tela e a gravação.
 - `node buscar.mjs 2000 arena` (ou `demonios`, `masmorra`, `guerra`): confere o equilíbrio entre as cores.

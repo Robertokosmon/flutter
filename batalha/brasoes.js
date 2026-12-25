@@ -23,11 +23,11 @@ export function noChao(v) { for (const x of v.golpes ?? []) if (x.solta) GOLPE[x
 export function carregando(v, sim, area) { // a luta para e escurece: só quem vai soltar o golpe fica aceso
   const g = v.g; if (v.escuro > 0) { g.globalAlpha = 0.66 * v.escuro; g.fillStyle = '#07050c'; g.fillRect(area.x, area.y, area.w, area.h); g.globalAlpha = 1; }
   for (const x of v.golpes ?? []) {
-    const w = sim.warriors[x.team], [a, b] = COR[x.team]; if (x.solta) { if (x.t < 0.7) nome(v, x, 1 - clamp((x.t - 0.5) * 5)); continue; } if (!w.alive) continue; const k = clamp(x.t / 0.5), cy = w.y - 60;
+    const w = sim.herois?.find((h) => h.team === x.team) ?? sim.warriors[x.team], [a, b] = COR[x.team]; if (x.solta) { if (x.t < 0.7) nome(v, x, 1 - clamp((x.t - 0.5) * 5)); continue; } if (!w.alive) continue; const k = clamp(x.t / 0.5), cy = w.y - 60;
     v.halo(w.x, cy, 160 + 190 * k, a, 0.9); g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.5 * k; g.fillStyle = a; g.translate(w.x, cy);
     for (let i = 0; i < 10; i++) { const q = (i / 10) * TAU + v.f * 0.035; g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(q - 0.09) * 330 * k, Math.sin(q - 0.09) * 330 * k); g.lineTo(Math.cos(q + 0.09) * 330 * k, Math.sin(q + 0.09) * 330 * k); g.fill(); } g.restore();
     g.fillStyle = b; for (let i = 0; i < 14; i++) { const q = i * 2.4, r = 260 * (1 - ((x.t * 2.2 + i * 0.137) % 1)); g.beginPath(); g.arc(w.x + Math.cos(q) * r, cy + Math.sin(q) * r, 6, 0, TAU); g.fill(); }
-    v.fighter(w, sim); g.save(); g.translate(w.x, w.y - 262); const s = 2.1 * back(x.t / 0.22); g.scale(s, s); simbolo(v, x.team, 4); g.restore(); nome(v, x, 1);
+    if (w.esc) v.heroi(w, sim); else v.fighter(w, sim); g.save(); g.translate(w.x, w.y - 262); const s = 2.1 * back(x.t / 0.22); g.scale(s, s); simbolo(v, x.team, 4); g.restore(); nome(v, x, 1);
   }
 }
 function nome(v, x, a) { const g = v.g, s = x.solta ? 1 : 0.7 + 0.3 * back(x.t / 0.2); g.save(); g.globalAlpha = a; g.translate(clamp(x.x, 290, 790), x.y - 385 < (v.banner ? 640 : 490) ? x.y + 95 : x.y - 385); g.scale(s, s); v.label(NOMES[x.team], 0, 0, 92, COR[x.team][1]); g.restore(); }

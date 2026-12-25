@@ -4,10 +4,15 @@ import { SimDemonios } from './demonios.js';
 import { SimMasmorra } from './masmorra.js';
 import { SimGuerra } from './guerra.js';
 import { FRASES, provocar } from './provoca.js';
+import { FESTA, festejar } from './festa.js';
+import { tagarelar } from './papo.js';
 export const CORES = ['vermelho', 'azul', 'verde', 'amarelo'];
-export const FINAL = 3.6; // segundos de comemoração depois da vitória
+export const FINAL = FESTA.fim; // segundos de festa depois da vitória
 export const MODOS = { arena: Sim, demonios: SimDemonios, masmorra: SimMasmorra, guerra: SimGuerra };
-export const criar = (modo, seed) => { const s = new MODOS[modo](seed); return FRASES[modo] && !s.abre ? provocar(s, modo, seed) : s; }; // a guerra já provoca sozinha
+export const criar = (modo, seed) => {
+  const s = new MODOS[modo](seed), passo = s.step.bind(s); s.seed = seed; if (FRASES[modo] && !s.abre) provocar(s, modo, seed); // a guerra já provoca sozinha
+  s.step = () => { passo(); tagarelar(s, FPS); festejar(s, FPS); }; return s;
+};
 const KEYS = ['solta', 'flag', 'weapon', 'shield', 'fury', 'block', 'clash', 'superblock', 'hit'];
 
 function avaliarArena(seed) {
@@ -49,12 +54,12 @@ function avaliarMasmorra(seed) {
   return { seed, nota: +nota.toFixed(2), dur: +dur.toFixed(1), vence: CORES[s.over], dupla: s.dupla.map((t) => CORES[t]).join(' x '), mortos: s.dupla.map((t) => s.kills[t]).join('/'), dif, decide, chefeEm, antesChefe, trocas, ultima: +ultima.toFixed(1), salas: salas.join(' ') };
 }
 function avaliarGuerra(seed) {
-  const s = new SimGuerra(seed); let lead = -1, trocas = 0, ultima = 0, maior = 0;
-  while (s.over === null && s.frame < FPS * 120) { s.step(); const d = s.vivos[0] - s.vivos[1], l = d > 1 ? 0 : d < -1 ? 1 : lead; maior = Math.max(maior, Math.abs(d)); if (l !== lead) { lead = l; trocas++; ultima = s.t; } }
+  const s = new SimGuerra(seed); let lead = -1, trocas = 0, ultima = 0, maior = 0, solta = 0; const herois = [];
+  while (s.over === null && s.frame < FPS * 120) { s.step(); for (const e of s.events) { if (e.type === 'solta') solta++; if (e.type === 'heroicaiu') herois.push(+s.t.toFixed(1)); } const d = s.vivos[0] - s.vivos[1], l = d > 1 ? 0 : d < -1 ? 1 : lead; maior = Math.max(maior, Math.abs(d)); if (l !== lead) { lead = l; trocas++; ultima = s.t; } }
   if (s.over === null) return null;
   const dur = s.t, sobram = Math.max(...s.vivos); // boa guerra: poucos de pé no fim, com viradas, e a última tarde
-  const nota = Math.max(0, 9 - sobram * 0.6) + Math.min(trocas, 8) * 0.5 + (ultima / dur) * 5 + (dur > 26 && dur < 40 ? 2 : 0);
-  return { seed, nota: +nota.toFixed(2), dur: +dur.toFixed(1), vence: CORES[s.over], dupla: s.dupla.map((t) => CORES[t]).join(' x '), formacao: s.formacao, sobram, maior, trocas, ultima: +ultima.toFixed(1), lado: s.over === s.dupla[0] ? 0 : 1 };
+  const nota = Math.max(0, 9 - sobram * 0.6) + Math.min(trocas, 8) * 0.5 + (ultima / dur) * 5 + (dur > 26 && dur < 40 ? 2 : 0) + Math.min(solta, 5) * 0.5 + (herois.length && herois[0] < 14 ? -2 : 0);
+  return { seed, nota: +nota.toFixed(2), dur: +dur.toFixed(1), vence: CORES[s.over], dupla: s.dupla.map((t) => CORES[t]).join(' x '), formacao: s.formacao, sobram, solta, heroi1: herois[0] ?? 99, heroiVence: s.herois.some((h) => h.team === s.over && h.vivo) ? 1 : 0, maior, trocas, ultima: +ultima.toFixed(1), lado: s.over === s.dupla[0] ? 0 : 1 };
 }
 export const avaliar = (seed, modo) => ({ arena: avaliarArena, demonios: avaliarDemonios, masmorra: avaliarMasmorra, guerra: avaliarGuerra })[modo](seed);
 
