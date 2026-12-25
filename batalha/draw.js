@@ -3,6 +3,8 @@ import { W, H, FPS, ARENA, CELL, COLS, ROWS, RULES, rng } from './sim.js';
 import { TIPOS } from './demonios.js';
 import { Arte } from './monstros.js';
 import { MELHORIAS, CARTAS } from './masmorra.js';
+import { CLASSES } from './guerra.js';
+import { soldado, emblema, CAIXA, POSES } from './exercito.js';
 export const TEAMS = [
   { name: 'Vermelho', c: '#ff4354', l: '#ffb3b0', d: '#8e1626', floor: [74, 16, 28] },
   { name: 'Azul', c: '#3d8bff', l: '#b5d6ff', d: '#173f94', floor: [14, 40, 88] },
@@ -91,6 +93,14 @@ export class View {
           this.rings.push({ x: e.x, y: e.y, r: 20, v: 1100, a: 1.3, c: T.c, w: 22 });
           this.marks.push({ x: e.x, y: e.y, team: e.team, t: 0 }); this.shake = 32; this.flash = 0.55;
           this.banner = { s: T.name + ' caiu', c: T.c, t: 0, life: 1.5 }; break;
+        // 100 contra 100
+        case 'marchar': this.shake = 9; this.banner = { s: 'Avançar!', c: '#fff', t: 0, life: 0.9, y: 922 }; break;
+        case 'choque': this.shake = 26; this.burst(e.x, e.y - 20, 40, '#fff1b0', 900, { s: 7, t: 0.5 }); this.rings.push({ x: e.x, y: e.y, r: 20, v: 1100, a: 1, c: '#fff1b0', w: 14 }); break;
+        case 'toque': this.burst(e.x, e.y, 3, T.l, 360, { a: e.a, s: 5, t: 0.25 }); break;
+        case 'apara': this.burst(e.x, e.y, e.leve ? 2 : 4, '#fff1b0', 380, { s: 4, t: 0.25 }); break;
+        case 'fogo': this.burst(e.x, e.y - 10, 14, '#ff9a2a', 420, { s: 10, t: 0.45 }); this.burst(e.x, e.y - 10, 5, '#4a4654', 170, { s: 20, t: 0.6, g: -160, kind: 'dust' }); this.rings.push({ x: e.x, y: e.y - 8, r: 18, v: 420, a: 0.9, c: T.c, w: 12 }); this.shake = Math.max(this.shake, 5); break;
+        case 'baixa': this.burst(e.x, e.y - 30, 7, T.c, 420, { a: e.a, s: 6, t: 0.5 }); (this.quedas ??= []).push({ ...e, t: 0 }); this.pop[e.team] = Math.min(1, this.pop[e.team] + 0.35); this.shake = Math.max(this.shake, 3); break;
+        case 'marco': this.banner = { s: e.n === 50 ? 'Metade do ' + T.name + ' caiu' : `${T.name}: só ${e.n}!`, c: T.c, t: 0, life: 1.4 }; this.shake = 14; break;
         case 'win': this.banner = null; this.winAt = this.f; this.winner = e.team; break;
       }
     }
@@ -106,6 +116,7 @@ export class View {
     for (const t of this.texts) t.t += dt; this.texts = this.texts.filter((t) => t.t < t.life);
     for (const r of this.rings) { r.r = Math.max(0, r.r + r.v * dt); r.v *= 0.95; r.a -= dt * 2.4; } this.rings = this.rings.filter((r) => r.a > 0);
     for (const m of this.marks) m.t += dt;
+    if (this.quedas) { for (const q of this.quedas) { q.t += dt; if (q.t >= 0.45) this.tombar(q); } this.quedas = this.quedas.filter((q) => q.t < 0.45); }
     for (const b of this.bolts) b.t += dt; this.bolts = this.bolts.filter((b) => b.t < 0.24);
     for (const c of this.claws) c.t += dt; this.claws = this.claws.filter((c) => c.t < 0.28); this.pop = this.pop.map((p) => p * 0.88);
     this.gain.forEach((n, i) => { if (n && (n.t += dt) > 1.8) this.gain[i] = null; });
@@ -122,6 +133,7 @@ export class View {
       this.vig = new OffscreenCanvas(w, h); const g = this.vig.getContext('2d'), v = g.createRadialGradient(w / 2, h / 2, 380, w / 2, h / 2, 850);
       v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.5)'); g.fillStyle = v; g.fillRect(0, 0, w, h);
     }
+    if (sim.soldados && this.own[0] >= 0 && this.f % 4) { this.g.drawImage(this.base, x, y); return; } // muita gente andando: o chão atualiza 15 vezes por segundo
     const t = this.tiles.getContext('2d'); let changed = false;
     for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
       const i = r * COLS + c; if (this.own[i] === C[i]) continue; this.own[i] = C[i]; changed = true;
@@ -330,6 +342,37 @@ export class View {
     const g = this.g, t = Math.ceil(sim.resta), fim = t <= 10, p = fim ? 1 + 0.14 * (1 - ease((Math.ceil(sim.resta) - sim.resta) * 2)) : 1; g.save(); g.translate(W / 2, 322); g.scale(p, p);
     this.path('#4c4657', (g) => g.roundRect(-84, -38, 168, 76, 14)); this.path('#1d1924', (g) => g.roundRect(-74, -29, 148, 58, 9), 0); this.label(`0:${String(t).padStart(2, '0')}`, 0, 3, 56, fim ? '#ff4354' : '#fff', { lw: 0.01 }); g.restore();
   }
+  poseSoldado(team, classe, pose, k, claro) { // cada pose é desenhada uma vez só e guardada pronta
+    const key = team + classe + pose + k + claro, C = (this.tropas ??= new Map()); if (C.has(key)) return C.get(key);
+    const e = this.k * CAIXA.s * 1.25, c = new OffscreenCanvas(Math.ceil(CAIXA.w * e), Math.ceil(CAIXA.h * e)), cg = c.getContext('2d'), g = this.g; cg.scale(e, e); cg.translate(CAIXA.x, CAIXA.y);
+    this.g = cg; soldado(this, TEAMS[team], team, classe, pose, k); this.g = g; if (claro) { cg.globalCompositeOperation = 'source-atop'; cg.fillStyle = 'rgba(255,255,255,.5)'; cg.fillRect(-CAIXA.x, -CAIXA.y, CAIXA.w, CAIXA.h); }
+    const o = new OffscreenCanvas(c.width, c.height), og = o.getContext('2d'), r = 5 * e; for (let i = 0; i < 12; i++) og.drawImage(c, Math.cos((i / 12) * TAU) * r, Math.sin((i / 12) * TAU) * r); // contorno na cor do exército
+    og.globalCompositeOperation = 'source-in'; og.fillStyle = TEAMS[team].c; og.fillRect(0, 0, o.width, o.height); og.globalCompositeOperation = 'source-over'; og.drawImage(c, 0, 0); C.set(key, o); return o;
+  }
+  tropa(s, venceu) {
+    const g = this.g, bate = s.state === 'ataque', k = bate ? Math.min(POSES.ataque - 1, Math.floor((s.st / 0.4) * POSES.ataque)) : Math.floor(((s.walk / TAU) % 1) * POSES.anda), hop = venceu ? Math.abs(Math.sin(this.f * 0.14 + s.x)) * 20 : bate ? 0 : Math.abs(Math.sin(s.walk)) * Math.min(1, Math.hypot(s.vx, s.vy) / 80) * 5;
+    g.save(); g.translate(s.x, s.y - hop); g.scale(s.face * CAIXA.s, CAIXA.s); g.drawImage(this.poseSoldado(s.team, s.classe, bate ? 'ataque' : 'anda', k, s.hurt > 0.7), -CAIXA.x, -CAIXA.y, CAIXA.w, CAIXA.h); g.restore();
+  }
+  sombras(L) { const g = this.g; g.fillStyle = 'rgba(0,0,0,.4)'; g.beginPath(); for (const s of L) { g.moveTo(s.x + 21, s.y); g.ellipse(s.x, s.y, 21, 7, 0, 0, TAU); } g.fill(); }
+  queda(q) { const g = this.g, k = q.t / 0.45, a = Math.cos(q.a) >= 0 ? 1 : -1; g.save(); g.globalAlpha = clamp((1 - k) * 2.5); g.translate(q.x + a * 34 * ease(k), q.y - Math.sin(k * Math.PI) * 30); g.rotate(a * 1.6 * ease(k * 1.3)); g.scale(q.face * CAIXA.s, CAIXA.s); g.drawImage(this.poseSoldado(q.team, q.classe, 'anda', 0, k < 0.2), -CAIXA.x, -CAIXA.y, CAIXA.w, CAIXA.h); g.restore(); }
+  tombar(q) { // o que caiu fica no chão: a arma de quem saiu da luta
+    const { x, y, w, h } = ARENA, e = this.k; if (!this.restos) this.restos = new OffscreenCanvas(Math.ceil(w * e), Math.ceil(h * e)); const g = this.g, c = this.restos.getContext('2d'); c.setTransform(e, 0, 0, e, 0, 0); c.translate(q.x - x, q.y - y); c.scale(0.44, 0.44); c.rotate(q.a + ((q.x * 7) % 3)); c.globalAlpha = 0.62; this.g = c; emblema(this, TEAMS[q.team], q.team, q.classe); this.g = g;
+  }
+  tiro(f) {
+    const g = this.g, k = clamp(f.t / f.dur), pos = (u) => [lerp(f.x0, f.x1, u), lerp(f.y0, f.y1, u) - Math.sin(u * Math.PI) * f.alto], [x, y] = pos(k), [X, Y] = pos(Math.max(0, k - 0.04)), a = Math.atan2(y - Y, x - X), T = TEAMS[f.team];
+    if (f.fogo) { for (const [d, r] of [[0.1, 15], [0.05, 20]]) { const [p, q] = pos(Math.max(0, k - d)); this.halo(p, q, r, '#ff7a1a', 0.6); } this.halo(x, y, 42, '#ff8a2a', 0.95); g.fillStyle = T.c; g.beginPath(); g.arc(x, y, 11, 0, TAU); g.fill(); g.fillStyle = '#fff3c0'; g.beginPath(); g.arc(x, y, 6.5, 0, TAU); g.fill(); return; }
+    const c = Math.cos(a) * 15, s = Math.sin(a) * 15; g.lineCap = 'round'; g.strokeStyle = INK; g.lineWidth = 7; g.beginPath(); g.moveTo(x - c, y - s); g.lineTo(x + c, y + s); g.stroke(); g.strokeStyle = T.l; g.lineWidth = 3.4; g.stroke();
+  }
+  hudGuerra(sim) { // quantos restam de cada lado, por classe, e a barra que o maior exército empurra
+    const g = this.g, bw = 470, gap = 36, x0 = (W - bw * 2 - gap) / 2, y = 204, [A, B] = sim.vivos, L = bw * 2 + gap;
+    sim.dupla.forEach((i, c) => {
+      const T = TEAMS[i], x = x0 + c * (bw + gap), n = sim.vivos[c], s = 1 + this.pop[i] * 0.16; this.label(T.name, x + 2, y, 60, T.c, { align: 'left' }); g.save(); g.translate(x + bw - 62, y - 5); g.scale(s, s); this.label(String(n), 0, 0, 92, n >= sim.vivos[1 - c] ? '#fff' : '#ffb0b0'); g.restore();
+      Object.keys(CLASSES).forEach((k, j) => { const q = sim.cont[c][k], X = x + 28 + j * 118; g.save(); if (!q) g.globalAlpha = 0.3; g.save(); g.translate(X, y - 84); g.scale(0.5, 0.5); emblema(this, T, i, k); g.restore(); this.label(String(q), X + 34, y - 82, 42, '#fff', { align: 'left' }); g.restore(); });
+    });
+    this.cabo = lerp(this.cabo ?? 0.5, A + B ? clamp(A / (A + B), 0.04, 0.96) : 0.5, 0.12); const m = x0 + L * this.cabo; this.path('#1d1924', (g) => g.roundRect(x0, y + 38, L, 30, 8), 8);
+    g.fillStyle = TEAMS[sim.dupla[0]].c; g.fillRect(x0 + 3, y + 41, m - x0 - 3, 24); g.fillStyle = TEAMS[sim.dupla[1]].c; g.fillRect(m, y + 41, x0 + L - 3 - m, 24); this.path('#fff', (g) => g.roundRect(m - 5, y + 33, 10, 40, 4), 5);
+    if (!this.winAt) { const s = 'Formação ' + sim.formacao; g.save(); g.translate(W / 2, 322); this.path('#4c4657', (g) => g.roundRect(-220, -38, 440, 76, 14)); this.path('#1d1924', (g) => g.roundRect(-210, -29, 420, 58, 9), 0); this.label(s, 0, 3, 42, '#fff', { lw: 0.01 }); g.restore(); }
+  }
   squireDraw(s) {
     const g = this.g, T = TEAMS[s.team]; if (s.fade <= 0) return; g.save(); g.globalAlpha = s.fade;
     g.fillStyle = 'rgba(0,0,0,.4)'; g.beginPath(); g.ellipse(s.x, s.y, 27, 9, 0, 0, TAU); g.fill();
@@ -396,12 +439,13 @@ export class View {
   draw(sim) {
     const g = this.g; g.setTransform(this.k, 0, 0, this.k, 0, 0); g.globalAlpha = 1; g.fillStyle = '#0a080e'; g.fillRect(0, 0, W, H);
     g.save(); const q = this.f * 2.1; g.translate(Math.sin(q) * this.shake, Math.cos(q * 1.3) * this.shake);
-    let z = 0; if (this.winAt) { const w = sim.warriors[this.winner] ?? { x: W / 2, y: 900 }; z = ease((this.f - this.winAt - 25) / 60); const s = 1 + z * 0.32, cx = clamp(w.x, W / 2 / s + 0, W - W / 2 / s), cy = w.y - 60; g.translate(lerp(cx, W / 2, 0), sim.dupla ? lerp(cy, 1010, z) : lerp(cy, 900, z * 0.55)); g.scale(s, s); g.translate(-cx, -cy); }
+    let z = 0; if (this.winAt) { const w = sim.final ?? sim.warriors[this.winner] ?? { x: W / 2, y: 900 }; z = ease((this.f - this.winAt - 25) / 60); const s = 1 + z * 0.32, cx = clamp(w.x, W / 2 / s + 0, W - W / 2 / s), cy = w.y - 60; g.translate(lerp(cx, W / 2, 0), sim.dupla ? lerp(cy, 1010, z) : lerp(cy, 900, z * 0.55)); g.scale(s, s); g.translate(-cx, -cy); }
     this.floor(sim); if (sim.sala) { g.globalAlpha = 0.17; g.fillStyle = ['', '#1f6f96', '#2f8a3a', '#7a2fb0', '#c01a1a'][sim.sala]; g.fillRect(ARENA.x, ARENA.y, ARENA.w, ARENA.h); g.globalAlpha = 1; } // cada sala tem a sua luz
     for (const m of this.marks) { const T = TEAMS[m.team], k = back(m.t / 0.4); g.save(); g.globalAlpha = 0.85; g.translate(m.x, m.y); g.scale(k, k); g.fillStyle = 'rgba(0,0,0,.4)'; g.beginPath(); g.ellipse(0, 0, 40, 12, 0, 0, TAU); g.fill(); g.rotate(0.12); g.translate(0, -78); g.rotate(Math.PI / 2); g.scale(0.72, 0.72); this.weapon(m.team); g.restore(); }
+    if (this.restos) g.drawImage(this.restos, ARENA.x, ARENA.y, ARENA.w, ARENA.h); if (sim.soldados) this.sombras(sim.soldados);
     this.walls();
-    const list = [...sim.warriors.filter((w) => w.alive).map((w) => [w.y, () => this.fighter(w, sim)]), ...sim.squires.map((s) => [s.y, () => this.squireDraw(s)]), ...(sim.demons ?? []).map((d) => [d.y, () => this.demon(d)]), [sim.flag?.y, () => this.ground(sim.flag)], [sim.item?.y, () => this.ground(sim.item)]];
-    list.sort((a, b) => (a[0] || 0) - (b[0] || 0)); for (const l of list) l[1]();
+    const list = [...sim.warriors.filter((w) => w.alive).map((w) => [w.y, () => this.fighter(w, sim)]), ...sim.squires.map((s) => [s.y, () => this.squireDraw(s)]), ...(sim.demons ?? []).map((d) => [d.y, () => this.demon(d)]), ...(sim.soldados ?? []).map((s) => [s.y, () => this.tropa(s, this.winAt)]), ...(this.quedas ?? []).map((q) => [q.y, () => this.queda(q)]), [sim.flag?.y, () => this.ground(sim.flag)], [sim.item?.y, () => this.ground(sim.item)]];
+    list.sort((a, b) => (a[0] || 0) - (b[0] || 0)); for (const l of list) l[1](); for (const f of sim.tiros ?? []) this.tiro(f);
     for (const p of this.parts) { const s = p.s * (p.kind === 'dust' ? 1.6 - p.life * 0.6 : p.life); g.globalAlpha = clamp(p.life * (p.kind === 'dust' ? 0.4 : 1.6)); g.fillStyle = p.color; if (p.kind === 'spark') { g.strokeStyle = p.color; g.lineWidth = s; g.lineCap = 'round'; g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(p.x - p.vx * 0.03, p.y - p.vy * 0.03); g.stroke(); } else if (p.kind === 'paper') { g.save(); g.translate(p.x, p.y); g.rotate(p.rot); g.fillRect(-9, -6 * Math.cos(p.rot * 2), 18, 12 * Math.cos(p.rot * 2)); g.restore(); } else { g.beginPath(); g.arc(p.x, p.y, s, 0, TAU); g.fill(); } } g.globalAlpha = 1;
     for (const r of this.rings) { g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = clamp(r.a); g.strokeStyle = r.c; g.lineWidth = r.w * clamp(r.a); g.beginPath(); g.arc(r.x, r.y, r.r, 0, TAU); g.stroke(); g.restore(); }
     for (const c of this.claws) this.clawMark(c); for (const b of this.bolts) this.bolt(b);
@@ -415,11 +459,11 @@ export class View {
     g.save();
     if (sim.kills) { // no fim o placar continua na tela
       if (z > 0) { g.globalAlpha = z; const v = g.createLinearGradient(0, 0, 0, 330); v.addColorStop(0, '#0a080e'); v.addColorStop(0.82, '#0a080e'); v.addColorStop(1, 'rgba(10,8,14,0)'); g.fillStyle = v; g.fillRect(0, 0, W, 330); g.globalAlpha = 1; }
-      if (sim.dupla) { this.hudDupla(sim); if (!this.winAt) this.placaSala(sim); } else { this.hud(sim); if (!this.winAt) this.clock(sim); }
+      if (sim.soldados) this.hudGuerra(sim); else if (sim.dupla) { this.hudDupla(sim); if (!this.winAt) this.placaSala(sim); } else { this.hud(sim); if (!this.winAt) this.clock(sim); }
     } else { g.globalAlpha = 1 - z; if (z < 1) this.hud(sim); }
     g.restore();
-    const T0 = this.f / FPS; if (T0 < 2.3) { const k = back(T0 / 0.25 + 0.55); g.save(); g.globalAlpha = clamp((2.3 - T0) * 4); g.translate(W / 2, sim.dupla ? 600 : 880); g.scale(k, k); this.label('Escolha sua cor', 0, -46, 112, '#fff'); this.label(sim.kills ? 'Quem mata mais demônios?' : 'Só 1 sai vivo', 0, 62, sim.kills ? 74 : 84, '#ff4354'); g.restore(); }
-    if (this.banner) { const b = this.banner, k = back(b.t / 0.22); g.save(); g.globalAlpha = clamp((b.life - b.t) * 5); g.translate(W / 2, 470); g.scale(k, k); this.label(b.s, 0, 0, 104, b.c); g.restore(); }
+    const T0 = this.f / FPS; if (T0 < 2.3) { const k = back(T0 / 0.25 + 0.55); g.save(); g.globalAlpha = clamp((2.3 - T0) * 4); g.translate(W / 2, sim.soldados ? 922 : sim.dupla ? 600 : 880); g.scale(k, k); this.label('Escolha sua cor', 0, -46, 112, '#fff'); this.label(sim.soldados ? '100 contra 100' : sim.kills ? 'Quem mata mais demônios?' : 'Só 1 sai vivo', 0, 62, sim.kills ? 74 : 84, '#ff4354'); g.restore(); }
+    if (this.banner) { const b = this.banner, k = back(b.t / 0.22); g.save(); g.globalAlpha = clamp((b.life - b.t) * 5); g.translate(W / 2, b.y ?? 470); g.scale(k, k); this.label(b.s, 0, 0, 104, b.c); g.restore(); }
     if (this.winAt) { const k = (this.f - this.winAt - 35) / FPS; if (k > 0) { const T = TEAMS[this.winner]; g.save(); g.translate(W / 2, sim.kills ? 470 : 400); const s = back(k / 0.35); g.scale(s, s); this.label(T.name, 0, -60, 170, T.c); this.label(this.winner === 4 ? 'venceram!' : 'venceu!', 0, 70, 120, '#fff'); if (sim.kills && this.winner < 4) this.label(sim.resumo ?? sim.kills[this.winner] + ' demônios mortos', 0, 168, 64, GOLD); g.restore(); if (k > 0.9) { g.globalAlpha = clamp((k - 0.9) * 4); this.label('Acertou? Comenta sua cor', W / 2, 1420, 66, '#fff'); g.globalAlpha = 1; } } }
   }
 }

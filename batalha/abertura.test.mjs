@@ -1,5 +1,5 @@
 // Confere que uma luta nova não repete a abertura da anterior e que os rivais trocam durante a luta: node abertura.test.mjs
-import assert from 'node:assert/strict'; import { criar, aberturaNova, sortear, roteiro } from './luta.js'; import { MELHORIAS } from './masmorra.js';
+import assert from 'node:assert/strict'; import { criar, aberturaNova, sortear, roteiro } from './luta.js'; import { MELHORIAS } from './masmorra.js'; import { CLASSES, FORMACOES } from './guerra.js'; import { ARENA } from './sim.js';
 const n = 4000, par = Array.from({ length: 4 }, () => [0, 0, 0, 0]), perto = (v, p, m) => assert.ok(Math.abs(v / n - p) < 0.03, m), duplas = {};
 for (let i = 1; i <= n; i++) {
   const s = criar('arena', i); s.rival.forEach((r, t) => { par[t][r]++; assert.equal(s.rival[r], t, 'rivais em dupla'); assert.equal(s.warriors[t].target.team, r); });
@@ -12,5 +12,11 @@ for (const modo of ['arena', 'demonios', 'masmorra']) {
   let antes = roteiro(7, modo); for (let k = 0; k < 8; k++) { const seed = await sortear(k % 4, modo, antes, 150), a = roteiro(seed, modo); assert.equal(a.vencedor, k % 4); assert.ok(aberturaNova(seed, modo, antes)); if (modo === 'arena') assert.ok(a.rival.every((r, i) => r !== antes.rival[i])); if (modo === 'masmorra') assert.ok(!a.dupla.every((t) => antes.dupla.includes(t))); antes = a; }
 }
 for (let i = 1; i <= 120; i++) { const s = criar('masmorra', i), [a, b] = s.dupla; let mortes = 0; while (s.over === null) { s.step(); for (const e of s.events) { if (e.type === 'death') mortes++; if (e.type === 'cartas') for (const o of Object.values(s.ofertas)) assert.deepEqual(o.tres.map((k) => MELHORIAS[k].tipo), ['Ataque', 'Defesa', 'Velocidade']); } assert.ok(s.frame < 9000); } assert.equal(mortes, 0, 'ninguém morre no roguelike'); assert.equal(s.alive().length, 2); assert.equal(s.kills[s.over], Math.max(s.kills[a], s.kills[b]), 'ganha quem matou mais'); }
+for (const [nome, f] of Object.entries(FORMACOES)) { const l = f(), c = {}; for (const [k] of l) c[k] = (c[k] ?? 0) + 1; assert.equal(l.length, 100, nome); for (const k in CLASSES) assert.equal(c[k], CLASSES[k].quantos, nome + ' ' + k); }
+for (let i = 1; i <= 24; i++) {
+  const s = criar('guerra', i), [A, B] = s.exercitos; A.forEach((a, j) => { assert.equal(a.classe, B[j].classe); assert.ok(Math.abs(a.x - B[j].x) < 1e-6 && Math.abs(a.y + B[j].y - (A[0].y + B[0].y)) < 1e-6, 'formação espelhada'); assert.ok(a.y > ARENA.y + 50 && B[j].y < ARENA.y + ARENA.h, 'dentro da arena'); });
+  while (s.over === null) { s.step(); assert.ok(s.frame < 7200); } const v = s.dupla.indexOf(s.over); assert.equal(s.vivos[1 - v], 0); assert.equal(s.vivos[v], s.exercitos[v].filter((q) => q.vivo).length); assert.equal(s.vivos[v], Object.values(s.cont[v]).reduce((a, b) => a + b));
+}
+{ const g = roteiro(5, 'guerra'); for (let i = 1; i < 40; i++) if (aberturaNova(i, 'guerra', g)) { const s = criar('guerra', i); assert.notEqual(s.formacao, g.formacao); assert.ok(!s.dupla.every((t) => g.dupla.includes(t))); } }
 const x = roteiro(5, 'masmorra'), y = roteiro(5, 'masmorra'); assert.deepEqual(x, y, 'mesmo número, mesma luta');
 console.log('aberturas ok; lutas em que cada cor enfrentou as três:', variados + '/200');

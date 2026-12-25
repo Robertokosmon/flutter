@@ -2,9 +2,10 @@
 import { Sim, RULES, FPS } from './sim.js';
 import { SimDemonios } from './demonios.js';
 import { SimMasmorra } from './masmorra.js';
+import { SimGuerra } from './guerra.js';
 export const CORES = ['vermelho', 'azul', 'verde', 'amarelo'];
 export const FINAL = 3.6; // segundos de comemoração depois da vitória
-export const MODOS = { arena: Sim, demonios: SimDemonios, masmorra: SimMasmorra };
+export const MODOS = { arena: Sim, demonios: SimDemonios, masmorra: SimMasmorra, guerra: SimGuerra };
 export const criar = (modo, seed) => new MODOS[modo](seed);
 const KEYS = ['flag', 'weapon', 'shield', 'fury', 'block', 'clash', 'superblock', 'hit'];
 
@@ -43,31 +44,40 @@ function avaliarMasmorra(seed) {
   const nota = (dif ? Math.max(0, 8 - dif) : 0) + Math.max(0, 3 - antesChefe * 0.4) + Math.min(trocas, 12) * 0.35 + (ultima / dur) * 4 + (dur < 62 ? 2 : 0) - (dur > 75 ? 4 : 0);
   return { seed, nota: +nota.toFixed(2), dur: +dur.toFixed(1), vence: CORES[s.over], dupla: s.dupla.map((t) => CORES[t]).join(' x '), mortos: s.dupla.map((t) => s.kills[t]).join('/'), dif, antesChefe, trocas, ultima: +ultima.toFixed(1), salas: salas.join(' ') };
 }
-export const avaliar = (seed, modo) => ({ arena: avaliarArena, demonios: avaliarDemonios, masmorra: avaliarMasmorra })[modo](seed);
+function avaliarGuerra(seed) {
+  const s = new SimGuerra(seed); let lead = -1, trocas = 0, ultima = 0, maior = 0;
+  while (s.over === null && s.frame < FPS * 120) { s.step(); const d = s.vivos[0] - s.vivos[1], l = d > 1 ? 0 : d < -1 ? 1 : lead; maior = Math.max(maior, Math.abs(d)); if (l !== lead) { lead = l; trocas++; ultima = s.t; } }
+  if (s.over === null) return null;
+  const dur = s.frame / FPS, sobram = Math.max(...s.vivos); // boa guerra: poucos de pé no fim, com viradas, e a última tarde
+  const nota = Math.max(0, 9 - sobram * 0.6) + Math.min(trocas, 8) * 0.5 + (ultima / dur) * 5 + (dur > 26 && dur < 40 ? 2 : 0);
+  return { seed, nota: +nota.toFixed(2), dur: +dur.toFixed(1), vence: CORES[s.over], dupla: s.dupla.map((t) => CORES[t]).join(' x '), formacao: s.formacao, sobram, maior, trocas, ultima: +ultima.toFixed(1), lado: s.over === s.dupla[0] ? 0 : 1 };
+}
+export const avaliar = (seed, modo) => ({ arena: avaliarArena, demonios: avaliarDemonios, masmorra: avaliarMasmorra, guerra: avaliarGuerra })[modo](seed);
 
 // Luta inteira de uma vez: duração, vencedor e todos os eventos (o som precisa saber o futuro).
 export function roteiro(seed, modo = 'arena') {
   const s = criar(modo, seed), eventos = [], { rival } = s, inicio = saida(s);
   while (s.over === null || s.overFrames < FINAL * FPS) { s.step(); eventos.push(...s.events); if (s.frame > FPS * 150) break; }
-  return { seed, modo, saida: inicio, rival, dupla: s.dupla, total: s.frame, vencedor: s.over, eventos };
+  return { seed, modo, saida: inicio, rival, dupla: s.dupla, formacao: s.formacao, total: s.frame, vencedor: s.over, eventos };
 }
 
 const saida = (s) => s.warriors.map((w) => (w.fora ? null : [w.x, w.y]));
 // Uma abertura é nova quando toda cor sai de outro lugar e, na arena, ninguém repete o primeiro rival.
 export function aberturaNova(seed, modo, antes) {
   if (!antes) return true; const s = criar(modo, seed), P = saida(s), mesmo = modo === antes.modo;
-  if (modo === 'masmorra') return !mesmo || !s.dupla.every((t) => antes.dupla.includes(t)); // outra dupla de cores
+  if (modo === 'guerra' && mesmo && s.formacao === antes.formacao) return false; // outra formação
+  if (modo === 'masmorra' || modo === 'guerra') return !mesmo || !s.dupla.every((t) => antes.dupla.includes(t)); // outra dupla de cores
   return P.every((p, i) => !p || !antes.saida[i] || Math.hypot(p[0] - antes.saida[i][0], p[1] - antes.saida[i][1]) > 230) && (modo !== 'arena' || !mesmo || s.rival.every((r, i) => r !== antes.rival[i]));
 }
 
 // Sorteia lutas por ~1 segundo e devolve a melhor. vencedor: 0 a 3, ou null para surpresa. antes: roteiro da luta anterior.
-export async function sortear(vencedor = null, modo = 'arena', antes = null, ms = 1000) {
+export async function sortear(vencedor = null, modo = 'arena', antes = null, ms = modo === 'guerra' ? 2500 : 1000) {
   const t0 = performance.now(); let best = null, n = 0;
   while (n < 5000 && (!best || performance.now() - t0 < ms)) {
-    const seed = 1 + Math.floor(Math.random() * 1e9); if (!aberturaNova(seed, modo, antes)) continue;
+    const seed = 1 + Math.floor(Math.random() * 1e9); if (!aberturaNova(seed, modo, antes)) continue; if (modo === 'guerra' && vencedor !== null && !criar(modo, seed).dupla.includes(vencedor)) continue; // sem a cor pedida nem vale simular
     const l = avaliar(seed, modo); n++;
     if (l && l.valida !== false && (vencedor === null || l.vence === CORES[vencedor]) && (!best || l.nota > best.nota)) best = l;
-    if (n % 3 === 0) await new Promise((r) => setTimeout(r));
+    if (modo === 'guerra' || n % 3 === 0) await new Promise((r) => setTimeout(r));
   }
   return best.seed;
 }
