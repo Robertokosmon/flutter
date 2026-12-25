@@ -185,6 +185,10 @@ function orquestra(o, T, p) {
   for (const d of o) for (let i = Math.floor((p.win - 0.27) * SR), f = Math.floor(p.win * SR); i < f; i++) d[i] *= 1 - 0.9 * Math.min(1, (i / SR - p.win + 0.27) / 0.07); // o vácuo antes do golpe final
   poe('V', p.win);
 }
+export function amostra(T) { // a música sozinha, para a pessoa ouvir antes de escolher: entrada, tema, refrão e final
+  const c = 240 / T.bpm, L = 'P A1 A2 B1 K C1 C2 X V'.split(' '), N = Math.ceil((0.3 + L.length * 4 * c) * SR), o = [new Float32Array(N), new Float32Array(N)]; L.forEach((n, i) => trecho(o, T, 1, n, 0.25 + i * 4 * c));
+  for (const d of o) for (let i = 0; i < N; i++) d[i] = 0.8 * Math.tanh(d[i]) * Math.min(1, (N - i) / (0.4 * SR)); return o;
+}
 function abafar(o, de, ate) { // enquanto escolhem cartas, a música parece vir de outra sala
   const a = Math.floor((de - 0.1) * SR), b = Math.min(o[0].length, Math.floor((ate + 0.25) * SR)); for (const x of o) { let y1 = 0, y2 = 0; for (let i = Math.max(0, a); i < b; i++) { const t = i / SR, m = Math.max(0, Math.min(1, (t - de + 0.1) / 0.25, (ate + 0.25 - t) / 0.3)); y1 += 0.055 * (x[i] - y1); y2 += 0.055 * (y1 - y2); x[i] = x[i] * (1 - m) + y2 * 0.85 * m; } }
 }

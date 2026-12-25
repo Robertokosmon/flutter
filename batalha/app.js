@@ -3,7 +3,7 @@ import { W, H, FPS, formato } from './sim.js';
 import { sortear } from './luta.js';
 import { usarChao } from './draw.js';
 import { Filme, avulsa, montar, sortearSerie, DE_DOIS } from './serie.js';
-import { compor, mixar, comporSerie, carregarTrilha, MUSICAS, SR } from './som.js';
+import { amostra, compor, mixar, comporSerie, carregarTrilha, MUSICAS, SR } from './som.js';
 
 const $ = (id) => document.getElementById(id), tela = $('tela'), ctx = tela.getContext('2d', { alpha: false });
 const guarda = { ler() { try { return JSON.parse(localStorage.getItem('batalha') || '{}'); } catch { return {}; } }, gravar(d) { try { localStorage.setItem('batalha', JSON.stringify({ ...this.ler(), ...d })); } catch { /* sem memória local, segue sem lembrar */ } } };
@@ -42,9 +42,9 @@ async function preparaSom() { // só compõe quando precisa. Devolve false se a 
   return true;
 }
 function calar() { if (fonte) { fonte.onended = null; try { fonte.stop(); } catch { /* já parou */ } fonte = null; } }
-function pausar() { pedido++; if (!tocando) return; base = quadro(); tocando = false; calar(); botoes(); }
+function pausar() { pedido++; calarMusica(); if (!tocando) return; base = quadro(); tocando = false; calar(); botoes(); }
 async function tocar() {
-  if (ocupado || tocando) return; ac ??= new AudioContext(); ac.resume(); const l = luta, vez = ++pedido;
+  if (ocupado || tocando) return; calarMusica(); ac ??= new AudioContext(); ac.resume(); const l = luta, vez = ++pedido;
   if (!som && !buffer) { const e = $('estado').textContent; estado('Afinando a orquestra…'); await pausa(20); const ok = await preparaSom(); if (l === luta) estado(e); if (!ok) return; } else await preparaSom();
   if (vez !== pedido || l !== luta || ocupado || tocando || document.hidden) return;
   if (base >= luta.total) base = 0;
@@ -84,6 +84,7 @@ async function porPartes(faixa, b) { // 20 segundos de som por vez
 }
 async function gravar() {
   if (ocupado === 'video') { cancelar = true; return; }
+  calarMusica();
   if (video) return salvar();
   if (ocupado) return;
   if (!('VideoEncoder' in window)) { estado('Este navegador não grava vídeo. Abra esta página no Chrome atualizado.', true); return; }
@@ -145,8 +146,19 @@ for (const e of document.querySelectorAll('input[name=formato]')) e.onchange = n
 $('nova').onclick = nova; $('gravar').onclick = gravar;
 $('anterior').onclick = () => { const h = historico.pop(); abrir(h); estado('Voltou para a luta anterior.'); botoes(); };
 for (const e of document.querySelectorAll('input[name=vence], input[name=tipo]')) e.onchange = nova;
-for (const e of document.querySelectorAll('input[name=musica]')) e.onchange = () => { // a luta é a mesma, só muda a música
-  const t = tocando, m = escolhida(); pausar(); if (MUSICAS[m] && luta.musicas.some((x) => x !== m)) { luta.musicas = luta.musicas.map(() => m); som = null; carregarTrilha(m); } else if (!m && luta.n) luta.musicas = musicas(luta.rounds.length); luta.receita.musicas = luta.musicas; mix = buffer = video = null; guarda.gravar({ escolha: m, toca: luta.musicas[0], ...(luta.n && { serie: luta.receita }) }); legenda(); botoes(); if (t) tocar(); };
+function trocarMusica(m) { // a luta é a mesma, só muda a música
+  const t = tocando; pausar(); if (video) estado('Música trocada. Grave o vídeo de novo para sair com ela.'); if (MUSICAS[m] && luta.musicas.some((x) => x !== m)) { luta.musicas = luta.musicas.map(() => m); som = null; } else if (!m && luta.n) luta.musicas = musicas(luta.rounds.length); luta.receita.musicas = luta.musicas; mix = buffer = video = null; guarda.gravar({ escolha: m, toca: luta.musicas[0], ...(luta.n && { serie: luta.receita }) }); legenda(); botoes(); if (t && !MUSICAS[m]) tocar();
+}
+let ouvindo = null, musicaAtual = escolhida(); // a música que está tocando sozinha, para a pessoa conhecer
+function calarMusica() { if (!ouvindo) return; const o = ouvindo; ouvindo = null; if (o.fonte) { o.fonte.onended = null; o.fonte.stop(); } $('m-' + o.m).parentElement.classList.remove('ouvindo'); estado(o.antes); }
+async function ouvir(m) {
+  pausar(); ac ??= new AudioContext(); ac.resume(); const o = (ouvindo = { m, antes: $('estado').textContent }); $('m-' + m).parentElement.classList.add('ouvindo'); estado(`Carregando ${MUSICAS[m]}…`);
+  const T = await carregarTrilha(m); if (ouvindo !== o) return; if (!T) { calarMusica(); estado('Não consegui carregar a música. Confira a internet e toque nela de novo.', true); return; }
+  const x = amostra(T), b = new AudioBuffer({ length: x[0].length, numberOfChannels: 2, sampleRate: SR }); x.forEach((c, i) => b.copyToChannel(c, i)); o.fonte = ac.createBufferSource(); o.fonte.buffer = b; o.fonte.connect(ac.destination); o.fonte.onended = calarMusica; o.fonte.start(); estado(`Tocando ${MUSICAS[m]}. Toque nela de novo para parar.`);
+}
+for (const e of document.querySelectorAll('input[name=musica]')) e.onclick = () => { // tocar numa música escolhe e já toca; tocar de novo para
+  const m = e.value, era = ouvindo?.m; calarMusica(); if (m !== musicaAtual) { musicaAtual = m; trocarMusica(m); } if (MUSICAS[m] && m !== era) ouvir(m);
+};
 for (const q of [30, 60]) $('q-' + q).onchange = () => { video = null; fluido[luta.n ? 1 : 0] = q === 60; guarda.gravar({ [luta.n ? 'fluidoLargo' : 'fluido']: q === 60 }); botoes(); };
 document.addEventListener('visibilitychange', () => { if (document.hidden) pausar(); });
 const cenario = fetch('cenario/pedra.webp').then((r) => (r.ok ? r.blob() : Promise.reject(new Error('chão ' + r.status)))).then(createImageBitmap).then(usarChao).catch((e) => console.warn(e)); // sem a imagem, valem as lajes simples
