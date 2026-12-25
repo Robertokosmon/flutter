@@ -225,9 +225,10 @@ def chefe(semente, p, grave): b = Bloco(1, semente); voz(b, FONTE + f'/gritos/{p
 def g1(): return tropa(21, 42, False, 4.5)
 def g2(): return tropa(22, 42, False, 6)
 def g3(): return tropa(23, 64, True, 5)
+def g4(): return tropa(26, 9, False, 4)
 def h1(): return chefe(24, 'yell4', 4)
 def h2(): return chefe(25, '3yell11', 6)
-TRECHOS = {'E': e_golpe, 'I': intro, 'P': pre, 'A1': a1, 'A2': a2, 'B1': b1, 'B2': b2, 'K': k, 'C1': c1, 'C2': c2, 'X': x, 'V': v, 'G1': g1, 'G2': g2, 'G3': g3, 'H1': h1, 'H2': h2}
+TRECHOS = {'E': e_golpe, 'I': intro, 'P': pre, 'A1': a1, 'A2': a2, 'B1': b1, 'B2': b2, 'K': k, 'C1': c1, 'C2': c2, 'X': x, 'V': v, 'G1': g1, 'G2': g2, 'G3': g3, 'G4': g4, 'H1': h1, 'H2': h2}
 
 # ---------- mesa de som ----------
 # volume de cada grupo (dB) e quanto vai para a reverberação da sala

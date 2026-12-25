@@ -1,5 +1,6 @@
 // Modo "100 contra 100": dois exércitos iguais, com a mesma formação espelhada, lutam até sobrar um lado.
 import { Sim, FPS, ARENA, CELL, COLS, ROWS } from './sim.js';
+import { ABERTURA, provocar, avisar } from './provoca.js';
 
 const raiz = (x, y) => Math.sqrt(x * x + y * y); // bem mais leve que Math.hypot
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -10,16 +11,6 @@ export const CLASSES = { // quantos: soma 100
   mago: { quantos: 15, hp: 78, vel: 80, dano: [30, 46], alcance: 460, cad: 3.6, flecha: 0, corpo: 0 },
 };
 export const GUERRA = { ousados: 0.55, frente: 12, espera: 2.3, golpe: 0.16, raio: 74, moral: 1.8, pressa: 24, apressa: 0.045 }; // moral: quanto o lado em desvantagem bate mais forte
-
-// Antes da luta, em segundos: cada herói aparece no canto e provoca, e a tropa dele responde com um grito.
-export const ABERTURA = { dura: 2.7, heroi: [1.2, 2.9], grito: [2, 3.7], some: 4.75 }; // dura: quanto isso atrasa o avanço
-const PROVOCACOES = [ // [quem começa, quem responde]; {r} vira a cor do rival
-  ['Hoje o {r} cai!', 'Vem tentar, {r}!'], ['Isso é um exército?', 'É o seu pesadelo!'], ['Ninguém passa por nós!', 'Passamos por cima!'], ['Volta pra casa, {r}!', 'Só depois de vencer!'],
-  ['Corre enquanto dá!', 'Quem corre é o {r}!'], ['Sem piedade, guerreiros!', 'Sem medo, guerreiros!'], ['Esse chão é nosso!', 'Então vem buscar!'], ['Vai ter sangue, {r}!', 'Só se for o de vocês!'],
-  ['Eu quero a sua coroa!', 'Vem pegar, {r}!'], ['Último aviso, {r}!', 'Seu último erro!'], ['Escudos para a frente!', 'Quebrem esses escudos!'], ['Vai doer, {r}!', 'Vai doer é em você!'],
-  ['Quero todos no chão!', 'De pé até o fim!'], ['Vocês são só 100?', 'Só preciso de 10!'],
-];
-const COR = ['Vermelho', 'Azul', 'Verde', 'Amarelo'];
 
 // Cada formação devolve [classe, x, profundidade]: x a partir do centro, profundidade a partir da linha de frente.
 const fila = (c, n, d, larg, f = () => 0) => Array.from({ length: n }, (_, i) => { const x = n > 1 ? (i / (n - 1) - 0.5) * larg : 0; return [c, x, d + f(x)]; });
@@ -42,7 +33,7 @@ export class SimGuerra extends Sim {
       const dir = lado ? -1 : 1; return lugares.map(([classe, x, d]) => ({ team, lado, dir, classe, x: 540 + x, y: meio - dir * (185 + d), vx: 0, vy: 0, hp: CLASSES[classe].hp, cd: this.rand(0, 1) * CLASSES[classe].cad, st: 0, state: 'anda', alvo: null, re: this.r() * 0.4, face: x <= 0 ? 1 : -1, walk: this.r() * 6, hurt: 0, vivo: true, gana: this.rand(0.9, 1.1), ousado: classe !== 'escudo' && this.r() < GUERRA.ousados }));
     });
     this.soldados = lugares.flatMap((_, i) => [this.exercitos[0][i], this.exercitos[1][i]]); this.vivos = [100, 100]; this.cont = this.dupla.map(() => Object.fromEntries(Object.entries(CLASSES).map(([k, c]) => [k, c.quantos]))); this.contato = 0; this.marcos = [[50, 25, 10], [50, 25, 10]];
-    this.t = -ABERTURA.dura; this.fala = Math.imul(seed, 2654435761) >>> 16; this.fala %= PROVOCACOES.length; this.falas = PROVOCACOES[this.fala].map((f, l) => f.replace('{r}', COR[this.dupla[1 - l]])); // fora do sorteio da luta: a conversa não muda o resultado
+    this.t = -ABERTURA.guerra.dura; provocar(this, 'guerra', seed);
     for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) this.cells[r * COLS + c] = this.dupla[ARENA.y + (r + 0.5) * CELL < meio ? 0 : 1];
   }
 
@@ -51,7 +42,7 @@ export class SimGuerra extends Sim {
     if (this.freeze > 0) { this.freeze--; return; }
     let ts = 1; if (this.slow > 0) { this.slow--; ts = 0.3; }
     const dt = ts / FPS; this.t += dt;
-    if (this.t < GUERRA.espera) { for (const l of [0, 1]) for (const type of ['heroi', 'grito']) if (this.frame === Math.round(ABERTURA[type][l] * FPS)) this.emit(type, { lado: l, team: this.dupla[l], x: l ? 800 : 280, y: l ? 1290 : 590 }); return; } if (!this.marchou) { this.marchou = true; this.emit('marchar', { x: 540, y: 935 }); }
+    if (this.t < GUERRA.espera) { avisar(this, FPS); return; } if (!this.marchou) { this.marchou = true; this.emit('marchar', { x: 540, y: 935 }); }
     const n = this.soldados.length, o = Math.floor(this.r() * n), p = this.r() < 0.5 ? 1 : n - 1; // ordem sorteada: nenhum lado age sempre primeiro
     for (let k = 0; k < n; k++) this.soldado(this.soldados[(o + k * p) % n], dt);
     this.voar(dt); if (this.frame % 2 === 0) this.espalhar();

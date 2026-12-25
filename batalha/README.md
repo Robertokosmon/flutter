@@ -7,9 +7,10 @@ Para rodar no computador, sirva a pasta (`npx serve .`) e abra no Chrome. Abrir 
 - `sim.js`: regras da luta. Vida, dano, tempos e velocidades ficam em `RULES`.
 - `demonios.js`: modo em que os guerreiros defendem o rodapé e ganha quem matar mais demônios. Dificuldade em `CAOS`, `TIPOS` (especialidade de cada demônio) e `FERAS`.
 - `masmorra.js`: roguelike de duas cores, em que ninguém morre e ganha quem matar mais. Salas em `SALAS`, melhorias em `MELHORIAS`, força delas em `PODER`.
-- `guerra.js`: 100 contra 100, sempre com a mesma formação espelhada. Classes em `CLASSES`, formações em `FORMACOES`. Antes do avanço os heróis se provocam: tempos em `ABERTURA`, frases em `PROVOCACOES`. Os bonecos ficam em `exercito.js`.
+- `guerra.js`: 100 contra 100, sempre com a mesma formação espelhada. Classes em `CLASSES`, formações em `FORMACOES`. Os bonecos ficam em `exercito.js`.
 - `monstros.js`: desenho do espectro, da gárgula e da fera.
 - `draw.js`: desenho dos guerreiros, da arena e dos efeitos.
+- `provoca.js`: antes da luta, os heróis se provocam nos cantos e gritam. Tempos em `ABERTURA`, frases em `FRASES`. A luta fica parada nesse tempo, então o resultado não muda.
 - `som.js`: efeitos sintetizados a partir dos eventos, e a trilha montada do tamanho exato de cada luta (o primeiro choque e a vitória caem no compasso).
 - `musica/`: a orquestra. `compor.py` tem a partitura e a mesa de som, e grava os trechos de `musica.mp3`. Origem e licenças em `musica/LICENCAS.md`.
 - `luta.js`: sorteio e nota das lutas. `app.js`: a tela e a gravação.

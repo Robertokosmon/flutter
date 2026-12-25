@@ -42,7 +42,7 @@ export class SimDemonios extends Sim {
   }
 
   step() {
-    this.events = []; this.frame++;
+    this.events = []; this.frame++; if (this.parados()) return;
     if (this.over !== null) this.overFrames++;
     if (this.freeze > 0) { this.freeze--; return; }
     let ts = 1; if (this.slow > 0) { this.slow--; ts = 0.3; }

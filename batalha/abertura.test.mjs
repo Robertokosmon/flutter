@@ -21,6 +21,11 @@ for (let i = 1; i <= 60; i++) { // antes da guerra: herói, grito, herói, grito
   const s = criar('guerra', i), L = []; let y = s.soldados[0].y; assert.ok(s.falas.length === 2 && s.falas.every((f) => f && !f.includes('{') && f.length <= 25), s.falas.join()); while (!s.marchou) { assert.equal(s.soldados[0].y, y); s.step(); L.push(...s.events); }
   assert.deepEqual(L.map((e) => e.type + (e.lado ?? '')), ['heroi0', 'grito0', 'heroi1', 'grito1', 'marchar']); assert.ok(L.at(-1).frame / 60 < 5.2);
 }
+for (const [modo, n] of [['arena', 4], ['masmorra', 2]]) for (let i = 1; i <= 60; i++) { // nos outros modos: todos falam, gritam juntos, e ninguém se mexe antes disso
+  const s = criar(modo, i), L = [], pos = () => JSON.stringify(s.warriors.map((w) => [w.x, w.y, w.hp])), P = pos(); assert.equal(s.falas.length, n); assert.equal(new Set(s.falantes).size, n); assert.ok(s.falas.every((f) => f && !f.includes('{') && f.length <= 25), s.falas.join());
+  for (let k = 0; k < s.abre.dura * 60; k++) { s.step(); L.push(...s.events); assert.equal(pos(), P); } assert.deepEqual(L.map((e) => e.type), [...Array(n).fill('heroi'), 'grito']); s.step(); assert.ok(s.t > 0); assert.ok(s.abre.dura < 4);
+}
+{ const a = roteiro(5, 'arena'); for (let i = 1; i < 200; i++) if (aberturaNova(i, 'arena', a)) assert.notEqual(criar('arena', i).fala, a.fala); }
 { const g = roteiro(5, 'guerra'); for (let i = 1; i < 40; i++) if (aberturaNova(i, 'guerra', g)) { const s = criar('guerra', i); assert.notEqual(s.formacao, g.formacao); assert.ok(!s.dupla.every((t) => g.dupla.includes(t))); } }
 for (const modo of ['arena', 'demonios', 'masmorra', 'guerra']) for (let i = 1; i <= 12; i++) { // a música termina exatamente na vitória, quase sem mudar de velocidade
   const p = planejar(roteiro(i, modo), 60); assert.ok(p.vel >= 0.965 && p.vel <= 1.035, 'velocidade ' + p.vel); assert.ok(p.entra >= 0.3 && p.entra < 9, 'entrada ' + p.entra); assert.ok(Math.abs(p.entra + (p.trechos.length * 4 + p.resto) * p.compasso - p.win) < 1e-6); assert.equal(p.trechos.at(-1), 'X');

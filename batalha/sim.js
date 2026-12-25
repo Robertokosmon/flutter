@@ -1,4 +1,5 @@
 // Simulação da batalha. Só regras: não desenha nada e é 100% determinística (mesma seed = mesma luta).
+import { avisar } from './provoca.js';
 export const W = 1080, H = 1920, FPS = 60;
 export const ARENA = { x: 45, y: 330, w: 990, h: 1170 };
 export const CELL = 30, COLS = 33, ROWS = 39;
@@ -84,9 +85,12 @@ export class Sim {
       }
   }
 
+  parados() { if (!this.abre || this.frame > this.abre.dura * FPS) return false; avisar(this, FPS); return true; } // ainda estão se provocando
+
   step() {
     this.events = [];
     this.frame++;
+    if (this.parados()) return;
     if (this.over !== null) this.overFrames++;
     if (this.freeze > 0) { this.freeze--; return; }
     let ts = 1;

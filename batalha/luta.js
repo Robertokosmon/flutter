@@ -3,10 +3,11 @@ import { Sim, RULES, FPS } from './sim.js';
 import { SimDemonios } from './demonios.js';
 import { SimMasmorra } from './masmorra.js';
 import { SimGuerra } from './guerra.js';
+import { FRASES, provocar } from './provoca.js';
 export const CORES = ['vermelho', 'azul', 'verde', 'amarelo'];
 export const FINAL = 3.6; // segundos de comemoração depois da vitória
 export const MODOS = { arena: Sim, demonios: SimDemonios, masmorra: SimMasmorra, guerra: SimGuerra };
-export const criar = (modo, seed) => new MODOS[modo](seed);
+export const criar = (modo, seed) => { const s = new MODOS[modo](seed); return FRASES[modo] && !s.abre ? provocar(s, modo, seed) : s; }; // a guerra já provoca sozinha
 const KEYS = ['flag', 'weapon', 'shield', 'fury', 'block', 'clash', 'superblock', 'hit'];
 
 function avaliarArena(seed) {
@@ -65,7 +66,8 @@ const saida = (s) => s.warriors.map((w) => (w.fora ? null : [w.x, w.y]));
 // Uma abertura é nova quando toda cor sai de outro lugar e, na arena, ninguém repete o primeiro rival.
 export function aberturaNova(seed, modo, antes) {
   if (!antes) return true; const s = criar(modo, seed), P = saida(s), mesmo = modo === antes.modo;
-  if (modo === 'guerra' && mesmo && (s.formacao === antes.formacao || s.fala === antes.fala)) return false; // outra formação e outra provocação
+  if (modo === 'guerra' && mesmo && s.formacao === antes.formacao) return false; // outra formação
+  if (mesmo && s.abre && s.fala === antes.fala) return false; // outra provocação
   if (modo === 'masmorra' || modo === 'guerra') return !mesmo || !s.dupla.every((t) => antes.dupla.includes(t)); // outra dupla de cores
   return P.every((p, i) => !p || !antes.saida[i] || Math.hypot(p[0] - antes.saida[i][0], p[1] - antes.saida[i][1]) > 230) && (modo !== 'arena' || !mesmo || s.rival.every((r, i) => r !== antes.rival[i]));
 }
