@@ -28,7 +28,7 @@ export function carregando(v, sim, area) { // a luta para e escurece: só quem v
     v.halo(w.x, cy, 160 + 190 * k, a, 0.9); g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.5 * k; g.fillStyle = a; g.translate(w.x, cy);
     for (let i = 0; i < 10; i++) { const q = (i / 10) * TAU + v.f * 0.035; g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(q - 0.09) * 330 * k, Math.sin(q - 0.09) * 330 * k); g.lineTo(Math.cos(q + 0.09) * 330 * k, Math.sin(q + 0.09) * 330 * k); g.fill(); } g.restore();
     g.fillStyle = b; for (let i = 0; i < 14; i++) { const q = i * 2.4, r = 260 * (1 - ((x.t * 2.2 + i * 0.137) % 1)); g.beginPath(); g.arc(w.x + Math.cos(q) * r, cy + Math.sin(q) * r, 6, 0, TAU); g.fill(); }
-    v.boneco(w, sim); g.save(); g.translate(w.x, w.y - (sim.magos ? 320 : 262)); const s = 2.1 * back(x.t / 0.22); g.scale(s, s); simbolo(v, v.id(x.team), 4); g.restore(); nome(v, x, 1);
+    v.boneco(w, sim); g.save(); if (w.tx) g.translate(w.x + w.dir * 175, w.y - 60); else g.translate(w.x, w.y - (sim.magos ? 320 : 262)); const s = 2.1 * back(x.t / 0.22); g.scale(s, s); simbolo(v, v.id(x.team), 4); g.restore(); nome(v, x, 1);
   }
 }
 function nome(v, x, a) { const g = v.g, s = x.solta ? 1 : 0.7 + 0.3 * back(x.t / 0.2); g.save(); g.globalAlpha = a; g.translate(clamp(x.x, 290, W - 290), x.y - 385 < ARENA.y + (v.banner ? 310 : 160) ? x.y + 95 : x.y - 385); g.scale(s, s); v.label(NOMES[v.id(x.team)], 0, 0, 92, COR[v.id(x.team)][1]); g.restore(); }

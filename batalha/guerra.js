@@ -32,7 +32,10 @@ export const FORMACOES = Object.fromEntries(Object.entries({
 
 export class SimGuerra extends Sim {
   constructor(seed, par) {
-    super(seed, par); this.modo = 'guerra'; this.dupla = [this.lugar[0], this.lugar[1]]; this.warriors = []; this.squires = []; this.kills = [0, 0, 0, 0]; this.tiros = []; this.rival = null;
+    super(seed, par); this.preparar(seed);
+  }
+  preparar(seed) {
+    this.modo = 'guerra'; this.dupla = [this.lugar[0], this.lugar[1]]; this.warriors = []; this.squires = []; this.kills = [0, 0, 0, 0]; this.tiros = []; this.rival = null;
     const nomes = Object.keys(FORMACOES); this.formacao = nomes[Math.floor(this.r() * nomes.length)]; const meio = ARENA.y + ARENA.h / 2 + 20, lugares = FORMACOES[this.formacao]();
     this.exercitos = this.dupla.map((team, lado) => { // lado 0 em cima (ou à esquerda, deitado), 1 embaixo (à direita): mesma formação, espelhada
       const dir = lado ? -1 : 1; return lugares.map(([classe, x, d], i) => ({ i, team, lado, dir, classe, ...(DEITADO ? { x: W / 2 - dir * (200 + d * 1.6), y: meio + 10 + x * 0.71 } : { x: W / 2 + x, y: meio - dir * (185 + d) }), vx: 0, vy: 0, hp: CLASSES[classe].hp, cd: this.rand(0, 1) * CLASSES[classe].cad, st: 0, state: 'anda', alvo: null, re: this.r() * 0.4, face: DEITADO ? dir : x <= 0 ? 1 : -1, walk: this.r() * 6, hurt: 0, vivo: true, gana: this.rand(0.9, 1.1), ousado: classe !== 'escudo' && this.r() < GUERRA.ousados }));

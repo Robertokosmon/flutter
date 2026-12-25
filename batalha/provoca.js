@@ -7,6 +7,7 @@ export const ABERTURA = {
   arena: { dura: 4.6, heroi: [0.9, 1.35, 1.8, 2.25], some: 4, grito: [4.05], lugares: [[1, 680, 575], [-1, 930, 825], [1, 1180, 1075], [-1, 1430, 1325]] },
   demonios: { dura: 4.9, heroi: [0.9, 1.35, 1.8, 2.25], some: 4, grito: [4], roar: [4.4], lugares: [[1, 680, 575], [-1, 930, 825], [1, 1180, 1075], [-1, 1430, 1325]] }, // os demônios respondem ao grito
   duplas: { dura: 4.6, heroi: [0.9, 1.35, 1.8, 2.25], some: 4, grito: [4.05], lugares: [[1, 680, 575], [-1, 930, 825], [1, 1180, 1075], [-1, 1430, 1325]] },
+  torres: { dura: 4.6, heroi: [0.9, 1.35, 1.8, 2.25], some: 4, grito: [4.05], lugares: [[1, 680, 575], [-1, 930, 825], [1, 1180, 1075], [-1, 1430, 1325]] },
   magos: { dura: 4.5, heroi: [1, 1.85], some: 3.9, grito: [3.95], lugares: DOIS },
   masmorra: { dura: 4.5, heroi: [1, 1.85], some: 3.9, grito: [3.95], lugares: DOIS },
   guerra: { dura: 3.7, heroi: [1.2, 2.9], some: 5.75, grito: [2, 3.7], lugares: DOIS }, // aqui cada tropa grita na sua vez
@@ -26,6 +27,10 @@ export const FRASES = { // {r} vira a cor de quem fala em seguida (ou do rival)
     ['Dois contra dois!', 'Dois contra nada!', 'Ninguém nos separa!', 'Eu separo!'], ['Hoje o {r} cai!', 'Vem tentar, {r}!', 'Eu pego o da frente!', 'Pega nada!'], ['Somos irmãos!', 'E nós somos fortes!', 'Juntos até o fim!', 'O fim está perto!'], ['Cobre o meu lado!', 'Cobre a sua cova!', 'Deixa comigo!', 'Venham os dois!'],
     ['Escolhe o seu, irmão!', 'Eu escolho os dois!', 'Fico com o da coroa!', 'Fica no chão!'], ['Um por todos!', 'E tchau para vocês!', 'Todos por um!', 'Que bonitinho!'], ['Vai sobrar pra vocês!', 'Vai nada!', 'Já ganhamos!', 'Já perderam!'], ['Esse chão é nosso!', 'Era de vocês!', 'Agora é meu!', 'Vem tirar!'],
   ],
+  torres: [
+    ['Minha torre não cai!', 'A minha é maior!', 'Maior é o tombo!', 'Vou derrubar as 3!'], ['Bela torre, {r}!', 'Tira o olho!', 'Vai virar entulho!', 'A sua primeiro!'], ['Abram os portões!', 'Fechem os portões!', 'Tarde demais!', 'Lá vou eu!'], ['Daqui eu vejo tudo!', 'Vê a derrota?', 'Vejo a sua!', 'Eu vejo ouro!'],
+    ['Tropa, em fila!', 'De 3 em 3!', 'A minha é melhor!', 'Quero ver!'], ['Quem cai primeiro?', 'O {r}!', 'Cai nada!', 'Caem os três!'], ['Trouxe a escada?', 'Trouxe o machado!', 'Trouxe fogo!', 'Trouxe pena!'], ['Essa torre é minha!', 'Por enquanto!', 'Já era!', 'Silêncio, tropa!'],
+  ],
   magos: [
     ['Esse campo é meu!', 'Vou pintar tudo!'], ['Cadê o coelho, {r}?', 'Você vai virar um!'], ['Sinta o meu poder!', 'Só senti cócega!'], ['Seu cajado é de feira!', 'E a sua barba é falsa!'], ['Vou te apagar, {r}!', 'Traz um balde!'], ['Mil anos de magia!', 'E ainda erra o alvo!'], ['Ajoelha, {r}!', 'Só para rir de você!'], ['Abracadabra, {r}!', 'Decorou só essa?'],
   ],
@@ -44,7 +49,7 @@ const COR = ['Vermelho', 'Azul', 'Verde', 'Amarelo'];
 export function provocar(sim, modo, seed, vez = 0) { // vez: o round, para nenhum repetir a provocação de outro
   // a frase sai do número da luta, sem mexer no sorteio: o resultado não muda
   sim.abre = ABERTURA[modo]; if (DEITADO) sim.abre = { ...sim.abre, lugares: LARGO[sim.abre.lugares.length] }; const F = FRASES[modo]; sim.fala = (Math.imul(seed, 2654435761) >>> 16) % F.length; sim.fala = (sim.fala + vez) % F.length;
-  sim.falantes = sim.cores ? [0, 2, 1, 3] : sim.dupla ?? (modo === 'demonios' ? [0, 2, 1, 3].map((k) => sim.lugar.indexOf(k)) : null) ?? ((w) => [...w.slice(0, 2).sort((a, b) => a.x - b.x), ...w.slice(2).sort((a, b) => a.x - b.x)].map((o) => o.team))([...sim.warriors].sort((a, b) => a.y - b.y)); // na arena, cada um fala do lado em que nasceu
+  sim.falantes = sim.cores ? [0, 2, 1, 3] : sim.dupla ?? (modo === 'demonios' ? [0, 2, 1, 3].map((k) => sim.lugar.indexOf(k)) : null) ?? ((w) => [...w.slice(0, 2).sort((a, b) => a.x - b.x), ...w.slice(2).sort((a, b) => a.x - b.x)].map((o) => o.team))([...(sim.torres ?? sim.warriors)].sort((a, b) => a.y - b.y)); // na arena, cada um fala do lado em que nasceu
   sim.falas = F[sim.fala].map((f, i) => f.replace('{r}', ((t) => COR[sim.cores?.[t] ?? t])(sim.falantes[(i + 1) % sim.falantes.length]))); return sim;
 }
 export function avisar(sim, fps) { for (const type of ['heroi', 'grito', 'roar']) sim.abre[type]?.forEach((t, lado) => { if (sim.frame === Math.round(t * fps)) sim.emit(type, type === 'roar' ? { x: W / 2, y: 470 } : { lado, team: sim.falantes[lado], x: sim.abre.lugares[lado][0] > 0 ? 280 : W - 280, y: DEITADO ? 675 : lado ? 1290 : 590 }); }); }

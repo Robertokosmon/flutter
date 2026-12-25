@@ -127,7 +127,7 @@ async function gravar() {
   } finally { trava?.release?.(); ocupado = false; $('barra').hidden = true; base = volta; filme = null; irPara(base); mostrarTempo(base); botoes(); }
 }
 async function salvar() {
-  const filename = `chromus-war-${luta.n ? `youtube-md${luta.n}-` : ''}${{ demonios: 'demonios-', masmorra: 'roguelike-', guerra: '100x100-', duplas: 'duplas-', magos: 'magos-' }[luta.modo] ?? ''}${luta.seed}.mp4`, d = await downloads;
+  const filename = `chromus-war-${luta.n ? `youtube-md${luta.n}-` : ''}${{ demonios: 'demonios-', masmorra: 'roguelike-', guerra: '100x100-', duplas: 'duplas-', magos: 'magos-', torres: 'torres-' }[luta.modo] ?? ''}${luta.seed}.mp4`, d = await downloads;
   if (d === undefined) { const a = document.createElement('a'); a.href = URL.createObjectURL(video); a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); estado('Vídeo enviado para os downloads.'); return; }
   if (!d) { estado('Não dá para salvar por aqui. Abra esta página no Chrome, com a sua conta do Claude.', true); return; }
   try { await d.save({ filename, data: video }); estado('Vídeo salvo. No celular, abra a Galeria e procure o álbum Download.'); }
