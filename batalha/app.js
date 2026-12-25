@@ -1,6 +1,7 @@
 // Tela: assistir, sortear outra luta e gravar em MP4. O vídeo é gerado no próprio aparelho.
 import { W, H, FPS, formato } from './sim.js';
 import { sortear } from './luta.js';
+import { usarChao } from './draw.js';
 import { Filme, avulsa, montar, sortearSerie, DE_DOIS } from './serie.js';
 import { compor, mixar, comporSerie, carregarTrilha, MUSICAS, SR } from './som.js';
 
@@ -140,7 +141,8 @@ for (const e of document.querySelectorAll('input[name=musica]')) e.onchange = ()
   const t = tocando, m = escolhida(); pausar(); if (MUSICAS[m] && luta.musicas.some((x) => x !== m)) { luta.musicas = luta.musicas.map(() => m); som = null; carregarTrilha(m); } else if (!m && luta.n) luta.musicas = musicas(luta.rounds.length); luta.receita.musicas = luta.musicas; mix = buffer = video = null; guarda.gravar({ escolha: m, toca: luta.musicas[0], ...(luta.n && { serie: luta.receita }) }); legenda(); botoes(); if (t) tocar(); };
 $('fluido').onchange = () => { video = null; guarda.gravar({ fluido: $('fluido').checked }); botoes(); };
 document.addEventListener('visibilitychange', () => { if (document.hidden) pausar(); });
-await Promise.race([document.fonts.load('40px "Germania One"'), pausa(3000)]);
+const cenario = fetch('cenario/pedra.webp').then((r) => (r.ok ? r.blob() : Promise.reject(new Error('chão ' + r.status)))).then(createImageBitmap).then(usarChao).catch((e) => console.warn(e)); // sem a imagem, valem as lajes simples
+await Promise.race([Promise.all([document.fonts.load('40px "Germania One"'), cenario]), pausa(6000)]);
 const salva = Number.isInteger(cfg.seed) && cfg.seed > 0, S = cfg.serie, boa = S && [3, 5].includes(S.n) && DE_DOIS.includes(S.modo) && S.seeds?.length > S.n / 2 && S.seeds.length <= S.n && S.seeds.every(Number.isInteger) && S.par?.length === 2 && S.musicas?.length === S.seeds.length && S.musicas.every((m) => MUSICAS[m]);
 abrir(boa ? S : { seed: salva ? cfg.seed : 140, modo: salva && $('t-' + cfg.modo) ? cfg.modo : 'arena', musicas: [MUSICAS[cfg.toca] ? cfg.toca : 'sangue'] }); ocupado = false; botoes(); estado('Aperte play para assistir ou grave direto.');
 document.body.classList.add('pronto');

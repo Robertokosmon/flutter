@@ -9,6 +9,8 @@ import { soldado, emblema, CAIXA, POSES } from './exercito.js';
 import { mago, chaoMagico, noAr, dueloDeRaios, eventoMagico, hudMagos } from './magia.js';
 import { rounds, resultado, sombraDoTexto } from './placar.js';
 import { FESTA, comecar, objetos, coracoes, contador, calmo } from './festa.js';
+let chao = null, pintado = {}; const CLARO = 1.6; // o chão desenhado (cenario/pedra.webp): a pedra comum vale 1/CLARO, para dar para clarear e escurecer
+export function usarChao(imagem) { chao = imagem; pintado = {}; }
 export const TEAMS = [
   { name: 'Vermelho', c: '#ff4354', l: '#ffb3b0', d: '#8e1626', floor: [74, 16, 28] },
   { name: 'Azul', c: '#3d8bff', l: '#b5d6ff', d: '#173f94', floor: [14, 40, 88] },
@@ -151,6 +153,11 @@ export class View {
 
   path(fill, fn, lw = 7) { const g = this.g; g.beginPath(); fn(g); g.closePath(); g.lineJoin = 'round'; if (lw) { g.lineWidth = lw; g.strokeStyle = INK; g.stroke(); } g.fillStyle = fill; g.fill(); }
 
+  lajes(t) { // o desenho do chão tingido com a cor de quem domina; fica guardado para os outros rounds
+    if (pintado.deitado !== DEITADO) pintado = { deitado: DEITADO }; if (pintado[t]) return pintado[t];
+    const { w, h } = ARENA, c = (pintado[t] = new OffscreenCanvas(w, h)), g = c.getContext('2d'), [a, b] = DEITADO ? [chao.width, chao.height] : [chao.height, chao.width], s = Math.max(w / a, h / b);
+    g.fillStyle = `rgb(${TEAMS[t].floor.map((f) => Math.min(255, f * CLARO) | 0)})`; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'multiply'; g.translate(w / 2, h / 2); if (!DEITADO) g.rotate(Math.PI / 2); g.scale(s, s); g.drawImage(chao, -chao.width / 2, -chao.height / 2); return c; // em pé, a imagem vira de lado para caber inteira
+  }
   floor(sim) { // chão em cache: só as lajes que mudaram de dono são redesenhadas
     const { x, y, w, h } = ARENA, C = sim.cells;
     if (!this.tiles) {
@@ -162,7 +169,7 @@ export class View {
     const t = this.tiles.getContext('2d'); let changed = false;
     for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
       const i = r * COLS + c; if (this.own[i] === C[i]) continue; this.own[i] = C[i]; changed = true;
-      const o = r >> 1 & 1, X = c * CELL, Y = r * CELL, f = TEAMS[C[i]].floor, k = 0.86 + this.noise[(r >> 1) * COLS + ((c + o) >> 1)] * 0.3; // lajes de pedra 2x2
+      const o = r >> 1 & 1, X = c * CELL, Y = r * CELL; if (chao) { t.drawImage(this.lajes(C[i]), X, Y, CELL, CELL, X, Y, CELL, CELL); continue; } const f = TEAMS[C[i]].floor, k = 0.86 + this.noise[(r >> 1) * COLS + ((c + o) >> 1)] * 0.3; // lajes de pedra 2x2
       t.fillStyle = `rgb(${f[0] * k | 0},${f[1] * k | 0},${f[2] * k | 0})`; t.fillRect(X, Y, CELL, CELL); t.fillStyle = 'rgba(0,0,0,.22)';
       t.fillRect(X, r % 2 ? Y + CELL - 1.5 : Y, CELL, 1.5); t.fillRect((c + o) % 2 ? X + CELL - 1.5 : X, Y, 1.5, CELL);
     }

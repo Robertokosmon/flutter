@@ -4,12 +4,12 @@ import { W, DEITADO } from './sim.js';
 const DOIS = [[1, 882, 800], [-1, 1186, 1010]];
 const LARGO = { 2: [[1, 880, 700], [-1, 880, 830]], 4: [[1, 640, 490], [-1, 640, 600], [1, 980, 830], [-1, 980, 940]] }; // no vídeo deitado, um time de cada lado
 export const ABERTURA = {
-  arena: { dura: 3.6, heroi: [0.9, 1.35, 1.8, 2.25], some: 3, grito: [3.05], lugares: [[1, 680, 575], [-1, 930, 825], [1, 1180, 1075], [-1, 1430, 1325]] },
-  demonios: { dura: 3.9, heroi: [0.9, 1.35, 1.8, 2.25], some: 3, grito: [3], roar: [3.4], lugares: [[1, 680, 575], [-1, 930, 825], [1, 1180, 1075], [-1, 1430, 1325]] }, // os demônios respondem ao grito
-  duplas: { dura: 3.6, heroi: [0.9, 1.35, 1.8, 2.25], some: 3, grito: [3.05], lugares: [[1, 680, 575], [-1, 930, 825], [1, 1180, 1075], [-1, 1430, 1325]] },
-  magos: { dura: 3.5, heroi: [1, 1.85], some: 2.9, grito: [2.95], lugares: DOIS },
-  masmorra: { dura: 3.5, heroi: [1, 1.85], some: 2.9, grito: [2.95], lugares: DOIS },
-  guerra: { dura: 2.7, heroi: [1.2, 2.9], some: 4.75, grito: [2, 3.7], lugares: DOIS }, // aqui cada tropa grita na sua vez
+  arena: { dura: 4.6, heroi: [0.9, 1.35, 1.8, 2.25], some: 4, grito: [4.05], lugares: [[1, 680, 575], [-1, 930, 825], [1, 1180, 1075], [-1, 1430, 1325]] },
+  demonios: { dura: 4.9, heroi: [0.9, 1.35, 1.8, 2.25], some: 4, grito: [4], roar: [4.4], lugares: [[1, 680, 575], [-1, 930, 825], [1, 1180, 1075], [-1, 1430, 1325]] }, // os demônios respondem ao grito
+  duplas: { dura: 4.6, heroi: [0.9, 1.35, 1.8, 2.25], some: 4, grito: [4.05], lugares: [[1, 680, 575], [-1, 930, 825], [1, 1180, 1075], [-1, 1430, 1325]] },
+  magos: { dura: 4.5, heroi: [1, 1.85], some: 3.9, grito: [3.95], lugares: DOIS },
+  masmorra: { dura: 4.5, heroi: [1, 1.85], some: 3.9, grito: [3.95], lugares: DOIS },
+  guerra: { dura: 3.7, heroi: [1.2, 2.9], some: 5.75, grito: [2, 3.7], lugares: DOIS }, // aqui cada tropa grita na sua vez
 };
 export const FRASES = { // {r} vira a cor de quem fala em seguida (ou do rival)
   arena: [

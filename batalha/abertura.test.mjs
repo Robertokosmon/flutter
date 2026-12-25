@@ -27,7 +27,7 @@ for (let i = 1; i <= 24; i++) {
 }
 for (let i = 1; i <= 60; i++) { // antes da guerra: herói, grito, herói, grito e só então avançam, sem demorar
   const s = criar('guerra', i), L = []; let y = s.soldados[0].y; assert.ok(s.falas.length === 2 && s.falas.every((f) => f && !f.includes('{') && f.length <= 25), s.falas.join()); while (!s.marchou) { assert.equal(s.soldados[0].y, y); s.step(); L.push(...s.events); }
-  assert.deepEqual(L.map((e) => e.type + (e.lado ?? '')), ['heroi0', 'grito0', 'heroi1', 'grito1', 'marchar']); assert.ok(L.at(-1).frame / 60 < 5.2);
+  assert.deepEqual(L.map((e) => e.type + (e.lado ?? '')), ['heroi0', 'grito0', 'heroi1', 'grito1', 'marchar']); assert.ok(L.at(-1).frame / 60 < 6.2);
 }
 { const g = roteiro(5, 'guerra'); for (let i = 1; i < 40; i++) if (aberturaNova(i, 'guerra', g)) { const s = criar('guerra', i); assert.notEqual(s.formacao, g.formacao); assert.ok(!s.dupla.every((t) => g.dupla.includes(t))); } }
 }
@@ -47,7 +47,7 @@ for (const modo of so(['arena', 'demonios', 'masmorra', 'duplas', 'magos'])) {
 }
 for (const [modo, n] of [['arena', 4], ['demonios', 4], ['masmorra', 2], ['duplas', 4], ['magos', 2]].filter(([m]) => m === parte)) for (let i = 1; i <= 60; i++) { // nos outros modos: todos falam, gritam juntos, e ninguém se mexe antes disso
   const s = criar(modo, i), L = [], pos = () => JSON.stringify(s.warriors.map((w) => [w.x, w.y, w.hp])), P = pos(); assert.equal(s.falas.length, n); assert.equal(new Set(s.falantes).size, n); assert.ok(s.falas.every((f) => f && !f.includes('{') && f.length <= 25), s.falas.join());
-  for (let k = 0; k < s.abre.dura * 60; k++) { s.step(); L.push(...s.events); assert.equal(pos(), P); } assert.deepEqual(L.map((e) => e.type), [...Array(n).fill('heroi'), 'grito', ...(modo === 'demonios' ? ['roar'] : [])]); s.step(); assert.ok(s.t > 0); assert.ok(s.abre.dura < 4);
+  for (let k = 0; k < s.abre.dura * 60; k++) { s.step(); L.push(...s.events); assert.equal(pos(), P); } assert.deepEqual(L.map((e) => e.type), [...Array(n).fill('heroi'), 'grito', ...(modo === 'demonios' ? ['roar'] : [])]); s.step(); assert.ok(s.t > 0); assert.ok(s.abre.dura < 5);
 }
 for (const modo of so(['arena', 'demonios', 'masmorra', 'guerra', 'duplas', 'magos'])) for (let i = 1; i <= 12; i++) { const R = roteiro(i, modo); for (const m of ['sangue', 'cavalgada', 'requiem', 'esperanca', 'norte', 'areias']) { // cada música termina exatamente na vitória, quase sem mudar de velocidade
   const T = JSON.parse(fs.readFileSync(new URL(`musica/${m}.json`, import.meta.url))), p = planejar(R, 60, T.bpm); assert.ok(p.trechos.every((q) => T.trechos[q])); assert.ok(p.vel >= 0.95 && p.vel <= 1.05, 'velocidade ' + p.vel); assert.ok(p.entra >= 0.3 && p.entra < 9, 'entrada ' + p.entra); assert.ok(Math.abs(p.entra + (p.trechos.length * 4 + p.resto) * p.compasso - p.win) < 1e-6); assert.equal(p.trechos.at(-1), 'X');

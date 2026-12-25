@@ -168,7 +168,7 @@ const VALE = { arena: ['hit', 'block', 'clash', 'superblock'], demonios: ['dhit'
 // A música explode no primeiro choque e o golpe final cai na vitória: conta quantos compassos cabem e ajusta a velocidade um tiquinho.
 export function planejar(roteiro, fps, bpm = 140) {
   const seg = (k) => k.frame / fps, win = seg(roteiro.eventos.find((e) => e.type === 'win') ?? { frame: roteiro.total }), choque = roteiro.eventos.find((e) => VALE[roteiro.modo].includes(e.type) && seg(e) > 1.6), bar = 240 / bpm;
-  let entra = Math.min(choque ? seg(choque) : 3, 8.2, win - bar * 4), n = Math.max(4, Math.round((win - entra) / bar)); const vel = Math.max(0.95, Math.min(1.05, (n * bar) / (win - entra))); entra = win - (n * bar) / vel;
+  let entra = Math.min(choque ? seg(choque) : 3, 8.5, win - bar * 4), n = Math.max(4, Math.round((win - entra) / bar)); const vel = Math.max(0.95, Math.min(1.05, (n * bar) / (win - entra))); entra = win - (n * bar) / vel;
   const q = n >> 2, L = { 1: 'X', 2: 'C1 X', 3: 'B1 C1 X', 4: 'B1 B2 C1 X', 5: 'A2 B1 B2 C1 X', 6: 'A1 B1 B2 C1 C2 X', 7: 'A1 A2 B1 B2 C1 C2 X', 8: 'A1 A2 B1 B2 K C1 C2 X', 9: 'A1 A2 B1 A2 B2 K C1 C2 X', 10: 'A1 A2 B1 A2 B1 B2 K C1 C2 X' };
   const meio = L[q] ?? 'A1 A2 B1 ' + 'A1 A2 B1 '.repeat(Math.floor((q - 10) / 3)) + ['', 'A2 ', 'A1 A2 '][(q - 10) % 3] + 'A2 B1 B2 K C1 C2 X';
   return { win, entra, vel, compasso: bar / vel, resto: n % 4, trechos: meio.split(' ') };

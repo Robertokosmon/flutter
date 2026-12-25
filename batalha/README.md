@@ -12,6 +12,7 @@ Para rodar no computador, sirva a pasta (`npx serve .`) e abra no Chrome. Abrir 
 - `magos.js`: mago contra mago. O chão começa sem dono, cada magia pinta um pedaço e ganha quem dominar mais quando não sobrar chão livre. Força e ritmo das magias em `MAGIA`; o desenho fica em `magia.js`.
 - `monstros.js`: desenho do espectro, da gárgula e da fera.
 - `draw.js`: desenho dos guerreiros, da arena e dos efeitos.
+- `cenario/pedra.webp`: o chão da arena (imagem feita no ChatGPT e clareada, com a pedra comum em 1/`CLARO` do `draw.js`). Cada cor tinge a mesma imagem; no vídeo em pé ela vira de lado. Sem o arquivo, aparecem as lajes simples.
 - `provoca.js`: antes da luta, os heróis se provocam nos cantos e gritam. Tempos em `ABERTURA`, frases em `FRASES`. A luta fica parada nesse tempo, então o resultado não muda.
 - `som.js`: efeitos a partir dos eventos (os gravados de `musica/efeitos`; se o arquivo não carregar, os sintetizados), e a trilha montada do tamanho exato de cada luta (o primeiro choque e a vitória caem no compasso).
 - `especial.js` e `brasoes.js`: o golpe especial (quanto cada ação enche a barra e a força do golpe ficam em `ESPECIAL`) e os símbolos de cada cor, no escudo e no golpe.
