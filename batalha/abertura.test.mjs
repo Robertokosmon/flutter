@@ -1,5 +1,5 @@
 // Confere que uma luta nova não repete a abertura da anterior e que os rivais trocam durante a luta: node abertura.test.mjs
-import assert from 'node:assert/strict'; import { criar, aberturaNova, sortear, roteiro } from './luta.js';
+import assert from 'node:assert/strict'; import { criar, aberturaNova, sortear, roteiro } from './luta.js'; import { MELHORIAS } from './masmorra.js';
 const n = 4000, par = Array.from({ length: 4 }, () => [0, 0, 0, 0]), perto = (v, p, m) => assert.ok(Math.abs(v / n - p) < 0.03, m), duplas = {};
 for (let i = 1; i <= n; i++) {
   const s = criar('arena', i); s.rival.forEach((r, t) => { par[t][r]++; assert.equal(s.rival[r], t, 'rivais em dupla'); assert.equal(s.warriors[t].target.team, r); });
@@ -11,5 +11,6 @@ let variados = 0; for (let i = 1; i <= 200; i++) { const s = criar('arena', i), 
 for (const modo of ['arena', 'demonios', 'masmorra']) {
   let antes = roteiro(7, modo); for (let k = 0; k < 8; k++) { const seed = await sortear(k % 4, modo, antes, 150), a = roteiro(seed, modo); assert.equal(a.vencedor, k % 4); assert.ok(aberturaNova(seed, modo, antes)); if (modo === 'arena') assert.ok(a.rival.every((r, i) => r !== antes.rival[i])); if (modo === 'masmorra') assert.ok(!a.dupla.every((t) => antes.dupla.includes(t))); antes = a; }
 }
+for (let i = 1; i <= 120; i++) { const s = criar('masmorra', i), [a, b] = s.dupla; let mortes = 0; while (s.over === null) { s.step(); for (const e of s.events) { if (e.type === 'death') mortes++; if (e.type === 'cartas') for (const o of Object.values(s.ofertas)) assert.deepEqual(o.tres.map((k) => MELHORIAS[k].tipo), ['Ataque', 'Defesa', 'Velocidade']); } assert.ok(s.frame < 9000); } assert.equal(mortes, 0, 'ninguém morre no roguelike'); assert.equal(s.alive().length, 2); assert.equal(s.kills[s.over], Math.max(s.kills[a], s.kills[b]), 'ganha quem matou mais'); }
 const x = roteiro(5, 'masmorra'), y = roteiro(5, 'masmorra'); assert.deepEqual(x, y, 'mesmo número, mesma luta');
 console.log('aberturas ok; lutas em que cada cor enfrentou as três:', variados + '/200');

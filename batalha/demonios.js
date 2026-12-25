@@ -12,7 +12,7 @@ export const CAOS = {
 export const TIPOS = { // cada demônio tem uma especialidade
   espectro: { hp: 130, vel: 430, dano: [55, 88], s: 0.74, windup: 0.2, espera: [0.35, 0.8] }, // o mais rápido
   gargula: { hp: 312, vel: 215, dano: [190, 285], s: 0.92, windup: 0.42, espera: [0.7, 1.4], forte: true }, // bate mais forte e atordoa
-  chefe: { hp: 4800, vel: 125, dano: [150, 220], s: 2.05, windup: 0.5, espera: [0.45, 0.9], forte: true, pesado: true, arte: 'fera' }, // só no roguelike
+  chefe: { hp: 4400, vel: 125, dano: [150, 220], s: 2.05, windup: 0.5, espera: [0.45, 0.9], forte: true, pesado: true, arte: 'fera', vale: 5 }, // só no roguelike
   fera: { hp: 1200, vel: 140, dano: [88, 138], s: 1.4, windup: 0.45, espera: [0.5, 1], pesado: true }, // tem mais vida e não recua
 };
 export const FERAS = [9, 17, 24, 30, 35, 40]; // segundos em que uma fera entra
@@ -63,7 +63,6 @@ export class SimDemonios extends Sim {
   pausa() { return false; }
   aoAcertar() {} // ganchos usados pelo roguelike
   aoMatar() {}
-  aoApanhar() {}
 
   ondas(dt) { // quem entra na arena, e quando a luta acaba
     const p = this.t / CAOS.tempo; this.spawnT -= dt;
@@ -97,7 +96,7 @@ export class SimDemonios extends Sim {
         const s = gap(w, d) + (this.livre ? 0 : Math.abs(d.x - w.casa) * 0.6) + dono + this.r() * 110; if (s < bs) { bs = s; w.target = d; }
       }
     }
-    const o = w.target, d = o ? gap(w, o) - o.radius * 0.6 : 1e9; let ax = 0, ay = 0, sp = RULES.speed * 1.12 * quick, a = o ? Math.atan2(o.y - w.y, o.x - w.x) : -Math.PI / 2;
+    const o = w.target, d = o ? gap(w, o) - o.radius * 0.6 : 1e9; let ax = 0, ay = 0, sp = RULES.speed * 1.12 * quick * (w.pernas ?? 1), a = o ? Math.atan2(o.y - w.y, o.x - w.x) : -Math.PI / 2;
     const it = this.item, querItem = it && (w.hp < 550 || it.kind !== 'heart') && gap(w, it) < (it.kind === 'heart' ? 620 : 330);
     if (w.state !== 'swing' && w.state !== 'recover') { w.aim = a; if (Math.abs(Math.cos(a)) > 0.12) w.face = Math.cos(a) > 0 ? 1 : -1; }
     const ir = (px, py) => { const dx = px - w.x, dy = py - w.y, k = Math.hypot(dx, dy) || 1; if (k > 18) { ax = dx / k; ay = dy / k; } };
@@ -110,7 +109,7 @@ export class SimDemonios extends Sim {
         break;
       case 'charge':
         if (!o || o.hp <= 0 || w.st > 0.6) { this.setState(w, 'run'); w.chargeCd = 1.2; break; }
-        ir(o.x, o.y); sp = RULES.chargeSpeed; if (d < reach * 0.85) { w.chargeCd = this.rand(1.4, 2.6); this.setState(w, 'windup'); w.charged = true; } break;
+        ir(o.x, o.y); sp = RULES.chargeSpeed * (w.pernas ?? 1); if (d < reach * 0.85) { w.chargeCd = this.rand(1.4, 2.6); this.setState(w, 'windup'); w.charged = true; } break;
       case 'windup': if (w.st > C.windup / quick) { this.setState(w, 'swing'); w.didHit = false; w.vx += Math.cos(w.aim) * 300; w.vy += Math.sin(w.aim) * 300; this.emit('swing', { x: w.x, y: w.y, team: w.team, big: w.big > 0 }); } break;
       case 'swing': if (!w.didHit && w.st > 0.06) { w.didHit = true; this.golpe(w, reach); } if (w.st > RULES.swing * 0.85) { this.setState(w, 'recover'); w.recoverFor = C.recover / quick; } break;
       case 'recover': if (w.st > w.recoverFor) { this.setState(w, 'run'); w.cd = this.rand(...C.cooldown) / quick; w.retarget = 0; } break;
@@ -127,7 +126,7 @@ export class SimDemonios extends Sim {
     this.paint(w.x, w.y, reach + 20, w.team, (cx, cy) => angDiff(Math.atan2(cy, cx), w.aim) < 1);
     for (const d of this.demons) {
       const a = Math.atan2(d.y - w.y, d.x - w.x); if (d.hp <= 0 || d.surge > 0 || gap(w, d) > reach + 15 + d.radius * 0.7 || angDiff(a, w.aim) > 1.1) continue;
-      const crit = this.r() < 0.12 || (w.charged && this.r() < 0.3); this.aoAcertar(w, d);
+      const crit = this.r() < 0.12 + (w.critico ?? 0) || (w.charged && this.r() < 0.3); this.aoAcertar(w, d);
       const f = (crit ? 760 : 460) / (d.s * d.s); d.vx += Math.cos(a) * f; d.vy += Math.sin(a) * f; if (!TIPOS[d.tipo].pesado && d.state !== 'windup') { d.state = 'stun'; d.st = 0; } // quem já armou a garra não é interrompido
       this.ferir(w, d, this.rand(...CAOS.dano) * (crit ? 1.7 : 1) * (w.big > 0 ? 1.7 : 1) * (w.forca ?? 1), a, crit);
     }
@@ -135,8 +134,8 @@ export class SimDemonios extends Sim {
   ferir(w, d, dano, a, crit = false) {
     if (d.hp <= 0 || d.surge > 0) return; d.hp -= dano; d.hurt = 1;
     if (d.hp > 0) { this.emit('dhit', { x: d.x, y: d.y - 45 * d.s, team: w.team, a, crit }); if (crit) this.freeze = Math.max(this.freeze, 2); return; }
-    this.kills[w.team]++; this.freeze = Math.max(this.freeze, d.tipo === 'fera' ? 6 : 2);
-    this.emit('dkill', { x: d.x, y: d.y, team: w.team, tipo: d.tipo, s: d.s, a, total: this.kills[w.team] }); this.paint(d.x, d.y, 75 * d.s, w.team); this.aoMatar(w, d);
+    const vale = TIPOS[d.tipo].vale ?? 1; this.kills[w.team] += vale; this.freeze = Math.max(this.freeze, d.tipo === 'fera' ? 6 : 2);
+    this.emit('dkill', { x: d.x, y: d.y, team: w.team, tipo: d.tipo, s: d.s, a, total: this.kills[w.team], ...(vale > 1 && { vale }) }); this.paint(d.x, d.y, 75 * d.s, w.team); this.aoMatar(w, d);
     if (!this.item && this.itemT <= 0) {
       if (!this.bag.length) { this.bag = ['heart', 'weapon', 'shield', 'fury']; for (let i = 3; i > 0; i--) { const j = Math.floor(this.r() * (i + 1)); [this.bag[i], this.bag[j]] = [this.bag[j], this.bag[i]]; } }
       this.item = { kind: this.bag.pop(), x: d.x, y: Math.max(d.y, ARENA.y + ARENA.h * (this.linha + 0.04)), by: null, age: 0 }; this.emit('spawn', { x: this.item.x, y: this.item.y, kind: this.item.kind });
@@ -181,9 +180,11 @@ export class SimDemonios extends Sim {
     const a = d.aim, mx = (d.x + w.x) / 2, my = (d.y + w.y) / 2 - 45, volta = (f) => { d.vx -= Math.cos(a) * f; d.vy -= Math.sin(a) * f; d.state = 'stun'; d.st = 0; };
     if (w.shield > 0) { w.shield--; volta(900 / d.s); this.emit('superblock', { x: mx, y: my, team: w.team }); return; }
     if (['run', 'recover'].includes(w.state) && this.r() < CAOS.bloqueio) { w.aim = a + Math.PI; this.setState(w, 'block'); volta(420 / d.s); this.emit('block', { x: mx, y: my, team: w.team }); return; }
-    const { dano, forte = false } = TIPOS[d.tipo], dmg = Math.round(this.rand(...dano) * (this.dureza ?? 1)); w.hp -= dmg; w.hurt = 1; const f = forte ? 700 : 170; w.vx += Math.cos(a) * f; w.vy += Math.sin(a) * f;
+    this.levar(w, d, a);
+  }
+  levar(w, d, a) { // o golpe entrou
+    const { dano, forte = false } = TIPOS[d.tipo], dmg = Math.round(this.rand(...dano)); w.hp -= dmg; w.hurt = 1; const f = forte ? 700 : 170; w.vx += Math.cos(a) * f; w.vy += Math.sin(a) * f;
     if (forte) { this.setState(w, 'stun'); w.stunFor = 0.28; this.freeze = 2; }
-    this.aoApanhar(w, d);
     this.emit('claw', { x: w.x, y: w.y - 55, tx: w.x, ty: w.y, a, victim: w.team, dmg, forte });
     if (w.hp <= 0) { w.hp = 0; w.alive = false; w.state = 'dead'; this.waves.push({ x: w.x, y: w.y, r: 0, from: w.team, to: INFERNO }); this.emit('death', { x: w.x, y: w.y, team: w.team, by: INFERNO }); this.freeze = 9; this.slow = 35; }
   }

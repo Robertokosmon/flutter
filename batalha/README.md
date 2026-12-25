@@ -6,7 +6,7 @@ Para rodar no computador, sirva a pasta (`npx serve .`) e abra no Chrome. Abrir 
 
 - `sim.js`: regras da luta. Vida, dano, tempos e velocidades ficam em `RULES`.
 - `demonios.js`: modo em que os guerreiros defendem o rodapé e ganha quem matar mais demônios. Dificuldade em `CAOS`, `TIPOS` (especialidade de cada demônio) e `FERAS`.
-- `masmorra.js`: roguelike de duas cores. Salas em `SALAS`, melhorias em `MELHORIAS`, força delas em `PODER`.
+- `masmorra.js`: roguelike de duas cores, em que ninguém morre e ganha quem matar mais. Salas em `SALAS`, melhorias em `MELHORIAS`, força delas em `PODER`.
 - `monstros.js`: desenho do espectro, da gárgula e da fera.
 - `draw.js`: desenho dos guerreiros, da arena e dos efeitos.
 - `som.js`: música e efeitos, sintetizados a partir dos eventos da luta.

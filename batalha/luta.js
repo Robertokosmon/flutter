@@ -33,15 +33,15 @@ function avaliarDemonios(seed) {
 }
 
 function avaliarMasmorra(seed) {
-  const s = new SimMasmorra(seed), mortes = []; let lead = -1, trocas = 0; const salas = [0];
+  const s = new SimMasmorra(seed), salas = [0], [a, b] = s.dupla; let lead = -1, trocas = 0, ultima = 0, antesChefe = 0;
   while (s.over === null && s.frame < FPS * 150) {
-    s.step(); for (const e of s.events) { if (e.type === 'death') mortes.push(s.t); if (e.type === 'limpa') salas.push(+s.t.toFixed(1)); }
-    const [a, b] = s.dupla, l = s.kills[a] === s.kills[b] ? lead : s.kills[a] > s.kills[b] ? a : b; if (l !== lead) { lead = l; trocas++; }
+    s.step(); for (const e of s.events) { if (e.type === 'limpa') salas.push(+s.t.toFixed(1)); if (e.type === 'sala' && e.chefe) antesChefe = Math.abs(s.kills[a] - s.kills[b]); }
+    const l = s.kills[a] === s.kills[b] ? lead : s.kills[a] > s.kills[b] ? a : b; if (l !== lead) { lead = l; trocas++; ultima = s.t; }
   }
   if (s.over === null) return null;
-  const dur = s.frame / FPS, vivos = s.alive(), [a, b] = s.dupla, dif = Math.abs(s.kills[a] - s.kills[b]), fim = vivos.length ? vivos[0].hp / vivos[0].max : 0;
-  const nota = [0, 3, 2.5, 6, 7][s.sala] + (s.venceuChefe ? 3 : 0) + (vivos.length === 2 ? Math.max(0, 4 - dif) : mortes[0] / dur > 0.6 ? 3 : 0) + (1 - fim) * 3 + Math.min(trocas, 8) * 0.4 + (dur < 72 ? 2 : 0) - (dur > 85 ? 4 : 0);
-  return { seed, nota: +nota.toFixed(2), dur: +dur.toFixed(1), vence: CORES[s.over], dupla: s.dupla.map((t) => CORES[t]).join(' x '), sala: s.sala + 1, chefe: !!s.venceuChefe, vivos: vivos.length, mortos: s.dupla.map((t) => s.kills[t]).join('/'), dif, trocas, morte1: +(mortes[0] ?? 0).toFixed(1), salas: salas.join(' ') };
+  const dur = s.frame / FPS, dif = Math.abs(s.kills[a] - s.kills[b]); // boa corrida: apertada, com viradas, e a última perto do fim
+  const nota = (dif ? Math.max(0, 8 - dif) : 0) + Math.max(0, 3 - antesChefe * 0.4) + Math.min(trocas, 12) * 0.35 + (ultima / dur) * 4 + (dur < 62 ? 2 : 0) - (dur > 75 ? 4 : 0);
+  return { seed, nota: +nota.toFixed(2), dur: +dur.toFixed(1), vence: CORES[s.over], dupla: s.dupla.map((t) => CORES[t]).join(' x '), mortos: s.dupla.map((t) => s.kills[t]).join('/'), dif, antesChefe, trocas, ultima: +ultima.toFixed(1), salas: salas.join(' ') };
 }
 export const avaliar = (seed, modo) => ({ arena: avaliarArena, demonios: avaliarDemonios, masmorra: avaliarMasmorra })[modo](seed);
 
