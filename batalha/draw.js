@@ -14,7 +14,7 @@ const ease = (t) => 1 - Math.pow(1 - clamp(t), 3), back = (t) => { t = clamp(t) 
 export class View {
   constructor(ctx, scale = 1) {
     this.g = ctx; this.k = scale; this.r = rng(99); this.parts = []; this.texts = []; this.rings = []; this.arcs = []; this.marks = [];
-    this.shake = 0; this.flash = 0; this.banner = null; this.hp = [1, 1, 1, 1]; this.f = 0; this.score = [0, 0, 0, 0];
+    this.shake = 0; this.flash = 0; this.banner = null; this.hp = [1, 1, 1, 1]; this.f = 0; this.gain = [null, null, null, null];
     this.noise = Array.from({ length: COLS * ROWS }, () => this.r());
     this.glow = {};
   }
@@ -55,10 +55,12 @@ export class View {
         case 'spawn': this.rings.push({ x: e.x, y: e.y, r: 130, v: -240, a: 1, c: e.kind === 'flag' ? '#ffffff' : GOLD, w: 6 }); break;
         case 'grab': this.burst(e.x, e.y - 30, 12, e.kind === 'flag' ? '#ffffff' : GOLD, 280, { s: 6, t: 0.5 }); break;
         case 'flag':
+          this.gain[e.team] = { kind: 'heart', s: e.heal > 0 ? '+' + e.heal + ' vida' : 'Vida cheia', c: '#7dff9b', t: 0 };
           if (e.heal > 0) this.text('+' + e.heal, e.x, e.y - 140, '#7dff9b', 82, { life: 1.3 });
           this.burst(e.x, e.y - 40, 30, '#7dff9b', 260, { s: 9, t: 1, g: -320 });
           this.rings.push({ x: e.x, y: e.y - 30, r: 20, v: 360, a: 1, c: '#7dff9b', w: 12 }); break;
         case 'buff':
+          this.gain[e.team] = { kind: e.kind, s: { weapon: 'Arma gigante', shield: 'Escudo x' + RULES.shieldBlocks, fury: 'Fúria' }[e.kind], c: GOLD, t: 0 };
           this.text({ weapon: 'Arma gigante', shield: 'Escudo de aço', fury: 'Fúria' }[e.kind], e.x, e.y - 165, GOLD, 56, { life: 1.2 });
           this.burst(e.x, e.y - 40, 24, GOLD, 420, { s: 8, t: 0.7 });
           this.rings.push({ x: e.x, y: e.y - 30, r: 20, v: 420, a: 1, c: GOLD, w: 12 }); break;
@@ -82,6 +84,7 @@ export class View {
     for (const t of this.texts) t.t += dt; this.texts = this.texts.filter((t) => t.t < t.life);
     for (const r of this.rings) { r.r = Math.max(0, r.r + r.v * dt); r.v *= 0.95; r.a -= dt * 2.4; } this.rings = this.rings.filter((r) => r.a > 0);
     for (const m of this.marks) m.t += dt;
+    this.gain.forEach((n, i) => { if (n && (n.t += dt) > 1.8) this.gain[i] = null; });
     if (this.banner && (this.banner.t += dt) > this.banner.life) this.banner = null;
     this.shake *= 0.88; this.flash *= 0.86;
   }
@@ -246,10 +249,33 @@ export class View {
     this.halo(it.x, it.y - 45, 135, it.kind === 'flag' ? '#ffffff' : GOLD, 0.5 + Math.sin(this.f * 0.12) * 0.12); g.save(); g.translate(it.x, it.y - (it.kind === 'flag' ? 0 : 8 + b)); this.itemArt(it.kind, Math.max(0.01, k)); g.restore();
   }
   label(s, x, y, size, color, o = {}) { const g = this.g; g.font = `${size}px "${FONT}"`; g.textAlign = o.align || 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = o.lw ?? size * 0.2; g.strokeStyle = INK; g.strokeText(s, x, y); g.fillStyle = color; g.fillText(s, x, y); }
+  icon(kind, x, y, k) { // ícone centrado em x, y
+    const g = this.g; g.save(); g.translate(x, y); g.scale(k, k);
+    if (kind === 'heart') this.path('#ff4354', (g) => { g.moveTo(0, 44); g.bezierCurveTo(-74, -6, -42, -62, 0, -24); g.bezierCurveTo(42, -62, 74, -6, 0, 44); }, 12);
+    else { g.translate(kind === 'flag' ? -30 : 0, kind === 'flag' ? 58 : 45); this.itemArt(kind, 1); }
+    g.restore();
+  }
+  gains(sim, w, cx) { // o que o guerreiro ganhou, em cima do nome da cor dele
+    const g = this.g, y = 146, n = this.gain[w.team]; if (!w.alive) return;
+    if (n) { // acabou de ganhar: aviso grande
+      g.font = `36px "${FONT}"`; const tw = g.measureText(n.s).width, bw = tw + 84, s = back(n.t / 0.25) * Math.min(1, 236 / bw);
+      g.save(); g.globalAlpha = clamp((1.8 - n.t) * 6); g.translate(cx, y); this.halo(0, 0, 150, n.c, 0.5 * clamp(1.2 - n.t)); g.scale(s, s);
+      this.path(n.c, (g) => g.roundRect(-bw / 2, -32, bw, 64, 16)); this.path('#1d1924', (g) => g.roundRect(-bw / 2 + 5, -27, bw - 10, 54, 12), 0);
+      this.icon(n.kind, -bw / 2 + 38, 0, 0.46); this.label(n.s, -bw / 2 + 66, 2, 36, n.c, { align: 'left', lw: 0.01 }); g.restore(); return;
+    }
+    const L = []; // itens ativos (com o tempo acabando em volta) e o que o escudeiro está trazendo
+    if (w.big > 0) L.push(['weapon', w.big / RULES.bigWeaponTime]); if (w.shield > 0) L.push(['shield', w.shield / RULES.shieldBlocks, w.shield]); if (w.fury > 0) L.push(['fury', w.fury / RULES.furyTime]);
+    for (const it of [sim.flag, sim.item]) if (it?.by?.team === w.team) L.push([it.kind, 0, 0, true]);
+    L.forEach(([kind, f, q, vindo], i) => {
+      const x = cx + (i - (L.length - 1) / 2) * 66; g.save(); if (vindo) { g.globalAlpha = 0.85 + Math.sin(this.f * 0.2) * 0.15; g.translate(0, Math.sin(this.f * 0.2) * 4); }
+      this.path('#1d1924', (g) => g.arc(x, y, 27, 0, TAU)); if (f > 0) { g.strokeStyle = GOLD; g.lineWidth = 6; g.lineCap = 'round'; g.beginPath(); g.arc(x, y, 28, -TAU / 4, -TAU / 4 + TAU * f); g.stroke(); }
+      this.icon(kind, x, y, kind === 'flag' ? 0.34 : 0.4); if (q) this.label(String(q), x + 22, y + 20, 32, '#fff'); g.restore();
+    });
+  }
   hud(sim) { // placar: 4 brasões com vida
     const g = this.g, bw = 228, gap = 20, x0 = (W - bw * 4 - gap * 3) / 2, y = 208;
     sim.warriors.forEach((w, i) => { const T = TEAMS[i], x = x0 + i * (bw + gap); g.save(); if (!w.alive) g.globalAlpha = 0.38;
-      this.label(T.name, x + bw / 2, y, 38, w.alive ? T.c : '#8b8794'); this.path('#1d1924', (g) => g.roundRect(x, y + 28, bw, 24, 7), 8);
+      this.gains(sim, w, x + bw / 2); this.label(T.name, x + bw / 2, y, 38, w.alive ? T.c : '#8b8794'); this.path('#1d1924', (g) => g.roundRect(x, y + 28, bw, 24, 7), 8);
       const real = clamp(w.hp / RULES.hp); if (this.hp[i] > 0.01) { g.fillStyle = '#fff'; g.fillRect(x + 3, y + 31, (bw - 6) * clamp(this.hp[i]), 18); } g.fillStyle = T.c; g.fillRect(x + 3, y + 31, (bw - 6) * real, 18); g.restore();
       if (!w.alive) { g.strokeStyle = '#ff4354'; g.lineWidth = 9; g.lineCap = 'round'; g.beginPath(); g.moveTo(x + bw / 2 - 26, y - 22); g.lineTo(x + bw / 2 + 26, y + 24); g.moveTo(x + bw / 2 + 26, y - 22); g.lineTo(x + bw / 2 - 26, y + 24); g.stroke(); } });
   }

@@ -94,7 +94,7 @@ async function salvar() {
   const filename = `batalha-${luta.seed}.mp4`, d = await downloads;
   if (d === undefined) { const a = document.createElement('a'); a.href = URL.createObjectURL(video); a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); estado('Vídeo enviado para os downloads.'); return; }
   if (!d) { estado('Não dá para salvar por aqui. Abra esta página no Chrome, com a sua conta do Claude.', true); return; }
-  try { await d.save({ filename, data: video }); estado('Vídeo salvo. Procure em Downloads ou na galeria.'); }
+  try { await d.save({ filename, data: video }); estado('Vídeo salvo. No celular, abra a Galeria e procure o álbum Download.'); }
   catch (e) {
     estado({ declined: 'Você não confirmou. O vídeo continua pronto, toque em Salvar vídeo.', rate_limited: 'Já tem um pedido aberto. Espere um pouco e toque em Salvar vídeo.', host_unavailable: 'Este aplicativo não salva arquivos. Abra esta mesma página no Chrome do celular.' }[e?.code] || 'Não consegui salvar por aqui. Abra esta mesma página no Chrome.', e?.code !== 'declined' && e?.code !== 'rate_limited');
   }
