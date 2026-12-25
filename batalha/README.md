@@ -28,10 +28,12 @@ Para rodar no computador, sirva a pasta (`npx serve .`) e abra no Chrome. Abrir 
 - `musica/`: as seis músicas, os gritos e os efeitos. `efeitos.py` corta, equaliza e junta num arquivo só os sons gerados no ElevenLabs. `compor.py` tem os instrumentos, a mesa de som e a primeira; `temas.py` tem as outras cinco e grava tudo. Para somar uma, é só descrever em `TEMAS` e pôr o nome em `MUSICAS` (`som.js`). Origem e licenças em `musica/LICENCAS.md`.
 - O nome do jogo aparece na plaquinha do muro de baixo, no cartão do primeiro round (deitado) e na tela do campeão (`marca` e `placa`, em `draw.js`).
 - `serie.js` e `placar.js`: o vídeo deitado. `sortearSerie` escolhe os rounds e quando a série acaba (as chances de 2 a 0, 3 a 1 etc. ficam em `PERDEDOR`), `Filme` toca tudo em sequência, `CARTAO` tem o tempo dos cartões e `placar.js` desenha os cartões e os rounds vencidos. O tamanho do quadro e da arena muda em `formato()`, no `sim.js`. Em `app.js`, `TETO` e `LIMITE` controlam o tamanho do arquivo, porque o aplicativo do Claude no Android não salva mais de 200 MB: se o aparelho gerar bytes demais, a gravação recomeça mais leve sozinha. O deitado começa em 30 quadros por segundo.
+- `narra.js` e `narrador.js` (teste, só no mapa grande): o narrador. `narra.js` simula a luta e escolhe as falas (frases em `FRASES`, importância em `PESO`), só com o que aconteceu. `narrador.js` pede as vozes ao ElevenLabs pela conta de quem está usando a página, mistura e troca o som do vídeo já gravado, sem mexer na imagem. O que foi pago fica guardado no aparelho, por luta.
 - `luta.js`: sorteio e nota das lutas. `app.js`: a tela e a gravação.
 - `node buscar.mjs 2000 arena` (ou `demonios`, `masmorra`, `guerra`, `duplas`, `magos`, `torres`, `campo`, `pontes`): confere o equilíbrio entre as cores.
 - `node abertura.test.mjs` e `node serie.test.mjs`: conferem as regras das lutas e das séries.
 - `node testar-serie.mjs pasta`: testa a página com o vídeo deitado.
+- `node --test narra.test.mjs` e `node testar-narra.mjs pasta`: o roteiro do narrador e a página com um ElevenLabs de mentira (precisa de ffmpeg e de Python com numpy).
 - `node testar.mjs pasta 30`: testa a página inteira, inclusive gravar e baixar (precisa de Playwright).
 
 Mudar `RULES` muda o resultado de cada número de luta. `libs/` traz o Mediabunny (MPL 2.0) e o codificador AAC do FFmpeg (LGPL). Fonte: Germania One (OFL).

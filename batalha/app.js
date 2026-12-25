@@ -3,6 +3,8 @@ import { W, H, FPS, formato } from './sim.js';
 import { sortear } from './luta.js';
 import { usarChao } from './draw.js';
 import { Filme, avulsa, montar, sortearSerie, DE_DOIS } from './serie.js';
+import { NARRADOS } from './narra.js';
+import { orcar, gerar, dublar, trocarSom, temPronta } from './narrador.js';
 import { amostra, compor, mixar, comporSerie, carregarTrilha, MUSICAS, SR } from './som.js';
 
 const $ = (id) => document.getElementById(id), tela = $('tela'), ctx = tela.getContext('2d', { alpha: false });
@@ -11,6 +13,8 @@ const pausa = (ms = 0) => new Promise((r) => setTimeout(r, ms));
 const K = 2 / 3; // prévia em resolução menor, para rodar liso no celular; o vídeo sai em 1080x1920 ou 1920x1080
 
 let luta, filme, som, mix, buffer, ac, fonte, tocando = false, inicio = 0, base = 0, ocupado = false, cancelar = false, video = null;
+let narrado = null, bufferVoz = null, oferta = null; // o mesmo vídeo com o narrador, o som dele e o preço que a pessoa ainda vai aceitar
+const comVoz = () => !!narrado && $('voz-com').checked, semVideo = () => { video = narrado = bufferVoz = oferta = null; };
 const historico = []; let pedido = 0; // só o último toque no play vale
 const downloads = window.claude?.use ? window.claude.use('downloads').catch(() => null) : Promise.resolve(undefined);
 
@@ -24,7 +28,8 @@ function estado(t, erro = false) { $('estado').textContent = t; $('estado').clas
 function botoes() {
   document.body.classList.toggle('tocando', tocando); $('play').setAttribute('aria-label', tocando ? 'Pausar' : 'Assistir');
   $('playzao').hidden = tocando || ocupado; for (const e of document.querySelectorAll('.ctl')) e.disabled = !!ocupado; $('anterior').disabled = !!ocupado || !historico.length;
-  const g = $('gravar'); g.disabled = ocupado === 'sorteio'; g.textContent = ocupado === 'video' ? 'Cancelar' : video ? 'Salvar vídeo' : 'Gravar vídeo';
+  const g = $('gravar'); g.disabled = ocupado === 'sorteio' || ocupado === 'voz'; g.textContent = ocupado === 'video' ? 'Cancelar' : video ? 'Salvar vídeo' : 'Gravar vídeo';
+  const n = $('narrar'); n.hidden = !video || !!narrado || !!luta?.n || !NARRADOS.includes(luta?.modo); n.disabled = !!ocupado; n.textContent = ocupado === 'voz' ? 'Narrando…' : oferta ? (oferta.custo ? `Confirmar: usar ${oferta.custo} créditos` : 'Pôr a narração') : 'Narrar com ElevenLabs'; $('voz').hidden = !narrado;
 }
 
 const escolhida = () => document.querySelector('input[name=musica]:checked').value; // '' varia, 'nenhuma' desliga
@@ -48,7 +53,7 @@ async function tocar() {
   if (!som && !buffer) { const e = $('estado').textContent; estado('Afinando a orquestra…'); await pausa(20); const ok = await preparaSom(); if (l === luta) estado(e); if (!ok) return; } else await preparaSom();
   if (vez !== pedido || l !== luta || ocupado || tocando || document.hidden) return;
   if (base >= luta.total) base = 0;
-  fonte = ac.createBufferSource(); fonte.buffer = buffer; fonte.connect(ac.destination); inicio = ac.currentTime + 0.05; fonte.start(inicio, base / FPS); tocando = true; botoes(); requestAnimationFrame(ciclo);
+  fonte = ac.createBufferSource(); fonte.buffer = comVoz() ? bufferVoz : buffer; fonte.connect(ac.destination); inicio = ac.currentTime + 0.05; fonte.start(inicio, base / FPS); tocando = true; botoes(); requestAnimationFrame(ciclo);
 }
 function ciclo() { if (!tocando) return; const n = quadro(); if (n !== filme.frame) irPara(n); mostrarTempo(n); if (n >= luta.total) { pausar(); return; } requestAnimationFrame(ciclo); }
 
@@ -58,7 +63,7 @@ function vestir(n) { // a página acompanha o formato: tela deitada e só os mod
   formato(!!n); document.body.classList.toggle('deitado', !!n); if (tela.width !== W * K) { tela.width = W * K; tela.height = H * K; } for (const e of document.querySelectorAll('input[name=tipo]')) e.parentElement.hidden = !!n && !DE_DOIS.includes(e.value);
 }
 function abrir(receita) { // { seed, modo, musicas } ou uma série: { modo, n, par, seeds, fala, musicas }
-  const { modo, n = 0 } = receita; pausar(); vestir(n); $('f-' + n).checked = true; luta = n ? montar(receita) : avulsa(receita.seed, modo); luta.musicas = receita.musicas; luta.receita = receita; $('t-' + modo).checked = true; filme = null; som = mix = buffer = video = null; base = 0; $('tempo').max = luta.total; $(fluido[n ? 1 : 0] ? 'q-60' : 'q-30').checked = true; tamanhos(); irPara(0); mostrarTempo(0); guarda.gravar({ seed: luta.seed, modo, toca: luta.musicas[0], serie: n ? receita : null }); legenda(); carregarTrilha(luta.musicas[0]);
+  const { modo, n = 0 } = receita; pausar(); vestir(n); $('f-' + n).checked = true; luta = n ? montar(receita) : avulsa(receita.seed, modo); luta.musicas = receita.musicas; luta.receita = receita; $('t-' + modo).checked = true; filme = null; som = mix = buffer = null; semVideo(); base = 0; $('tempo').max = luta.total; $(fluido[n ? 1 : 0] ? 'q-60' : 'q-30').checked = true; tamanhos(); irPara(0); mostrarTempo(0); guarda.gravar({ seed: luta.seed, modo, toca: luta.musicas[0], serie: n ? receita : null }); legenda(); carregarTrilha(luta.musicas[0]);
 }
 async function nova() {
   if (ocupado) return; pausar(); ocupado = 'sorteio'; botoes(); const n = rodadas(); if (n && !DE_DOIS.includes(tipo())) $('t-duplas').checked = true;
@@ -120,17 +125,29 @@ async function gravar() {
       faixaV.close(); await audio; estado('Fechando o arquivo…'); await saida.finalize();
       video = pedacos ? pedacos.arquivo() : new Blob([saida.target.buffer], { type: 'video/mp4' }); saida = null;
     }
-    estado(`Vídeo pronto (${Math.round(video.size / 1e6)} MB). Toque em Salvar vídeo.`);
+    const narra = !luta.n && NARRADOS.includes(luta.modo); if (narra && (await temPronta(luta))) oferta = { custo: 0 };
+    estado(`Vídeo pronto (${Math.round(video.size / 1e6)} MB). Toque em Salvar vídeo${narra ? (oferta ? ' ou ponha a narração que você já tem desta luta, sem gastar' : ' ou ponha um narrador antes') : ''}.`);
   } catch (e) {
     console.error(e); if (saida) await saida.cancel().catch(() => {});
     estado(e.amigavel || 'A gravação falhou. Feche outros aplicativos e tente de novo, ou escolha 30 quadros por segundo.', !e.calmo);
   } finally { trava?.release?.(); ocupado = false; $('barra').hidden = true; base = volta; filme = null; irPara(base); mostrarTempo(base); botoes(); }
 }
+async function narrarVideo() { // o primeiro toque mostra o preço; o segundo gera
+  if (ocupado || !video || narrado) return; calarMusica(); pausar(); const l = luta, aceito = oferta; ocupado = 'voz'; botoes(); let trava;
+  try {
+    if (!aceito) { estado('Falando com o ElevenLabs…'); oferta = await orcar(l); if (oferta.custo) { estado(`Esta narração usa cerca de ${oferta.custo} dos seus ${oferta.sobra.toLocaleString('pt-BR')} créditos do ElevenLabs. Toque para confirmar ou salve sem ela.`); return; } }
+    $('barra').hidden = false; $('barra').value = 0; trava = await navigator.wakeLock?.request('screen').catch(() => null); const orc = aceito?.g ? aceito : oferta?.g ? oferta : await orcar(l);
+    const g = await gerar(l, orc, (t, p) => { estado(t + ' Não saia desta página.'); $('barra').value = p; }); estado('Colocando a voz no vídeo…'); $('barra').value = 0.97; await pausa(30); await preparaSom(); const b = await dublar(buffer, g); narrado = await trocarSom(video, b, SOM, porPartes); bufferVoz = b; $('voz-com').checked = true;
+    base = 0; irPara(0); mostrarTempo(0); estado('Narração pronta. Aperte play para ouvir e escolha se ela fica no vídeo.'); mostrarTela();
+  } catch (e) { console.error(e); oferta = null; estado(e.amigavel || 'Não consegui pôr a voz no vídeo. O vídeo sem narração continua pronto.', true); }
+  finally { trava?.release?.(); ocupado = false; $('barra').hidden = true; botoes(); }
+}
 async function salvar() {
-  const filename = `chromus-war-${luta.n ? `youtube-md${luta.n}-` : ''}${{ demonios: 'demonios-', masmorra: 'roguelike-', guerra: '100x100-', duplas: 'duplas-', magos: 'magos-', torres: 'torres-', campo: 'mapa-grande-', pontes: 'pontes-' }[luta.modo] ?? ''}${luta.seed}.mp4`, d = await downloads;
-  if (d === undefined) { const a = document.createElement('a'); a.href = URL.createObjectURL(video); a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); estado('Vídeo enviado para os downloads.'); return; }
+  const arquivo = comVoz() ? narrado : video;
+  const filename = `chromus-war-${luta.n ? `youtube-md${luta.n}-` : ''}${{ demonios: 'demonios-', masmorra: 'roguelike-', guerra: '100x100-', duplas: 'duplas-', magos: 'magos-', torres: 'torres-', campo: 'mapa-grande-', pontes: 'pontes-' }[luta.modo] ?? ''}${luta.seed}${comVoz() ? '-narrado' : ''}.mp4`, d = await downloads;
+  if (d === undefined) { const a = document.createElement('a'); a.href = URL.createObjectURL(arquivo); a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); estado('Vídeo enviado para os downloads.'); return; }
   if (!d) { estado('Não dá para salvar por aqui. Abra esta página no Chrome, com a sua conta do Claude.', true); return; }
-  try { await d.save({ filename, data: video }); estado('Vídeo salvo. No celular, abra a Galeria e procure o álbum Download.'); }
+  try { await d.save({ filename, data: arquivo }); estado('Vídeo salvo. No celular, abra a Galeria e procure o álbum Download.'); }
   catch (e) {
     estado({ declined: 'Você não confirmou. O vídeo continua pronto, toque em Salvar vídeo.', too_large: 'O vídeo passou do limite deste aplicativo. Escolha 30 quadros por segundo e grave de novo, ou use o Chrome.', rate_limited: 'Já tem um pedido aberto. Espere um pouco e toque em Salvar vídeo.', host_unavailable: 'Este aplicativo não salva arquivos. Abra esta mesma página no Chrome do celular.' }[e?.code] || 'Não consegui salvar por aqui. Abra esta mesma página no Chrome.', e?.code !== 'declined' && e?.code !== 'rate_limited');
   }
@@ -143,13 +160,14 @@ $('inicio').onclick = () => { const t = tocando; pausar(); base = 0; irPara(0); 
 $('tempo').oninput = () => { const t = tocando, n = +$('tempo').value; pausar(); base = n; irPara(n); mostrarTempo(n); if (t) $('tempo').dataset.volta = '1'; };
 $('tempo').onchange = () => { if ($('tempo').dataset.volta) { delete $('tempo').dataset.volta; tocar(); } };
 for (const e of document.querySelectorAll('input[name=formato]')) e.onchange = nova; // o tipo de luta fica logo abaixo: a página não se mexe
-$('nova').onclick = nova; $('gravar').onclick = gravar;
+$('nova').onclick = nova; $('gravar').onclick = gravar; $('narrar').onclick = narrarVideo;
+for (const e of document.querySelectorAll('input[name=voz]')) e.onchange = () => { const t = tocando; pausar(); estado(comVoz() ? 'O vídeo vai com a narração.' : 'O vídeo vai sem a narração.'); if (t) tocar(); }; // troca o som sem sair do ponto em que está
 $('anterior').onclick = () => { const h = historico.pop(); abrir(h); estado('Voltou para a luta anterior.'); botoes(); };
 for (const e of document.querySelectorAll('input[name=vence]')) e.onchange = nova;
 const mostrarTela = () => { if ($('palco').getBoundingClientRect().top < 0) scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }; // no celular, volta para a tela para a pessoa ver a luta que escolheu
 for (const e of document.querySelectorAll('input[name=tipo]')) e.onchange = async () => { await nova(); mostrarTela(); };
 function trocarMusica(m) { // a luta é a mesma, só muda a música
-  const t = tocando; pausar(); if (video) estado('Música trocada. Grave o vídeo de novo para sair com ela.'); if (MUSICAS[m] && luta.musicas.some((x) => x !== m)) { luta.musicas = luta.musicas.map(() => m); som = null; } else if (!m && luta.n) luta.musicas = musicas(luta.rounds.length); luta.receita.musicas = luta.musicas; mix = buffer = video = null; guarda.gravar({ escolha: m, toca: luta.musicas[0], ...(luta.n && { serie: luta.receita }) }); legenda(); botoes(); if (t && !MUSICAS[m]) tocar();
+  const t = tocando; pausar(); if (video) estado('Música trocada. Grave o vídeo de novo para sair com ela.'); if (MUSICAS[m] && luta.musicas.some((x) => x !== m)) { luta.musicas = luta.musicas.map(() => m); som = null; } else if (!m && luta.n) luta.musicas = musicas(luta.rounds.length); luta.receita.musicas = luta.musicas; mix = buffer = null; semVideo(); guarda.gravar({ escolha: m, toca: luta.musicas[0], ...(luta.n && { serie: luta.receita }) }); legenda(); botoes(); if (t && !MUSICAS[m]) tocar();
 }
 let ouvindo = null, musicaAtual = escolhida(); // a música que está tocando sozinha, para a pessoa conhecer
 function calarMusica() { if (!ouvindo) return; const o = ouvindo; ouvindo = null; if (o.fonte) { o.fonte.onended = null; o.fonte.stop(); } $('m-' + o.m).parentElement.classList.remove('ouvindo'); estado(o.antes); }
@@ -161,7 +179,7 @@ async function ouvir(m) {
 for (const e of document.querySelectorAll('input[name=musica]')) e.onclick = () => { // tocar numa música escolhe e já toca; tocar de novo para
   const m = e.value, era = ouvindo?.m; calarMusica(); if (m !== musicaAtual) { musicaAtual = m; trocarMusica(m); } if (MUSICAS[m] && m !== era) ouvir(m);
 };
-for (const q of [30, 60]) $('q-' + q).onchange = () => { video = null; fluido[luta.n ? 1 : 0] = q === 60; guarda.gravar({ [luta.n ? 'fluidoLargo' : 'fluido']: q === 60 }); botoes(); };
+for (const q of [30, 60]) $('q-' + q).onchange = () => { semVideo(); fluido[luta.n ? 1 : 0] = q === 60; guarda.gravar({ [luta.n ? 'fluidoLargo' : 'fluido']: q === 60 }); botoes(); };
 document.addEventListener('visibilitychange', () => { if (document.hidden) pausar(); });
 const cenario = fetch('cenario/pedra.webp').then((r) => (r.ok ? r.blob() : Promise.reject(new Error('chão ' + r.status)))).then(createImageBitmap).then(usarChao).catch((e) => console.warn(e)); // sem a imagem, valem as lajes simples
 await Promise.race([Promise.all([document.fonts.load('40px "Germania One"'), cenario]), pausa(6000)]);
