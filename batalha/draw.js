@@ -72,6 +72,8 @@ export class View {
         case 'sala': this.marks = []; this.texts = []; this.parts = []; this.rings = []; if (e.n > 1) this.banner = { s: e.chefe ? 'Chefão vale 5!' : 'Sala ' + e.n, c: e.chefe ? '#ff4354' : '#fff', t: 0, life: 1.3 }; if (e.chefe) this.shake = 24; break;
         case 'limpa': this.banner = { s: 'Sala limpa!', c: '#7dff9b', t: 0, life: 0.95 }; break;
         case 'escolha': this.pop[e.team] = 1; this.novo = { team: e.team, kind: e.kind, f: this.f }; break;
+        case 'faltam': { // na reta final, conta e diz quem está na frente
+          const L = TEAMS[e.lider], vale = e.n === 1 && e.chefe ? 'Vale 5! ' : ''; this.banner = { s: e.n > 10 ? `Faltam ${e.n}!` : e.n > 1 ? `Só mais ${e.n}!` : e.chefe ? 'Só falta o chefão!' : 'Falta só 1!', c: e.n > 10 ? '#fff' : '#ff4354', sub: e.dif === null || !L ? '' : vale + (e.dif ? `${L.name} na frente por ${e.dif}` : 'Tudo empatado!'), subC: e.dif ? L?.c : GOLD, t: 0, life: e.n > 5 || vale ? 1.6 : 1.1 }; break; }
         case 'roar': this.shake = Math.max(this.shake, 16); this.rings.push({ x: e.x, y: e.y, r: 30, v: 800, a: 1, c: '#ff2020', w: 16 }); break;
         case 'poof': this.burst(e.x, e.y - 45 * e.s, 16, '#4a4654', 260, { s: 26, t: 1, g: -200, kind: 'dust' }); this.burst(e.x, e.y - 45 * e.s, 8, '#ff2020', 420, { s: 6, t: 0.7 }); break;
         case 'charge': this.burst(e.x, e.y, 10, '#cfc4b5', 190, { s: 18, t: 0.6, g: -40, kind: 'dust' }); break;
@@ -296,10 +298,9 @@ export class View {
     const g = this.g, k = c.t / 0.28; g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = 1 - k; g.translate(c.x, c.y); g.rotate(c.a + 0.7); g.scale(c.k, c.k); g.lineCap = 'round';
     for (const o of [-20, 0, 20]) { const e = ease(k * 2.4); g.strokeStyle = '#ff5a5a'; g.lineWidth = 11 * (1 - k); g.beginPath(); g.moveTo(-46, o - 8); g.quadraticCurveTo(0, o + 10, -46 + 92 * e, o - 8); g.stroke(); g.strokeStyle = '#fff'; g.lineWidth = 4 * (1 - k); g.stroke(); } g.restore();
   }
-  placaSala(sim) { // roguelike: em que sala estão, e a vida do chefão
-    const g = this.g, c = sim.chefe, s = sim.sala === 4 ? 'Chefão' : `Sala ${sim.sala + 1} de 5`; g.save(); g.translate(W / 2, 322);
-    this.path('#4c4657', (g) => g.roundRect(-140, -38, 280, 76, 14)); this.path('#1d1924', (g) => g.roundRect(-130, -29, 260, 58, 9), 0); this.label(s, 0, 3, 46, sim.sala === 4 ? '#ff4354' : '#fff', { lw: 0.01 }); g.restore();
-    if (c && !sim.ofertas) { this.path('#1d1924', (g) => g.roundRect(240, 372, 600, 30, 9), 9); g.fillStyle = '#ff2424'; g.fillRect(244, 376, 592 * clamp(c.hp / c.max), 22); g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(244, 376, 592 * clamp(c.hp / c.max), 7); }
+  vidaChefe(sim) {
+    const g = this.g, c = sim.chefe;
+    if (c && !sim.ofertas) { this.path('#1d1924', (g) => g.roundRect(240, 392, 600, 30, 9), 9); g.fillStyle = '#ff2424'; g.fillRect(244, 396, 592 * clamp(c.hp / c.max), 22); g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(244, 396, 592 * clamp(c.hp / c.max), 7); }
   }
   melhoria(kind, x, y, k) { // ícone de cada melhoria, centrado
     if (kind === 'furia') return this.icon('fury', x, y, k); if (kind === 'escudo') return this.icon('shield', x, y, k); if (kind === 'gigante') return this.icon('weapon', x, y, k * 1.15);
@@ -341,9 +342,12 @@ export class View {
     const [a, b] = sim.dupla, A = sim.kills[a], B = sim.kills[b], L = bw * 2 + gap, alvo = clamp(0.5 + (A - B) * 0.028, 0.1, 0.9); this.cabo = lerp(this.cabo ?? 0.5, alvo, 0.12); const m = x0 + L * this.cabo; // quem está na frente empurra a barra
     this.path('#1d1924', (g) => g.roundRect(x0, y + 38, L, 30, 8), 8); g.fillStyle = TEAMS[a].c; g.fillRect(x0 + 3, y + 41, m - x0 - 3, 24); g.fillStyle = TEAMS[b].c; g.fillRect(m, y + 41, x0 + L - 3 - m, 24); this.path('#fff', (g) => g.roundRect(m - 5, y + 33, 10, 40, 4), 5);
   }
-  clock(sim) { // cronômetro pendurado no muro
-    const g = this.g, t = Math.ceil(sim.resta), fim = t <= 10, p = fim ? 1 + 0.14 * (1 - ease((Math.ceil(sim.resta) - sim.resta) * 2)) : 1; g.save(); g.translate(W / 2, 322); g.scale(p, p);
-    this.path('#4c4657', (g) => g.roundRect(-84, -38, 168, 76, 14)); this.path('#1d1924', (g) => g.roundRect(-74, -29, 148, 58, 9), 0); this.label(`0:${String(t).padStart(2, '0')}`, 0, 3, 56, fim ? '#ff4354' : '#fff', { lw: 0.01 }); g.restore();
+  faltam(sim) { // placa pendurada no muro: quantos demônios ainda faltam, com a barra esvaziando
+    const g = this.g, n = sim.restam, fim = n <= 10; if (this.conta !== n) { this.conta = n; this.contaF = this.f; } const p = 1 + (fim ? 0.2 : 0.06) * (1 - ease((this.f - this.contaF) / 18)), sala = sim.sala === undefined ? '' : sim.sala === 4 ? 'Chefão' : `Sala ${sim.sala + 1} de 5`, w = sala ? 620 : 380;
+    g.save(); g.translate(W / 2, 326); this.path('#4c4657', (g) => g.roundRect(-w / 2, -46, w, 96, 16)); this.path('#1d1924', (g) => g.roundRect(-w / 2 + 10, -36, w - 20, 76, 11), 0);
+    const k = clamp(n / sim.total); g.fillStyle = '#3a3345'; g.fillRect(-w / 2 + 22, 24, w - 44, 9); g.fillStyle = fim ? '#ff4354' : '#c9b8ff'; g.fillRect(-w / 2 + 22, 24, (w - 44) * k, 9);
+    if (sala) this.label(sala, -w / 2 + 32, -6, 46, sim.sala === 4 ? '#ff4354' : '#b9b2c6', { align: 'left', lw: 0.01 });
+    g.translate(sala ? w / 2 - 158 : 0, -6); g.scale(p, p); this.label(n === 1 ? 'Falta 1' : 'Faltam ' + n, 0, 0, 58, fim ? '#ff4354' : '#fff', { lw: 0.01 }); g.restore();
   }
   poseSoldado(team, classe, pose, k, claro) { // cada pose é desenhada uma vez só e guardada pronta
     const key = team + classe + pose + k + claro, C = (this.tropas ??= new Map()); if (C.has(key)) return C.get(key);
@@ -482,12 +486,12 @@ export class View {
     g.save();
     if (sim.kills) { // no fim o placar continua na tela
       if (z > 0) { g.globalAlpha = z; const v = g.createLinearGradient(0, 0, 0, 330); v.addColorStop(0, '#0a080e'); v.addColorStop(0.82, '#0a080e'); v.addColorStop(1, 'rgba(10,8,14,0)'); g.fillStyle = v; g.fillRect(0, 0, W, 330); g.globalAlpha = 1; }
-      if (sim.soldados) this.hudGuerra(sim); else if (sim.dupla) { this.hudDupla(sim); if (!this.winAt) this.placaSala(sim); } else { this.hud(sim); if (!this.winAt) this.clock(sim); }
+      if (sim.soldados) this.hudGuerra(sim); else if (sim.dupla) { this.hudDupla(sim); if (!this.winAt) { this.faltam(sim); this.vidaChefe(sim); } } else { this.hud(sim); if (!this.winAt) this.faltam(sim); }
     } else { g.globalAlpha = 1 - z; if (z < 1) this.hud(sim); }
     g.restore();
     if (sim.abre && !this.winAt) this.herois(sim);
     const T0 = this.f / FPS, some = sim.abre ? sim.abre.heroi[0] + 0.05 : 2.3; if (T0 < some) { const k = back(T0 / 0.25 + 0.55); g.save(); g.globalAlpha = clamp((some - T0) * (sim.abre ? 9 : 4)); g.translate(W / 2, sim.soldados ? 922 : sim.dupla ? 600 : 880); g.scale(k, k); this.label('Escolha sua cor', 0, -46, 112, '#fff'); this.label(sim.soldados ? '100 contra 100' : sim.kills ? 'Quem mata mais demônios?' : 'Só 1 sai vivo', 0, 62, sim.kills ? 74 : 84, '#ff4354'); g.restore(); }
-    if (this.banner) { const b = this.banner, k = back(b.t / 0.22); g.save(); g.globalAlpha = clamp((b.life - b.t) * 5); g.translate(W / 2, b.y ?? 470); g.scale(k, k); this.label(b.s, 0, 0, 104, b.c); g.restore(); }
+    if (this.banner) { const b = this.banner, k = back(b.t / 0.22); g.save(); g.globalAlpha = clamp((b.life - b.t) * 5); g.translate(W / 2, b.y ?? 470); g.scale(k, k); this.label(b.s, 0, 0, 104, b.c); if (b.sub) this.label(b.sub, 0, 88, 62, b.subC); g.restore(); }
     if (this.winAt) { const k = (this.f - this.winAt - 35) / FPS; if (k > 0) { const T = TEAMS[this.winner]; g.save(); g.translate(W / 2, sim.kills ? 470 : 400); const s = back(k / 0.35); g.scale(s, s); this.label(T.name, 0, -60, 170, T.c); this.label(this.winner === 4 ? 'venceram!' : 'venceu!', 0, 70, 120, '#fff'); if (sim.kills && this.winner < 4) this.label(sim.resumo ?? sim.kills[this.winner] + ' demônios mortos', 0, 168, 64, GOLD); g.restore(); if (k > 0.9) { g.globalAlpha = clamp((k - 0.9) * 4); this.label('Acertou? Comenta sua cor', W / 2, 1420, 66, '#fff'); g.globalAlpha = 1; } } }
   }
 }

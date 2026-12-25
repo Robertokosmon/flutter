@@ -72,7 +72,7 @@ export function compor(roteiro, fps, trilha = null) {
       case 'limpa': put(fx, t, b.flag, 0.6); break;
       case 'cartas': cartas.push(t); for (let i = 0; i < 3; i++) put(fx, t + 0.12 + i * 0.1, b.grab, 0.3, 300 + 240 * i); break;
       case 'escolha': put(fx, t, b.buff, 0.7, x); put(fx, t, b.buff2, 0.35, x); break;
-      case 'tick': put(fx, t, b.bip, 0.8); break;
+      case 'faltam': if (e.n > 5) put(fx, t, b.gongo, 0.5); else put(fx, t, b.bip, 0.9); break;
       case 'block': put(fx, t, pick('block'), 0.5, x); break;
       case 'clash': put(fx, t, pick('clash'), 0.5, x); break;
       case 'superblock': put(fx, t, b.sblock, 0.7, x); put(fx, t, b.sdrum, 0.6, x); break;

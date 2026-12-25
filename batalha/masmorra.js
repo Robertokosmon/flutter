@@ -23,8 +23,9 @@ export const SALAS = [
   { fila: [10, 5, 0], maximo: 9, ritmo: 0.35 },
   { fila: [10, 6, 1], maximo: 10, ritmo: 0.32 },
   { fila: [11, 6, 2], maximo: 12, ritmo: 0.28 },
-  { chefe: true, maximo: 8, ritmo: 1.1 },
+  { chefe: true, fila: [13, 5, 0], maximo: 8, ritmo: 1.1 },
 ];
+export const TOTAL = SALAS.reduce((n, S) => n + S.fila.reduce((a, b) => a + b) + (S.chefe ? 1 : 0), 0); // demônios da masmorra inteira
 export const RAIVA = { passo: 0.07, teto: 0.6 };
 export const CARTAS = { espera: 0.9, dura: 3.1, escolhe: [1.35, 1.75] }; // segundos
 const PODER = { raio: 105, explosao: 130, espinhos: 170, raioCada: 3, furiaCada: 6 };
@@ -34,14 +35,14 @@ export class SimMasmorra extends SimDemonios {
     const { x, y, w, h } = ARENA, L = this.lugar; this.modo = 'masmorra'; this.linha = 0; this.livre = true; // os dois andam pela sala inteira, caçando
    
     this.dupla = [L[0], L[1]]; // sorteada; a ordem é o lado de cada uma
-    this.squires = []; this.rival = null; this.demons = []; this.kills = [0, 0, 0, 0]; this.itemT = Infinity; this.sala = 0; this.fase = 'luta'; this.faseT = 0; this.ofertas = null; this.melhorias = [0, 1, 2, 3].map(() => ({}));
+    this.total = TOTAL; this.nascidos = this.abatidos = 0; this.squires = []; this.rival = null; this.demons = []; this.kills = [0, 0, 0, 0]; this.itemT = Infinity; this.sala = 0; this.fase = 'luta'; this.faseT = 0; this.ofertas = null; this.melhorias = [0, 1, 2, 3].map(() => ({}));
     this.warriors.forEach((o, i) => { const k = this.dupla.indexOf(i); o.target = null; o.retarget = 0; o.max = RULES.hp; if (k < 0) { o.fora = true; o.alive = false; o.hp = 0; } else { o.x = x + w * (k ? 0.66 : 0.34); o.y = y + h * 0.78; } });
     this.entrar();
   }
   entrar() { // sala nova: todo mundo no lugar e fila de demônios embaralhada
     const S = SALAS[this.sala], { y, h } = ARENA; this.demons = []; this.waves = []; this.fila = [];
     this.spawnT = 0.3; this.reforco = 0;
-    ['espectro', 'gargula', 'fera'].forEach((t, i) => { for (let k = 0; k < (S.fila?.[i] ?? 0); k++) this.fila.push(t); });
+    ['espectro', 'gargula', 'fera'].forEach((t, i) => { for (let k = 0; k < (S.fila[i]); k++) this.fila.push(t); });
     for (let i = this.fila.length - 1; i > 0; i--) { const j = Math.floor(this.r() * (i + 1)); [this.fila[i], this.fila[j]] = [this.fila[j], this.fila[i]]; }
     for (const w of this.alive()) { w.vx = w.vy = 0; w.target = null; this.setState(w, 'run'); w.shield = 3 * (this.melhorias[w.team].escudo ?? 0); }
     this.cells.fill(INFERNO); for (const w of this.alive()) this.paint(w.x, w.y, 190, w.team); // a sala é dos demônios até ser conquistada
@@ -59,9 +60,9 @@ export class SimMasmorra extends SimDemonios {
     for (const t of this.dupla) this.warriors[t].rapidez = (1 + 0.25 * (this.melhorias[t].rapidez ?? 0)) * (1 + Math.min(RAIVA.teto, Math.max(0, t === a ? -dif : dif) * RAIVA.passo));
     const S = SALAS[this.sala];
     if (S.chefe) { // o chefe chama reforços quando perde um terço da vida
-      const c = this.chefe; if (!c) return this.fim();
-      if (c.hp < c.max * [0.67, 0.34, -1][this.reforco]) { this.reforco++; this.emit('roar', { x: c.x, y: c.y - 120 }); for (let i = 0; i < 4; i++) this.nasce('espectro'); }
-      if ((this.spawnT -= dt) <= 0 && this.demons.length < S.maximo) { this.spawnT = S.ritmo; this.nasce(this.r() < 0.65 ? 'espectro' : 'gargula'); }
+      const c = this.chefe; if (!this.restam) return this.fim();
+      if (c && c.hp < c.max * [0.67, 0.34, -1][this.reforco]) { this.reforco++; this.emit('roar', { x: c.x, y: c.y - 120 }); for (let i = 0; i < 4 && this.fila.length; i++) this.nasce(this.fila.pop()); }
+      if (this.fila.length && (this.spawnT -= dt) <= 0 && this.demons.length < S.maximo) { this.spawnT = S.ritmo; this.nasce(this.fila.pop()); }
       return;
     }
     if (this.fila.length && (this.spawnT -= dt) <= 0 && this.demons.length < S.maximo) { this.spawnT = S.ritmo * this.rand(0.7, 1.3); this.nasce(this.fila.pop()); }
@@ -89,6 +90,7 @@ export class SimMasmorra extends SimDemonios {
     this.emit('escolha', { team: w.team, kind: k, x: w.x, y: w.y });
   }
 
+  afasta() { super.afasta(); const c = this.chefe; if (c && c.y < ARENA.y + 420) { c.y = ARENA.y + 420; c.vy = Math.max(0, c.vy); } } // o chefão é alto: não sobe até o placar
   aoAcertar(w, d) {
     const n = this.melhorias[w.team].raio; if (!n || (w.golpes = (w.golpes ?? 0) + 1) % PODER.raioCada) return;
     let de = d; const ja = new Set([d]), pontos = [[w.x, w.y - 60], [d.x, d.y - 50 * d.s]], alvos = [];

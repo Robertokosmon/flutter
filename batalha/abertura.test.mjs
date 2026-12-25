@@ -30,5 +30,9 @@ for (const [modo, n] of [['arena', 4], ['masmorra', 2]]) for (let i = 1; i <= 60
 for (const modo of ['arena', 'demonios', 'masmorra', 'guerra']) for (let i = 1; i <= 12; i++) { // a música termina exatamente na vitória, quase sem mudar de velocidade
   const p = planejar(roteiro(i, modo), 60); assert.ok(p.vel >= 0.965 && p.vel <= 1.035, 'velocidade ' + p.vel); assert.ok(p.entra >= 0.3 && p.entra < 9, 'entrada ' + p.entra); assert.ok(Math.abs(p.entra + (p.trechos.length * 4 + p.resto) * p.compasso - p.win) < 1e-6); assert.equal(p.trechos.at(-1), 'X');
 }
+for (const modo of ['demonios', 'masmorra']) for (let i = 1; i <= 60; i++) { // a contagem na tela é verdadeira: desce de um em um e a luta só acaba no último
+  const s = criar(modo, i); let n = s.total, menor = n; const avisos = []; assert.ok(n > 70); while (s.over === null) { s.step(); const mortos = s.events.filter((e) => e.type === 'dkill').length; assert.equal(s.restam, n - mortos); n = s.restam; for (const e of s.events) if (e.type === 'faltam') { assert.equal(e.n, n); avisos.push(n); } assert.ok(s.nascidos <= s.total); }
+  if (s.over < 4) { assert.equal(s.restam, 0, 'acabou no último'); assert.equal(s.demons.length, 0); assert.ok(avisos.length >= 3, avisos.join()); }
+}
 const x = roteiro(5, 'masmorra'), y = roteiro(5, 'masmorra'); assert.deepEqual(x, y, 'mesmo número, mesma luta');
 console.log('aberturas ok; lutas em que cada cor enfrentou as três:', variados + '/200');

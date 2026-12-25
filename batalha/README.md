@@ -5,7 +5,7 @@ Página para assistir e gravar batalhas: quatro guerreiros lutam até sobrar um,
 Para rodar no computador, sirva a pasta (`npx serve .`) e abra no Chrome. Abrir o `index.html` direto não funciona, por causa dos módulos.
 
 - `sim.js`: regras da luta. Vida, dano, tempos e velocidades ficam em `RULES`.
-- `demonios.js`: modo em que os guerreiros defendem o rodapé e ganha quem matar mais demônios. Dificuldade em `CAOS`, `TIPOS` (especialidade de cada demônio) e `FERAS`.
+- `demonios.js`: modo em que os guerreiros defendem o rodapé e ganha quem matar mais demônios. A horda tem tamanho fixo (`CAOS.total`) e a luta acaba no último. Dificuldade em `CAOS`, `TIPOS` (especialidade de cada demônio) e `FERAS` (posição delas na fila).
 - `masmorra.js`: roguelike de duas cores, em que ninguém morre e ganha quem matar mais. Salas em `SALAS`, melhorias em `MELHORIAS`, força delas em `PODER`.
 - `guerra.js`: 100 contra 100, sempre com a mesma formação espelhada. Classes em `CLASSES`, formações em `FORMACOES`. Os bonecos ficam em `exercito.js`.
 - `monstros.js`: desenho do espectro, da gárgula e da fera.

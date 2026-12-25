@@ -1,11 +1,11 @@
 // Modo "Contra demônios": os guerreiros defendem o rodapé enquanto os demônios descem.
-// Quando o tempo acaba, ganha quem matou mais entre os que estão vivos (empate: quem tem mais vida).
+// A horda tem tamanho certo. Quando cai o último demônio, ganha quem matou mais entre os vivos (empate: quem tem mais vida).
 import { Sim, RULES, FPS, ARENA, COLS, ROWS } from './sim.js';
 
 export const INFERNO = 4; // "cor" dos demônios no chão
 export const CAOS = {
-  tempo: 45, linha: 0.72, // os guerreiros não sobem além desta altura da arena
-  intervalo: [0.7, 0.28], maximo: [10, 19], // ritmo no começo e no fim
+  total: 100, linha: 0.72, // os guerreiros não sobem além desta altura da arena
+  intervalo: [0.52, 0.24], maximo: [10, 18], // ritmo do primeiro ao último demônio
   dano: [105, 165], windup: 0.15, recover: 0.13, cooldown: [0.02, 0.22], bloqueio: 0.26,
   itemEspera: 4.5, itemDura: 8, cura: 260,
 };
@@ -15,7 +15,7 @@ export const TIPOS = { // cada demônio tem uma especialidade
   chefe: { hp: 4400, vel: 125, dano: [150, 220], s: 2.05, windup: 0.5, espera: [0.45, 0.9], forte: true, pesado: true, arte: 'fera', vale: 5 }, // só no roguelike
   fera: { hp: 1200, vel: 140, dano: [88, 138], s: 1.4, windup: 0.45, espera: [0.5, 1], pesado: true }, // tem mais vida e não recua
 };
-export const FERAS = [9, 17, 24, 30, 35, 40]; // segundos em que uma fera entra
+export const FERAS = [16, 34, 50, 66, 82, 100]; // quais demônios da fila são feras; o último sempre é
 const gap = (a, b) => Math.hypot(a.x - b.x, (a.y - b.y) * 0.7);
 const angDiff = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -25,18 +25,22 @@ export class SimDemonios extends Sim {
     super(seed); this.modo = 'demonios'; this.linha = CAOS.linha; this.montar();
   }
   montar() {
-    const { x, y, w, h } = ARENA;
-    this.squires = []; this.demons = []; this.kills = [0, 0, 0, 0]; this.spawnT = 0.5; this.itemT = 5; this.feras = 0; this.tick = 6;
+    const { x, y, w, h } = ARENA; this.total = CAOS.total; this.nascidos = this.abatidos = 0;
+    this.squires = []; this.demons = []; this.kills = [0, 0, 0, 0]; this.spawnT = 0.5; this.itemT = 5;
     const lugar = this.lugar; // sorteado a cada luta, porque o meio dá vantagem
     this.rival = null; this.warriors.forEach((o, i) => { o.target = null; o.retarget = 0; o.x = o.casa = x + (w * (lugar[i] + 0.5)) / 4; o.y = y + h - 70; o.aim = -Math.PI / 2; o.face = lugar[i] < 2 ? 1 : -1; });
     for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) this.cells[r * COLS + c] = r < ROWS * 0.7 ? INFERNO : lugar.indexOf(Math.min(3, Math.floor((c / COLS) * 4)));
     const abre = ['espectro', 'gargula', 'espectro', 'gargula', this.r() < 0.5 ? 'espectro' : 'gargula']; for (let i = 4; i > 0; i--) { const j = Math.floor(this.r() * (i + 1)); [abre[i], abre[j]] = [abre[j], abre[i]]; }
     abre.forEach((t, i) => this.nasce(t, x + (w * (i + 0.5)) / 5, y + h * this.rand(0.2, 0.46)));
   }
-  get resta() { return Math.max(0, CAOS.tempo - this.t); }
+  get restam() { return this.total - this.abatidos; }
+  contar(antes) { // avisa quando a horda está acabando, e quem está na frente
+    const n = this.restam, m = [50, 25, 10, 5, 4, 3, 2, 1].find((k) => n <= k && antes > k); if (!m || !n) return;
+    const [a, b] = this.alive().sort((p, q) => this.kills[q.team] - this.kills[p.team]); this.emit('faltam', { n, chefe: this.demons[0]?.tipo === 'chefe', lider: a?.team, dif: a && b ? this.kills[a.team] - this.kills[b.team] : null });
+  }
 
   nasce(tipo, px, py) {
-    const T = TIPOS[tipo], { x, y, w } = ARENA;
+    const T = TIPOS[tipo], { x, y, w } = ARENA; this.nascidos++;
     this.demons.push({ kind: 'demon', tipo, s: T.s, hp: T.hp, max: T.hp, x: px ?? x + w * this.rand(0.08, 0.92), y: py ?? y - 10, vx: 0, vy: 0, state: 'walk', st: 0, cd: 0.2, target: null, retarget: 0, walk: this.r() * 6, hurt: 0, braco: 1, aim: Math.PI / 2, radius: 34 * T.s });
     if (tipo === 'fera') this.emit('roar', { x: px ?? 540, y: y + 40 });
   }
@@ -46,7 +50,7 @@ export class SimDemonios extends Sim {
     if (this.over !== null) this.overFrames++;
     if (this.freeze > 0) { this.freeze--; return; }
     let ts = 1; if (this.slow > 0) { this.slow--; ts = 0.3; }
-    const dt = ts / FPS; if (this.over === null) this.t += dt;
+    const dt = ts / FPS, antes = this.restam; if (this.over === null) this.t += dt;
     if (this.pausa(dt)) return;
     const o0 = Math.floor(this.r() * 4), dir = this.r() < 0.5 ? 1 : 3; // ordem sorteada: nenhuma cor leva vantagem
     for (let k = 0; k < 4; k++) { const w = this.warriors[(o0 + k * dir) % 4]; if (w.alive) this.guerreiro(w, dt); }
@@ -58,21 +62,19 @@ export class SimDemonios extends Sim {
       this.paint(v.x, v.y, v.r, v.to, (cx, cy) => this.cells[Math.floor((v.y + cy - ARENA.y) / 30) * COLS + Math.floor((v.x + cx - ARENA.x) / 30)] === v.from);
     }
     this.waves = this.waves.filter((v) => v.r < 1700);
-    if (this.over === null) this.ondas(dt);
+    if (this.over === null) { this.contar(antes); this.ondas(dt); }
   }
   pausa() { return false; }
   aoAcertar() {} // ganchos usados pelo roguelike
   aoMatar() {}
 
   ondas(dt) { // quem entra na arena, e quando a luta acaba
-    const p = this.t / CAOS.tempo; this.spawnT -= dt;
-    if (this.spawnT <= 0 && this.demons.length < lerp(...CAOS.maximo, p) && this.resta > 1) {
+    const p = this.nascidos / this.total; this.spawnT -= dt;
+    if (this.spawnT <= 0 && this.nascidos < this.total && this.demons.length < lerp(...CAOS.maximo, p)) {
       this.spawnT = lerp(...CAOS.intervalo, p) * this.rand(0.7, 1.3);
-      this.nasce(this.r() < 0.52 ? 'espectro' : 'gargula');
+      if (FERAS.includes(this.nascidos + 1)) this.nasce('fera', ARENA.x + ARENA.w * this.rand(0.25, 0.75), null); else this.nasce(this.r() < 0.52 ? 'espectro' : 'gargula');
     }
-    if (this.t > FERAS[this.feras]) { this.feras++; this.nasce('fera', ARENA.x + ARENA.w * this.rand(0.25, 0.75), null); }
-    if (this.resta <= this.tick - 1 && this.tick > 1) { this.tick--; this.emit('tick', { n: this.tick }); }
-    if (this.resta <= 0 || !this.alive().length) this.fim();
+    if (!this.restam || !this.alive().length) this.fim();
   }
 
   fim() {
@@ -134,7 +136,7 @@ export class SimDemonios extends Sim {
   ferir(w, d, dano, a, crit = false) {
     if (d.hp <= 0 || d.surge > 0) return; d.hp -= dano; d.hurt = 1;
     if (d.hp > 0) { this.emit('dhit', { x: d.x, y: d.y - 45 * d.s, team: w.team, a, crit }); if (crit) this.freeze = Math.max(this.freeze, 2); return; }
-    const vale = TIPOS[d.tipo].vale ?? 1; this.kills[w.team] += vale; this.freeze = Math.max(this.freeze, d.tipo === 'fera' ? 6 : 2);
+    const vale = TIPOS[d.tipo].vale ?? 1; this.kills[w.team] += vale; this.abatidos++; this.freeze = Math.max(this.freeze, d.tipo === 'fera' ? 6 : 2);
     this.emit('dkill', { x: d.x, y: d.y, team: w.team, tipo: d.tipo, s: d.s, a, total: this.kills[w.team], ...(vale > 1 && { vale }) }); this.paint(d.x, d.y, 75 * d.s, w.team); this.aoMatar(w, d);
     if (!this.item && this.itemT <= 0) {
       if (!this.bag.length) { this.bag = ['heart', 'weapon', 'shield', 'fury']; for (let i = 3; i > 0; i--) { const j = Math.floor(this.r() * (i + 1)); [this.bag[i], this.bag[j]] = [this.bag[j], this.bag[i]]; } }
