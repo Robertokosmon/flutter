@@ -22,6 +22,9 @@ function horn(f, d) { let ph = 0; return buf(d, (t) => { ph += (TAU * f * (1 + 0
 const whoosh = (d, lo, hi) => env(noise(d, lo, hi), (t) => Math.sin((Math.PI * t) / d) ** 2);
 const crunch = () => { const n = noise(0.3, 150, 2600); return env(n, () => 1).map((v, i) => { const t = i / SR; return Math.tanh((v * Math.exp(-t * 22) + Math.sin(TAU * 95 * t) * Math.exp(-t * 16)) * 2); }); };
 
+// voz de demônio: serrote grave que desce, com tremor e chiado
+function rugido(f, d, k) { let p = 0; const n = noise(d, 200, 2200), x = buf(d, (t) => { p += (f * (1 - 0.45 * (t / d)) * (1 + 0.09 * Math.sin(t * 170))) / SR; return Math.tanh(((p % 1) * 2 - 1) * 1.6) * Math.min(1, t * 60) * Math.exp(-t * k); }); for (let i = 0; i < x.length; i++) x[i] = x[i] * 0.6 + n[i] * Math.exp((-i / SR) * k) * 0.4; return biquad(x, 'lp', 2400); }
+
 let B; // banco de sons: criado uma vez só
 function banco() {
   return (B ??= {
@@ -31,6 +34,8 @@ function banco() {
     sflag: bell([784, 988], 0.6), sitem: bell([1175], 0.6), grab: bell([1318], 0.3), flag: bell([523, 659, 784, 1046], 1), buff: bell([392, 587, 784], 0.7, 0.05), buff2: metal(1250, 0.8, 6),
     d1: drum(38, 1.8, 2.4), d2: env(noise(1.2, 60, 1500), (t) => Math.exp(-t * 5)), d3: metal(210, 1.8, 2.5),
     big: drum(52, 0.8, 5.5), tom: drum(98, 0.35, 11), hat: env(noise(0.06, 5000, 12000), (t) => Math.exp(-t * 70)),
+    claw: [0, 1, 2].map((i) => env(noise(0.24, 1400 + 300 * i, 7000), (t) => Math.exp(-t * 14) * (0.4 + 0.6 * Math.abs(Math.sin(t * 95))))),
+    grito: [0, 1, 2, 3].map((i) => rugido(210 - 30 * i, 0.34, 9)), ronco: rugido(62, 1.3, 2.2), bip: bell([660], 0.35), gongo: metal(150, 2.4, 1.6),
   });
 }
 
@@ -44,6 +49,11 @@ export function compor(roteiro, fps) {
     switch (e.type) {
       case 'swing': put(fx, t, pick('swing'), e.big ? 0.5 : 0.3, x); break;
       case 'hit': put(fx, t, pick('hit'), e.crit ? 0.95 : 0.65, x); if (e.crit) put(fx, t, b.crit, 0.7, x); break;
+      case 'dhit': put(fx, t, pick('hit'), e.crit ? 0.55 : 0.32, x); break;
+      case 'dkill': put(fx, t, pick('hit'), 0.55, x); put(fx, t, pick('grito'), 0.42, x); if (e.tipo === 'bruto') { put(fx, t, b.ronco, 0.8, x); put(fx, t, b.d1, 0.8); } break;
+      case 'claw': put(fx, t, pick('claw'), e.forte ? 0.8 : 0.45, x); if (e.forte) put(fx, t, b.crit, 0.8, x); break;
+      case 'roar': put(fx, t, b.ronco, 1, x); break;
+      case 'tick': put(fx, t, b.bip, 0.8); break;
       case 'block': put(fx, t, pick('block'), 0.5, x); break;
       case 'clash': put(fx, t, pick('clash'), 0.5, x); break;
       case 'superblock': put(fx, t, b.sblock, 0.7, x); put(fx, t, b.sdrum, 0.6, x); break;
@@ -54,13 +64,13 @@ export function compor(roteiro, fps) {
       case 'flag': put(fx, t, b.flag, 0.75, x); break;
       case 'buff': put(fx, t, b.buff, 0.6, x); put(fx, t, b.buff2, 0.3, x); break;
       case 'death': mortes.push(t); put(fx, t, b.d1, 1.3); put(fx, t, b.d2, 0.6); put(fx, t, b.d3, 0.4); break;
-      case 'win': win = t; break;
+      case 'win': win = t; if (roteiro.modo === 'demonios') put(fx, t, b.gongo, 0.9); break;
     }
   }
   // tambores de guerra que aceleram a cada morte
   const pat = [1, 0, 0, 0.5, 0, 0, 0.8, 0, 1, 0, 0.5, 0, 0.8, 0, 0.6, 0.6], full = [1, 0.3, 0.5, 0.6, 0.4, 0.3, 0.9, 0.4, 1, 0.4, 0.6, 0.4, 0.9, 0.5, 0.8, 0.8];
   for (let t = 0, i = 0; t < win - 0.05; i++) {
-    const lv = mortes.filter((d) => d <= t).length, st = 60 / (118 + 12 * lv) / 4, j = i % 16, v = (lv ? full : pat)[j];
+    const lv = roteiro.modo === 'demonios' ? Math.min(3, Math.floor(t / 14)) : mortes.filter((d) => d <= t).length, st = 60 / (118 + 12 * lv) / 4, j = i % 16, v = (lv ? full : pat)[j];
     if (pat[j] > 0.7) put(mu, t, b.big, 0.6 * pat[j]); else if (v) put(mu, t, b.tom, 0.33 * v, 300 + 480 * (i % 2));
     if (lv >= 2) put(mu, t, b.hat, 0.12);
     if (i % 64 === 0) put(mu, t, horn([73.4, 73.4, 87.3, 65.4][(i / 64) % 4], Math.min(st * 60, Math.max(0.4, win - t))), 0.34);

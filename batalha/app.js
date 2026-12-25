@@ -1,7 +1,7 @@
 // Tela: assistir, sortear outra luta e gravar em MP4. O vídeo é gerado no próprio aparelho.
-import { Sim, W, H, FPS } from './sim.js';
+import { W, H, FPS } from './sim.js';
 import { View } from './draw.js';
-import { roteiro, sortear } from './luta.js';
+import { roteiro, sortear, criar } from './luta.js';
 import { compor, mixar, SR } from './som.js';
 
 const $ = (id) => document.getElementById(id), tela = $('tela'), ctx = tela.getContext('2d', { alpha: false });
@@ -15,7 +15,7 @@ const downloads = window.claude?.use ? window.claude.use('downloads').catch(() =
 
 const quadro = () => Math.min(luta.total, base + (tocando ? Math.max(0, Math.floor((ac.currentTime - inicio) * FPS)) : 0));
 function irPara(n) {
-  if (!sim || n < sim.frame) { sim = new Sim(luta.seed); view = new View(ctx, K); }
+  if (!sim || n < sim.frame) { sim = criar(luta.modo, luta.seed); view = new View(ctx, K); }
   while (sim.frame < n) { sim.step(); view.update(sim); }
   view.draw(sim);
 }
@@ -41,14 +41,15 @@ async function tocar() {
 }
 function ciclo() { if (!tocando) return; const n = quadro(); if (n !== sim.frame) irPara(n); mostrarTempo(n); if (n >= luta.total) { pausar(); return; } requestAnimationFrame(ciclo); }
 
-function abrir(seed) {
-  pausar(); luta = roteiro(seed); sim = null; som = mix = buffer = video = null; base = 0; $('tempo').max = luta.total; irPara(0); mostrarTempo(0); guarda.gravar({ seed });
+const tipo = () => document.querySelector('input[name=tipo]:checked').value;
+function abrir(seed, modo = 'arena') {
+  pausar(); luta = roteiro(seed, modo); $('t-' + modo).checked = true; sim = null; som = mix = buffer = video = null; base = 0; $('tempo').max = luta.total; irPara(0); mostrarTempo(0); guarda.gravar({ seed, modo });
   $('numero').textContent = 'Luta nº ' + seed;
 }
 async function nova() {
   if (ocupado) return; pausar(); ocupado = 'sorteio'; botoes(); estado('Sorteando uma luta boa…'); await pausa(30);
-  const v = document.querySelector('input[name=vence]:checked').value, antes = luta.seed;
-  try { const s = await sortear(v === '' ? null : +v); historico.push(antes); abrir(s); estado('Luta nova pronta. Aperte play.'); } finally { ocupado = false; botoes(); }
+  const v = document.querySelector('input[name=vence]:checked').value, antes = { seed: luta.seed, modo: luta.modo }, modo = tipo();
+  try { const s = await sortear(v === '' ? null : +v, modo); historico.push(antes); abrir(s, modo); estado('Luta nova pronta. Aperte play.'); } finally { ocupado = false; botoes(); }
 }
 
 const script = (src) => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error('não carregou ' + src)); document.head.append(s); });
@@ -66,7 +67,7 @@ async function gravar() {
     if (!(await M.canEncodeAudio('aac', { numberOfChannels: 2, sampleRate: SR, bitrate: 160e3 })) && !window.MediabunnyAacEncoder) { await script('libs/mediabunny-aac-encoder.js'); window.MediabunnyAacEncoder.registerAacEncoder(); }
     if (!(await M.canEncodeVideo('avc', { width: W, height: H, bitrate: 8e6 }))) throw Object.assign(new Error('h264'), { amigavel: 'Este navegador não gera MP4 em alta resolução. Tente no Chrome atualizado ou em outro aparelho.' });
     preparaSom();
-    const fps = $('fluido').checked ? 60 : 30, passo = FPS / fps, n = Math.floor(luta.total / passo), cv = new OffscreenCanvas(W, H), g = cv.getContext('2d', { alpha: false }), s = new Sim(luta.seed), v = new View(g);
+    const fps = $('fluido').checked ? 60 : 30, passo = FPS / fps, n = Math.floor(luta.total / passo), cv = new OffscreenCanvas(W, H), g = cv.getContext('2d', { alpha: false }), s = criar(luta.modo, luta.seed), v = new View(g);
     saida = new M.Output({ format: new M.Mp4OutputFormat({ fastStart: 'in-memory' }), target: new M.BufferTarget() });
     const faixaV = new M.CanvasSource(cv, { codec: 'avc', bitrate: fps === 60 ? 8e6 : 6e6, keyFrameInterval: 2 }), faixaA = new M.AudioBufferSource({ codec: 'aac', bitrate: 160e3 });
     saida.addVideoTrack(faixaV, { frameRate: fps }); saida.addAudioTrack(faixaA); await saida.start();
@@ -91,7 +92,7 @@ async function gravar() {
   } finally { trava?.release?.(); ocupado = false; $('barra').hidden = true; base = volta; sim = null; irPara(base); mostrarTempo(base); botoes(); }
 }
 async function salvar() {
-  const filename = `batalha-${luta.seed}.mp4`, d = await downloads;
+  const filename = `batalha-${luta.modo === 'demonios' ? 'demonios-' : ''}${luta.seed}.mp4`, d = await downloads;
   if (d === undefined) { const a = document.createElement('a'); a.href = URL.createObjectURL(video); a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); estado('Vídeo enviado para os downloads.'); return; }
   if (!d) { estado('Não dá para salvar por aqui. Abra esta página no Chrome, com a sua conta do Claude.', true); return; }
   try { await d.save({ filename, data: video }); estado('Vídeo salvo. No celular, abra a Galeria e procure o álbum Download.'); }
@@ -106,11 +107,11 @@ $('inicio').onclick = () => { const t = tocando; pausar(); base = 0; irPara(0); 
 $('tempo').oninput = () => { const t = tocando, n = +$('tempo').value; pausar(); base = n; irPara(n); mostrarTempo(n); if (t) $('tempo').dataset.volta = '1'; };
 $('tempo').onchange = () => { if ($('tempo').dataset.volta) { delete $('tempo').dataset.volta; tocar(); } };
 $('nova').onclick = nova; $('gravar').onclick = gravar;
-$('anterior').onclick = () => { abrir(historico.pop()); estado('Voltou para a luta anterior.'); botoes(); };
-for (const e of document.querySelectorAll('input[name=vence]')) e.onchange = nova;
+$('anterior').onclick = () => { const h = historico.pop(); abrir(h.seed, h.modo); estado('Voltou para a luta anterior.'); botoes(); };
+for (const e of document.querySelectorAll('input[name=vence], input[name=tipo]')) e.onchange = nova;
 $('musica').onchange = () => { const t = tocando; pausar(); mix = buffer = video = null; guarda.gravar({ musica: $('musica').checked }); botoes(); if (t) tocar(); };
 $('fluido').onchange = () => { video = null; guarda.gravar({ fluido: $('fluido').checked }); botoes(); };
 document.addEventListener('visibilitychange', () => { if (document.hidden) pausar(); });
 await Promise.race([document.fonts.load('40px "Germania One"'), pausa(3000)]);
-abrir(Number.isInteger(cfg.seed) && cfg.seed > 0 ? cfg.seed : 1211); ocupado = false; botoes(); estado('Aperte play para assistir ou grave direto.');
+const salva = Number.isInteger(cfg.seed) && cfg.seed > 0; abrir(salva ? cfg.seed : 1211, salva && cfg.modo === 'demonios' ? 'demonios' : 'arena'); ocupado = false; botoes(); estado('Aperte play para assistir ou grave direto.');
 document.body.classList.add('pronto');

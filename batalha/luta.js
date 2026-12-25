@@ -1,9 +1,12 @@
-// Escolha da luta: simula sem desenhar e dá nota para a emoção.
+// Tipos de luta e sorteio: simula sem desenhar e dá nota para a emoção.
 import { Sim, RULES, FPS } from './sim.js';
+import { SimDemonios } from './demonios.js';
 export const CORES = ['vermelho', 'azul', 'verde', 'amarelo'];
-const KEYS = ['flag', 'weapon', 'shield', 'fury', 'block', 'clash', 'superblock', 'hit'];
 export const FINAL = 3.6; // segundos de comemoração depois da vitória
-export function avaliar(seed) {
+export const criar = (modo, seed) => (modo === 'demonios' ? new SimDemonios(seed) : new Sim(seed));
+const KEYS = ['flag', 'weapon', 'shield', 'fury', 'block', 'clash', 'superblock', 'hit'];
+
+function avaliarArena(seed) {
   const s = new Sim(seed), c = Object.fromEntries(KEYS.map((k) => [k, 0])); let lead = -1, trocas = 0, first = 0, clump = 0, n = 0;
   while (s.over === null && s.frame < FPS * 120) {
     s.step(); for (const e of s.events) { if (e.type in c) c[e.type]++; if (e.type === 'buff') c[e.kind]++; if (e.type === 'death' && !first) first = s.frame / FPS; }
@@ -15,19 +18,32 @@ export function avaliar(seed) {
   return { seed, nota: +nota.toFixed(2), dur: +dur.toFixed(1), first: +first.toFixed(1), vence: CORES[s.over], fim: +fim.toFixed(2), bolo: +bolo.toFixed(2), trocas, ...c };
 }
 
+function avaliarDemonios(seed) {
+  const s = new SimDemonios(seed), c = { flag: 0, weapon: 0, shield: 0, fury: 0 }, mortes = []; let lead = -1, trocas = 0;
+  while (s.over === null && s.frame < FPS * 120) {
+    s.step(); for (const e of s.events) { if (e.type === 'flag') c.flag++; if (e.type === 'buff') c[e.kind]++; if (e.type === 'death') mortes.push(s.t); }
+    const m = Math.max(...s.kills), l = s.kills.indexOf(m); if (l !== lead && s.kills[l] > (s.kills[lead] ?? -1)) { lead = l; trocas++; }
+  }
+  const dur = s.frame / FPS, vivos = s.alive(), dem = s.over === 4, k = vivos.map((w) => s.kills[w.team]).sort((a, b) => b - a), dif = k.length > 1 ? k[0] - k[1] : 9;
+  const nota = [0, 1, 4, 5, 2][vivos.length] + (dif === 0 ? 1.5 : Math.max(0, 4 - dif)) + Math.min(trocas, 8) * 0.4 + Object.values(c).filter(Boolean).length * 0.6 + (mortes[0] > 14 ? 1.5 : 0);
+  // se os quatro morrem não há cor vencedora: essas lutas ficam fora do sorteio
+  return { seed, nota: +nota.toFixed(2), valida: !dem, dur: +dur.toFixed(1), vence: dem ? 'demonios' : CORES[s.over], vivos: vivos.length, mortos: s.kills.join('/'), total: s.kills.reduce((a, b) => a + b), dif, trocas, morte1: +(mortes[0] ?? 0).toFixed(1), ...c };
+}
+export const avaliar = (seed, modo) => (modo === 'demonios' ? avaliarDemonios(seed) : avaliarArena(seed));
+
 // Luta inteira de uma vez: duração, vencedor e todos os eventos (o som precisa saber o futuro).
-export function roteiro(seed) {
-  const s = new Sim(seed), eventos = [];
+export function roteiro(seed, modo = 'arena') {
+  const s = criar(modo, seed), eventos = [];
   while (s.over === null || s.overFrames < FINAL * FPS) { s.step(); eventos.push(...s.events); if (s.frame > FPS * 150) break; }
-  return { seed, total: s.frame, vencedor: s.over, eventos };
+  return { seed, modo, total: s.frame, vencedor: s.over, eventos };
 }
 
 // Sorteia lutas por ~1 segundo e devolve a melhor. vencedor: 0 a 3, ou null para surpresa.
-export async function sortear(vencedor = null, ms = 1000) {
+export async function sortear(vencedor = null, modo = 'arena', ms = 1000) {
   const t0 = performance.now(); let best = null, n = 0;
   while (n < 5000 && (!best || performance.now() - t0 < ms)) {
-    const l = avaliar(1 + Math.floor(Math.random() * 1e9)); n++;
-    if (l && (vencedor === null || l.vence === CORES[vencedor]) && (!best || l.nota > best.nota)) best = l;
+    const l = avaliar(1 + Math.floor(Math.random() * 1e9), modo); n++;
+    if (l && l.valida !== false && (vencedor === null || l.vence === CORES[vencedor]) && (!best || l.nota > best.nota)) best = l;
     if (n % 3 === 0) await new Promise((r) => setTimeout(r));
   }
   return best.seed;

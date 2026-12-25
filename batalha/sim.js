@@ -341,7 +341,7 @@ export class Sim {
   move(e, dt) {
     e.x += e.vx * dt; e.y += e.vy * dt; e.walk += Math.hypot(e.vx, e.vy) * dt * 0.034;
     const m = e.radius, { x, y, w, h } = ARENA;
-    const top = e.kind === 'warrior' ? 105 : 60;
+    const top = e.kind === 'warrior' ? 105 : e.kind === 'demon' ? -40 : 60;
     if (e.x < x + m) { e.x = x + m; e.vx = Math.abs(e.vx) * 0.4; } if (e.x > x + w - m) { e.x = x + w - m; e.vx = -Math.abs(e.vx) * 0.4; }
     e.y = clamp(e.y, y + top, y + h - 14);
   }
