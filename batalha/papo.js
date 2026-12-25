@@ -1,7 +1,7 @@
 // Balõezinhos de provocação durante a luta. Só leem a luta e têm sorteio próprio: não mudam o resultado.
 import { rng, RULES } from './sim.js';
 const COR = ['vermelho', 'azul', 'verde', 'amarelo'];
-const RITMO = { arena: [1.3, 2.3], demonios: [1.1, 2], masmorra: [1.4, 2.4], guerra: [0.7, 1.2], duplas: [1.3, 2.3], magos: [1.2, 2.1], torres: [0.8, 1.4] }; // segundos entre uma fala e outra
+const RITMO = { arena: [1.3, 2.3], demonios: [1.1, 2], masmorra: [1.4, 2.4], guerra: [0.7, 1.2], duplas: [1.3, 2.3], magos: [1.2, 2.1], torres: [0.8, 1.4], pontes: [0.8, 1.4] }; // segundos entre uma fala e outra
 export const FALAS = { // {r}: a cor do rival. Máximo de 24 letras.
   bateu: ['Doeu?', 'Toma essa!', 'Sente o aço!', 'Quer mais?', 'Essa foi de leve!', 'Anota essa, {r}!'], levou: ['Foi cócega!', 'Só isso, {r}?', 'Vou devolver!', 'Minha avó bate mais!', 'Agora me irritei!', 'Você me paga, {r}!'],
   defendeu: ['Nem arranhou!', 'Bate direito, {r}!', 'Hoje não!', 'Tenta de novo!'], caiu: ['Menos um!', 'Quem é o próximo?', 'Tchau, {r}!', 'Um já foi!'], fraco: ['Ainda estou de pé!', 'Não caio fácil!', 'Só um arranhão!', 'Ainda não acabou!'], pegou: ['Valeu, escudeiro!', 'Agora sim!', 'Chegou reforço!'],
@@ -9,6 +9,7 @@ export const FALAS = { // {r}: a cor do rival. Máximo de 24 letras.
   magia: ['Tonto, {r}?', 'Na sua barba!', 'Abracadabra!', 'Vira sapo, {r}!', 'Zap!', 'Olha o raio!'], tonto: ['Isso foi trapaça!', 'Estragou meu chapéu!', 'Vou te transformar!', 'Só fez cócega!', 'Você me paga, {r}!'], duelou: ['Meu raio é maior!', 'Sente o poder, {r}!', 'Sai da frente, {r}!'],
   pinta: ['Esse chão é meu!', 'Pintei tudo!', 'Cadê a tinta, {r}?', 'Que cor linda!'], despinta: ['Vou pintar por cima!', 'Já tomo de volta!', 'Aproveita, {r}!', 'Ainda vou virar!'], sozinho: ['Isso é por ele!', 'Vocês me pagam!', 'Venham os dois!', 'Agora é pessoal!'],
   torre: ['Defendam a torre!', 'Daqui eu não saio!', 'A torre do {r} cai!', 'Mais três pra luta!', 'Derruba aquela, tropa!', 'Mira no {r}!'], ferida: ['Segurem a porta!', 'Minha torre não!', 'Rachou, mas não caiu!', 'Tirem eles daqui!'], derrubou: ['Menos uma torre!', 'Quem é o próximo?', 'Tchau, {r}!', 'Virou entulho!'],
+  ponte: ['Fechem as pontes!', 'Todos para a ponte!', 'Protejam a torre!', 'Derrubem a guarda!', 'A torre do {r} cai!', 'Daqui eu não saio!'], defende: ['Volta pra sua margem!', 'Aqui não, {r}!', 'Protege a torre!', 'Invasor!', 'Daqui não passa!'], avanca: ['Pela ponte!', 'Por aqui, rápido!', 'Vamos passar!', 'Mira na torre!', 'Segue comigo!'],
   heroi: ['Comigo, tropa!', 'Ninguém recua!', 'Vem me pegar, {r}!', 'Abram caminho!'], duelo: ['Só eu e você, {r}!', 'Vem, herói de lata!', 'Cansou, {r}?'], poucos: ['Ainda dá!', 'Até o último!', 'Sem recuar!'], ganhando: ['Estamos ganhando!', 'Eles vão cair!'],
   escudo: ['Daqui não passa!', 'Segura a linha!', 'Bate mais forte!', 'Muralha!'], espada: ['É hoje, {r}!', 'Cai fora, {r}!', 'Pra cima deles!', 'Vem cá, {r}!'], arco: ['Na mosca!', 'Lá vai flecha!', 'Parado aí, {r}!', 'Olha pra cima!'], mago: ['Vai esquentar!', 'Queima, {r}!', 'Fogo neles!', 'Abracadabra!'],
 };
@@ -22,7 +23,7 @@ export const PARES = { // provocação e resposta
 };
 
 export function tagarelar(sim, fps) {
-  const P = (sim.papo ??= { r: rng(sim.seed * 7 + 3), livre: 0, fila: [], ditas: [], ate: {} }), { modo } = sim, agora = sim.frame / fps, torres = modo === 'torres', guerra = modo === 'guerra' || torres;
+  const P = (sim.papo ??= { r: rng(sim.seed * 7 + 3), livre: 0, fila: [], ditas: [], ate: {} }), { modo } = sim, agora = sim.frame / fps, torres = modo === 'torres', pontes = modo === 'pontes', guerra = modo === 'guerra' || torres || pontes;
   if (sim.over !== null || (guerra ? !sim.contato : sim.t < 0.6) || sim.ofertas || (sim.herois ?? sim.warriors).some((w) => w.alive && w.state === 'especial') || sim.duelo) { P.livre = Math.max(P.livre, agora + 0.5); P.fila = []; P.rec = []; return; }
   const cor = (t) => COR[sim.cores?.[t] ?? t], um = (L) => L[Math.floor(P.r() * L.length)], pode = (w) => w && w.alive !== false && w.vivo !== false && !((P.ate[w.team + '.' + (w.i ?? '')] ?? 0) > agora);
   const diz = (w, s, r) => { s = s.replace('{r}', cor(r)); P.ate[w.team + '.' + (w.i ?? '')] = agora + 1.7; P.ditas.push(s); if (P.ditas.length > 14) P.ditas.shift(); sim.emit('fala', { x: w.x, y: w.y, team: w.team, i: w.i, s }); P.livre = agora + RITMO[modo][0] + P.r() * (RITMO[modo][1] - RITMO[modo][0]); };
@@ -30,6 +31,11 @@ export function tagarelar(sim, fps) {
   if (P.fila.length && P.fila[0].t <= agora) { const f = P.fila.shift(), w = sim.warriors[f.team]; if (pode(w) && sim.warriors[f.r].alive) diz(w, f.s, f.r); return; }
   const alive = guerra ? [] : sim.warriors.filter((w) => w.alive); if (!guerra) P.rec = [...(P.rec ?? []).filter((e) => e.frame > sim.frame - 30), ...sim.events.filter((e) => e.type !== 'fala')];
   if (P.fila.length || agora < P.livre) return;
+  if (pontes) { // o herói comanda da principal; quem defende e quem ataca fala coisas diferentes
+    const caiu = sim.torres.find((o) => !o.vivo && sim.t - o.caiu < 2), h = caiu ? sim.herois[1 - caiu.casa] : um(sim.herois); let w = (caiu || P.r() < 0.35) && pode(h) ? h : null;
+    for (let k = 0; !w && k < 12; k++) { const s = um(sim.soldados); if (s && pode(s) && s.vivo && !(P.xy && Math.hypot(s.x - P.xy.x, s.y - P.xy.y) < 280)) w = s; } if (!w) return; const r = sim.dupla[1 - w.casa];
+    const s = nova(w === h ? (caiu ? 'derrubou' : h.hp < h.max * 0.5 && P.r() < 0.6 ? 'ferida' : 'ponte') : P.r() < 0.45 ? (w.defende ? 'defende' : 'avanca') : w.classe, r); if (s) { P.xy = { x: w.x, y: w.y }; diz(w, s, r); } return;
+  }
   if (torres) { // o herói fala lá de cima; os soldados, no meio da briga
     const V = sim.torres.filter((h) => h.vivo), h = um(V), caiu = sim.torres.find((o) => !o.vivo && sim.t - o.caiu < 2), r = caiu ?? um(V.filter((o) => o !== h)); let w = (caiu || P.r() < 0.4) && pode(h) ? h : null;
     for (let k = 0; !w && k < 12; k++) { const s = um(sim.soldados); if (s && pode(s) && s.vivo && s.team !== r.team && !(P.xy && Math.hypot(s.x - P.xy.x, s.y - P.xy.y) < 280)) w = s; } if (!w) return;

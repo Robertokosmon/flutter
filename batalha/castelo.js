@@ -34,13 +34,18 @@ function foto(v, nome, desenha) { const C = (v.torres ??= {}); if (C[nome]) retu
 const cola = (v, c, x, y) => v.g.drawImage(c, x - CAIXA.x, y - CAIXA.y, CAIXA.w, CAIXA.h);
 const estrago = (h) => (h.hp > h.max * 0.75 ? 0 : h.hp > h.max * 0.5 ? 1 : h.hp > h.max * 0.25 ? 2 : 3);
 
-export function torres(v, sim) { // [altura no chão, desenhar]
-  const g = v.g; return sim.torres.flatMap((h) => {
-    const T = v.T[h.team], d = estrago(h), t = h.treme > 0 ? Math.sin(v.f * 2.3) * 4 * h.treme : 0, x = h.tx + t, y = h.ty; if (!h.vivo) return [[y - 20, () => { sombra(g, h.tx, y); cola(v, foto(v, 'r' + h.team, () => ruina(v, T)), h.tx, y); }]];
-    const L = [[y, () => { sombra(g, h.tx, y); v.halo(h.tx, y - 90, 210, T.c, 0.35); cola(v, foto(v, 'c' + h.team + d, () => corpo(v, T, h.team, d)), x, y); bandeira(v, T, x, y); if (d) fumaca(v, h, d); }]], frente = () => { cola(v, foto(v, 'm' + h.team + d, () => muralha(v, T, d)), x, y); };
-    if (v.winAt && h.team === v.winner) return [...L, [y + 0.2, frente], [Math.max(h.y, y + 0.3), () => v.heroi(h, sim)]]; return [...L, [y + 0.1, () => v.heroi(h, sim)], [y + 0.2, frente]];
-  });
+function vigia(v, h, x, y) { // o arqueiro da torre de guarda, em cima dela
+  const g = v.g; g.save(); g.translate(x, y - 200); g.scale(1.55, 1.55); g.translate(-x, -y); v.tropa({ i: h.id, team: h.team, lado: h.team, classe: 'arco', x, y, vx: 0, vy: 0, face: h.face, state: h.state, st: h.st, walk: 0, hurt: 0, vivo: true }, 0); g.restore();
 }
+export function torres(v, sim) { // [altura no chão, desenhar]
+  const g = v.g, L = sim.torres.flatMap((h) => {
+    const T = v.T[h.team], d = estrago(h), t = h.treme > 0 ? Math.sin(v.f * 2.3) * 4 * h.treme : 0, x = h.tx + t, y = h.ty; if (!h.vivo) return [noTamanho(g, h, [y - 20, () => { sombra(g, h.tx, y); cola(v, foto(v, 'r' + h.team, () => ruina(v, T)), h.tx, y); }])];
+    const L = [[y, () => { sombra(g, h.tx, y); v.halo(h.tx, y - 90, 210, T.c, 0.35); cola(v, foto(v, 'c' + h.team + d, () => corpo(v, T, h.team, d)), x, y); bandeira(v, T, x, y); if (d) fumaca(v, h, d); }]], frente = () => { cola(v, foto(v, 'm' + h.team + d, () => muralha(v, T, d)), x, y); };
+    if (h.faixa >= 0) return [...L, [y + 0.1, () => vigia(v, h, x, y)], [y + 0.2, frente]].map((l) => noTamanho(g, h, l)); if (h.e) { const [a, b] = [noTamanho(g, h, L[0]), noTamanho(g, h, [y + 0.2, frente])]; return v.winAt && h.team === v.winner ? [a, b, [Math.max(h.y, y + 0.3), () => v.heroi(h, sim)]] : [a, [y + 0.1, () => v.heroi(h, sim)], b]; }
+    if (v.winAt && h.team === v.winner) return [...L, [y + 0.2, frente], [Math.max(h.y, y + 0.3), () => v.heroi(h, sim)]]; return [...L, [y + 0.1, () => v.heroi(h, sim)], [y + 0.2, frente]];
+  }); return L;
+}
+const noTamanho = (g, h, [z, f]) => (h.e ? [z, () => { g.save(); g.translate(h.tx, h.ty); g.scale(h.e, h.e); g.translate(-h.tx, -h.ty); f(); g.restore(); }] : [z, f]);
 function sombra(g, x, y) { g.fillStyle = 'rgba(0,0,0,.42)'; g.beginPath(); g.ellipse(x, y - 4, 108, 32, 0, 0, TAU); g.fill(); }
 function bandeira(v, T, x, y) { const g = v.g, o = (k) => Math.sin(v.f * 0.12 + k * 3) * 5 * k; g.save(); g.translate(x - 66, y - 206); v.path('#7a4a26', (g) => g.roundRect(-4, -112, 8, 116, 3), 6); v.path(T.c, (g) => { g.moveTo(4, -108); g.quadraticCurveTo(-18, -108 + o(0.5), -40, -100 + o(1)); g.lineTo(-30, -88 + o(0.8)); g.lineTo(-42, -74 + o(1)); g.quadraticCurveTo(-18, -76 + o(0.5), 4, -72); }, 6); g.restore(); }
 function fumaca(v, h, d) { const g = v.g; for (let i = 0; i < d * 3; i++) { const k = (v.f * 0.011 + i * 0.27 + h.team * 0.1) % 1, x = h.tx + (i % 2 ? 44 : -40) + Math.sin(k * 5 + i) * 12, y = h.ty - 120 - k * 150; g.globalAlpha = 0.4 * Math.sin(k * Math.PI); g.fillStyle = '#2b2733'; g.beginPath(); g.arc(x, y, 12 + 24 * k, 0, TAU); g.fill(); } g.globalAlpha = 1; for (const [x, y, i] of [[-46, -92, 0], [44, -132, 1], [18, -60, 2]].slice(0, [0, 0, 1, 3][d])) { const s = 0.75 + 0.14 * Math.sin(v.f * 0.4 + i * 2); v.halo(h.tx + x, h.ty + y, 58, '#ff7a1a', 0.7); g.save(); g.translate(h.tx + x, h.ty + y); g.scale(s, s * 1.15); simbolo(v, 0, 4); g.restore(); } }
@@ -55,10 +60,10 @@ export function eventoTorre(v, e, sim) { // devolve true quando o aviso já foi 
   else if (e.type === 'sai') v.burst(e.x, e.y, 3, '#cfc4b5', 120, { s: 13, t: 0.4, g: -40, kind: 'dust' });
   else if (e.type === 'lasca') v.burst(e.x, e.y, e.leve ? 2 : 4, '#b9b4c6', 330, { a: e.a + Math.PI, s: 6, t: 0.4 });
   else if (e.type === 'golpe') { const i = (v.lascas = (v.lascas ?? 0) + 1); v.text('-' + e.n, e.x + [-58, 40, -16, 64][i % 4], e.y - 70 - (i % 3) * 26, '#fff', e.n > 22 ? 36 : 29, { life: 0.6 }); }
-  else if (e.type === 'racha') { v.burst(e.x, e.y - 110, 26, '#aaa5b8', 520, { s: 11, t: 0.8 }); v.burst(e.x, e.y - 60, 9, '#4a4654', 200, { s: 26, t: 0.9, g: -110, kind: 'dust' }); v.shake = Math.max(v.shake, 15); if (e.resta < 0.3) v.banner = { s: `Torre ${DELA[e.team]}: por um fio!`, c: T.c, t: 0, life: 1.2, y: W * 0.86, z: 80 }; }
+  else if (e.type === 'racha') { v.burst(e.x, e.y - 110, 26, '#aaa5b8', 520, { s: 11, t: 0.8 }); v.burst(e.x, e.y - 60, 9, '#4a4654', 200, { s: 26, t: 0.9, g: -110, kind: 'dust' }); v.shake = Math.max(v.shake, 15); if (e.resta < 0.3) v.banner = { s: `Torre ${DELA[v.id(e.team)]}: por um fio!`, c: T.c, t: 0, life: 1.2, y: W * 0.86, z: 80 }; }
   else if (e.type === 'torrecai') {
     const P = v.T[e.por]; v.burst(e.x, e.y - 100, 70, '#aaa5b8', 900, { s: 14, t: 1.1 }); v.burst(e.x, e.y - 100, 34, T.c, 800, { s: 11, t: 0.9 }); v.burst(e.x, e.y - 50, 34, '#5a5566', 360, { s: 38, t: 1.5, g: -90, kind: 'dust' }); v.rings.push({ x: e.x, y: e.y - 40, r: 30, v: 1300, a: 1.3, c: '#fff', w: 24 }, { x: e.x, y: e.y - 40, r: 10, v: 900, a: 1.2, c: T.c, w: 18 });
-    v.shake = 38; v.flash = 0.6; v.banner = { s: `Caiu a torre ${DELA[e.team]}!`, c: T.c, sub: `${P.name} derrubou`, subC: P.c, t: 0, life: 1.8, y: W * 0.86, z: 92 };
+    v.shake = 38; v.flash = 0.6; v.banner = { s: `Caiu a torre ${DELA[v.id(e.team)]}!`, c: T.c, sub: `${P.name} derrubou`, subC: P.c, t: 0, life: 1.8, y: W * 0.86, z: 92 };
   } else return false; return true;
 }
 export function hudTorres(v, sim) { // a vida de cada torre, quantos soldados estão em campo e o especial enchendo

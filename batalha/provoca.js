@@ -8,6 +8,7 @@ export const ABERTURA = {
   demonios: { dura: 4.9, heroi: [0.9, 1.35, 1.8, 2.25], some: 4, grito: [4], roar: [4.4], lugares: [[1, 680, 575], [-1, 930, 825], [1, 1180, 1075], [-1, 1430, 1325]] }, // os demônios respondem ao grito
   duplas: { dura: 4.6, heroi: [0.9, 1.35, 1.8, 2.25], some: 4, grito: [4.05], lugares: [[1, 680, 575], [-1, 930, 825], [1, 1180, 1075], [-1, 1430, 1325]] },
   torres: { dura: 4.6, heroi: [0.9, 1.35, 1.8, 2.25], some: 4, grito: [4.05], lugares: [[1, 680, 575], [-1, 930, 825], [1, 1180, 1075], [-1, 1430, 1325]] },
+  pontes: { dura: 4.5, heroi: [1, 1.85], some: 3.9, grito: [3.95], lugares: DOIS },
   magos: { dura: 4.5, heroi: [1, 1.85], some: 3.9, grito: [3.95], lugares: DOIS },
   masmorra: { dura: 4.5, heroi: [1, 1.85], some: 3.9, grito: [3.95], lugares: DOIS },
   guerra: { dura: 3.7, heroi: [1.2, 2.9], some: 5.75, grito: [2, 3.7], lugares: DOIS }, // aqui cada tropa grita na sua vez
@@ -30,6 +31,10 @@ export const FRASES = { // {r} vira a cor de quem fala em seguida (ou do rival)
   torres: [
     ['Minha torre não cai!', 'A minha é maior!', 'Maior é o tombo!', 'Vou derrubar as 3!'], ['Bela torre, {r}!', 'Tira o olho!', 'Vai virar entulho!', 'A sua primeiro!'], ['Abram os portões!', 'Fechem os portões!', 'Tarde demais!', 'Lá vou eu!'], ['Daqui eu vejo tudo!', 'Vê a derrota?', 'Vejo a sua!', 'Eu vejo ouro!'],
     ['Tropa, em fila!', 'De 3 em 3!', 'A minha é melhor!', 'Quero ver!'], ['Quem cai primeiro?', 'O {r}!', 'Cai nada!', 'Caem os três!'], ['Trouxe a escada?', 'Trouxe o machado!', 'Trouxe fogo!', 'Trouxe pena!'], ['Essa torre é minha!', 'Por enquanto!', 'Já era!', 'Silêncio, tropa!'],
+  ],
+  pontes: [
+    ['Essa ponte é minha!', 'Então vem buscar!'], ['Sua torre cai hoje!', 'A sua cai primeiro!'], ['Trouxe barco, {r}?', 'Vou pela ponte mesmo!'], ['Ninguém atravessa!', 'Já estou do seu lado!'], ['Guardas, atenção!', 'Tropa, derruba tudo!'],
+    ['Sabe nadar, {r}?', 'Sei derrubar torre!'], ['Qual ponte, {r}?', 'Vou pelas duas!'], ['Daqui não passa!', 'Passo e ainda volto!'], ['Belo castelo, {r}!', 'Olha de longe!'], ['Só tem duas pontes!', 'Só preciso de uma!'],
   ],
   magos: [
     ['Esse campo é meu!', 'Vou pintar tudo!'], ['Cadê o coelho, {r}?', 'Você vai virar um!'], ['Sinta o meu poder!', 'Só senti cócega!'], ['Seu cajado é de feira!', 'E a sua barba é falsa!'], ['Vou te apagar, {r}!', 'Traz um balde!'], ['Mil anos de magia!', 'E ainda erra o alvo!'], ['Ajoelha, {r}!', 'Só para rir de você!'], ['Abracadabra, {r}!', 'Decorou só essa?'],
