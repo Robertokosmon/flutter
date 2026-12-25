@@ -2,24 +2,35 @@
 import { ARENA, rng } from './sim.js';
 import { CAMPO, CENTRO, CAMINHO, CASA, FUNDO, naTrilha } from './campo.js';
 const TAU = Math.PI * 2, INK = '#0c0a10', clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t;
-const LONGE = 0.6, QUEDA = 1.02, MEIO = 1.3, TIRO = 0.8; // quanto a câmera aproxima: o mapa todo, a torre que cai, a briga no círculo e o voo da pedra
+const LONGE = 0.6, ZOOM = { tudo: LONGE, centro: 1.3, briga: 1.75, pedra: 1, torre: 1.02, saida: 1.15, marcha: 1.3 }; // quanto a câmera aproxima em cada tomada
+const RONDA = ['briga', 'marcha', 'briga', 'saida', 'marcha', 'tudo'], DURA = { briga: 2.4, marcha: 2.6, saida: 2.2, tudo: 2.2 }, FICA = 4.2, SEGUE = 10; // entre uma volta e outra ao círculo (que dura FICA segundos), uma tomada diferente, nesta ordem; SEGUE: de quantos em quantos segundos, no mínimo, a câmera acompanha uma pedra
 
 // ---- câmera: mostra o mapa todo e chega perto do que está decidindo a guerra. Só lê a luta, então o mesmo vídeo sai sempre igual.
-const camera = (v) => (v.cam ??= { x: ARENA.x + ARENA.w / 2, y: ARENA.y + ARENA.h / 2, z: LONGE, vx: 0, vy: 0, vz: 0, plano: { tipo: 'tudo', de: 0, ate: 2 } }); // começa mostrando o mapa todo
+const camera = (v) => (v.cam ??= { x: ARENA.x + ARENA.w / 2, y: ARENA.y + ARENA.h / 2, z: LONGE, vx: 0, vy: 0, vz: 0, plano: { tipo: 'tudo', de: 0, ate: 1 } }); // começa mostrando o mapa todo
 export function filmar(v, sim, dt) { // roda uma vez por quadro, com as medidas do mapa
   const C = camera(v), P = C.plano, t = sim.t;
-  const cai = sim.events.find((e) => e.type === 'torrecai'), toma = sim.events.some((e) => e.type === 'centro'), tiro = sim.events.find((e) => e.type === 'catapulta'), vai = (tipo, dura, o = {}) => { C.plano = { tipo, de: t, ate: t + dura, ...o }; };
-  if (cai) vai('torre', 2.1, { h: sim.torres[cai.team], fixo: true }); else if (toma && P.tipo !== 'torre') { vai('centro', 1.4, { fixo: true }); C.mostra = true; } // dominou a catapulta: mostra, e depois o primeiro tiro
-  else if (tiro && !(P.fixo && t < P.ate) && (C.mostra || sim.torres[tiro.para].hp < 170)) { vai('tiro', CAMPO.catapulta.voo + 0.6, { h: sim.torres[tiro.para], fixo: true }); C.mostra = false; } // a pedra que pode derrubar também aparece
-  else if (t > P.ate) { if (P.tipo === 'centro' && !P.fixo) vai('tudo', 2.4); else if (sim.dentro.some((n) => n > 1)) vai('centro', 10); else vai('tudo', 1); } // quase tudo se decide no círculo; de vez em quando, o mapa todo com quem está chegando
-  const { tipo, h } = C.plano; let x = ARENA.x + ARENA.w / 2, y = ARENA.y + ARENA.h / 2, z = LONGE; if (tipo === 'torre') { x = h.tx + h.dir * 170; y = h.ty - 60; z = QUEDA; } else if (tipo === 'centro') { x = CENTRO.x; y = CENTRO.y - 50; z = MEIO; } else if (tipo === 'tiro') { x = (CENTRO.x + h.tx) / 2; y = (CENTRO.y + h.ty) / 2 - 60; z = TIRO; }
+  const cai = sim.events.find((e) => e.type === 'torrecai'), toma = sim.events.some((e) => e.type === 'centro'), tiro = sim.events.find((e) => e.type === 'catapulta'), vai = (tipo, dura, o = {}) => { C.plano = { tipo, de: t, ate: t + dura, ...o }; }, presa = P.fixo && t < P.ate;
+  if (toma) C.mostra = true; if (cai) vai('torre', 2.1, { h: sim.torres[cai.team], fixo: true }); else if (toma && !(presa && P.tipo !== 'centro')) vai('centro', 1.4, { fixo: true }); // dominou a catapulta: mostra, e depois segue o primeiro tiro
+  else if (tiro && !presa && (sim.torres[tiro.para].hp < 170 || (t - P.de > 1.7 && t - (C.seguiu ?? 0) > (C.mostra ? 5 : SEGUE)))) { vai('pedra', CAMPO.catapulta.voo + 1, { p: sim.pedras.at(-1), fixo: true }); C.mostra = false; C.seguiu = t; } // vai junto com a pedra até a torre. A que pode derrubar sempre aparece
+  else if (t > P.ate) { if (P.tipo === 'centro') { for (let k = 0; k < RONDA.length; k++) { const tipo = RONDA[(C.volta = ((C.volta ?? -1) + 1) % RONDA.length)], o = achar(sim, tipo); if (o) { vai(tipo, DURA[tipo], o); break; } } } else if (sim.dentro.some((n) => n > 1)) vai('centro', FICA); else { const o = !C.abriu && achar(sim, 'marcha'); C.abriu ||= !!o; if (o) vai('marcha', 3.4, o); else vai('tudo', 0.5); } } // o foco é o círculo: toda tomada volta para ele
+  const Q = C.plano, { tipo, h } = Q; let x = ARENA.x + ARENA.w / 2, y = ARENA.y + ARENA.h / 2; if (tipo === 'torre' || tipo === 'saida') { x = h.tx + h.dir * (tipo === 'torre' ? 170 : 130); y = h.ty - 60; } else if (tipo === 'centro') { x = CENTRO.x; y = CENTRO.y - 50; }
+  else if (tipo === 'pedra') { const k = clamp((t - Q.p.sai) / CAMPO.catapulta.voo * 1.12 + 0.06); x = lerp(CENTRO.x, Q.p.h.tx + Q.p.h.dir * 90, k); y = lerp(CENTRO.y - 90, Q.p.h.ty - 80, k) - Math.sin(Math.PI * k) * 170; }
+  else if (tipo === 'marcha' || tipo === 'briga') { const L = tipo === 'marcha' ? Q.L.filter((s) => s.vivo) : sim.soldados.filter((s) => s.vivo && Math.hypot(s.x - Q.x, s.y - Q.y) < 150); if (L.length) { const k = tipo === 'marcha' ? 1 : 0.05; Q.x = lerp(Q.x, L.reduce((a, s) => a + s.x, 0) / L.length, k); Q.y = lerp(Q.y, L.reduce((a, s) => a + s.y, 0) / L.length, k); } x = Q.x; y = Q.y - 40; }
+  const z = ZOOM[tipo], pressa = tipo === 'pedra' ? 6 : tipo === 'marcha' ? 3.6 : 2.8;
   v.dentro = (v.dentro ?? [0, 0, 0, 0]).map((n, i) => n + (sim.dentro[i] - n) * 0.08);
-  const mola = (a, va, alvo, k) => { const w = k, f = (alvo - a) * w * w - 2 * w * va; va += f * dt; return [a + va * dt, va]; }; [C.x, C.vx] = mola(C.x, C.vx, x, 2.6); [C.y, C.vy] = mola(C.y, C.vy, y, 2.6); [C.z, C.vz] = mola(C.z, C.vz, z, 2.4);
+  const mola = (a, va, alvo, k) => { const w = k, f = (alvo - a) * w * w - 2 * w * va; va += f * dt; return [a + va * dt, va]; }; [C.x, C.vx] = mola(C.x, C.vx, x, pressa); [C.y, C.vy] = mola(C.y, C.vy, y, pressa); [C.z, C.vz] = mola(C.z, C.vz, z, 2.7);
 }
+function achar(sim, tipo) { // o que filmar em cada tomada; nada, se não há o que mostrar agora
+  const V = sim.soldados.filter((s) => s.vivo); if (tipo === 'tudo') return {};
+  if (tipo === 'briga') { const L = V.filter((s) => sim.noCirculo(s) && s.alvo); let m = null, mn = 3; for (const s of L) { const P = L.filter((o) => Math.hypot(o.x - s.x, o.y - s.y) < 110), n = P.filter((o) => o.state === 'ataque').length + (new Set(P.map((o) => o.team)).size > 1 ? 2 : -9); if (n > mn) { mn = n; m = s; } } return m && { x: m.x, y: m.y }; } // onde tem mais gente trocando golpe
+  const G = sim.torres.filter((h) => h.vivo).map((h) => { const L = V.filter((s) => s.team === h.team && (tipo === 'saida' ? !s.marcha : s.marcha && !s.entrou && Math.hypot(s.x - CENTRO.x, s.y - CENTRO.y) > 520)); return { h, L }; }).filter(({ L }) => L.length >= (tipo === 'saida' ? 2 : 3)).sort((a, b) => b.L.length - a.L.length)[0]; if (!G) return null; // a maior tropa saindo da torre, ou já na estrada
+  return tipo === 'saida' ? { h: G.h } : { L: G.L, x: G.L[0].x, y: G.L[0].y };
+}
+export const aVista = (v, x, y, m = 0) => { const q = v.cam.topo; return Math.abs(x - q.x) < q.w / 2 + m && y > q.y - m && y < q.y + q.h + m; }; // está aparecendo na tela?
 export function enquadrar(v, tela, z, F) { // z: 0 na luta, 1 já na festa do campeão. Devolve o zoom de agora
   const g = v.g, C = camera(v); let { x, y, z: s } = C, meio = tela.x + tela.w / 2, cy = tela.y + tela.h / 2; s = Math.max(LONGE, s); if (z > 0) { x = lerp(x, F ? F.x + F.lado * 30 : x, z); y = lerp(y, F ? F.y - 40 : y, z); s = lerp(s, 1.42, z); cy = lerp(cy, 1080, z); }
   const lw = tela.w / 2 / s, lh = tela.h / 2 / s; x = clamp(x, ARENA.x + lw, ARENA.x + ARENA.w - lw); if (z < 1) y = lerp(clamp(y, ARENA.y + lh, ARENA.y + ARENA.h - lh), y, z);
-  g.translate(meio, cy); g.scale(s, s); g.translate(-x, -y); v.lente = clamp(1 / s, 0.8, 1.45); C.topo = { x, y: y - lh, w: lw * 2 }; return s;
+  g.translate(meio, cy); g.scale(s, s); g.translate(-x, -y); v.lente = clamp(1 / s, 0.8, 1.45); C.topo = { x, y: y - lh, w: lw * 2, h: lh * 2 }; return s;
 }
 
 // ---- o chão: um caminho por torre, todos dão na praça do centro; em volta, só mata fechada
