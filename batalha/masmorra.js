@@ -1,6 +1,6 @@
 // Modo "Roguelike": duas cores entram numa masmorra. A cada sala limpa, cada uma escolhe 1 de 3 melhorias, que acumulam.
 // No fim há um chefão. Se as duas sobrevivem, ganha quem matou mais; se não, ganha quem foi mais longe.
-import { RULES, ARENA, COLS, ROWS } from './sim.js';
+import { RULES, ARENA } from './sim.js';
 import { SimDemonios, TIPOS, INFERNO } from './demonios.js';
 
 export const MELHORIAS = {
@@ -16,32 +16,38 @@ export const MELHORIAS = {
 };
 // fila: [espectros, gárgulas, feras]; maximo: quantos ao mesmo tempo; ritmo: segundos entre um e outro
 export const SALAS = [
-  { fila: [5, 3, 0], maximo: 5, ritmo: 0.6 },
-  { fila: [7, 5, 0], maximo: 7, ritmo: 0.5 },
-  { fila: [6, 6, 1], maximo: 8, ritmo: 0.45 },
-  { fila: [9, 7, 2], maximo: 10, ritmo: 0.38 },
-  { chefe: true, maximo: 6, ritmo: 1.5 },
+  { fila: [8, 4, 0], maximo: 7, ritmo: 0.35 },
+  { fila: [10, 5, 0], maximo: 9, ritmo: 0.35 },
+  { fila: [10, 6, 1], maximo: 10, ritmo: 0.32 },
+  { fila: [12, 7, 2], maximo: 12, ritmo: 0.28 },
+  { chefe: true, maximo: 8, ritmo: 1.1 },
 ];
+export const DUREZA = { base: 0.39, sala: 0.04 }; // quanto do dano normal os demônios dão aqui: soltos, os dois vivem cercados
 export const CARTAS = { espera: 0.9, dura: 3.1, escolhe: [1.35, 1.75] }; // segundos
 const PODER = { raio: 105, explosao: 130, espinhos: 170, vampiro: 28, curaSala: 160, raioCada: 3 };
 
 export class SimMasmorra extends SimDemonios {
   montar() {
-    const { x, y, w, h } = ARENA, L = this.lugar; this.modo = 'masmorra'; this.linha = 0.6;
+    const { x, y, w, h } = ARENA, L = this.lugar; this.modo = 'masmorra'; this.linha = 0; this.livre = true; // os dois andam pela sala inteira, caçando
+   
     this.dupla = [L[0], L[1]]; // sorteada; a ordem é o lado de cada uma
     this.squires = []; this.rival = null; this.demons = []; this.kills = [0, 0, 0, 0]; this.itemT = Infinity; this.sala = 0; this.fase = 'luta'; this.faseT = 0; this.ofertas = null; this.melhorias = [0, 1, 2, 3].map(() => ({})); this.ultimo = null;
-    this.warriors.forEach((o, i) => { const k = this.dupla.indexOf(i); o.target = null; o.retarget = 0; o.max = RULES.hp; if (k < 0) { o.fora = true; o.alive = false; o.hp = 0; } else o.casa = x + w * (k ? 0.7 : 0.3); });
+    this.warriors.forEach((o, i) => { const k = this.dupla.indexOf(i); o.target = null; o.retarget = 0; o.max = RULES.hp; if (k < 0) { o.fora = true; o.alive = false; o.hp = 0; } else { o.x = x + w * (k ? 0.66 : 0.34); o.y = y + h * 0.78; } });
     this.entrar();
   }
   entrar() { // sala nova: todo mundo no lugar e fila de demônios embaralhada
-    const S = SALAS[this.sala], { y, h } = ARENA; this.demons = []; this.waves = []; this.fila = []; this.dureza = 1 + 0.12 * this.sala; // cada sala bate mais forte
+    const S = SALAS[this.sala], { y, h } = ARENA; this.demons = []; this.waves = []; this.fila = []; this.dureza = DUREZA.base + DUREZA.sala * this.sala; // cada sala bate mais forte
     this.spawnT = 0.3; this.reforco = 0;
     ['espectro', 'gargula', 'fera'].forEach((t, i) => { for (let k = 0; k < (S.fila?.[i] ?? 0); k++) this.fila.push(t); });
     for (let i = this.fila.length - 1; i > 0; i--) { const j = Math.floor(this.r() * (i + 1)); [this.fila[i], this.fila[j]] = [this.fila[j], this.fila[i]]; }
-    for (const w of this.alive()) { w.x = w.casa; w.y = y + h - 90; w.vx = w.vy = 0; w.aim = -Math.PI / 2; w.face = w.casa < 540 ? 1 : -1; w.target = null; this.setState(w, 'run'); w.shield = 3 * (this.melhorias[w.team].escudo ?? 0); }
-    for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) { const V = this.alive(), k = V.length < 2 ? V[0].team : this.dupla[c < COLS / 2 ? 0 : 1]; this.cells[r * COLS + c] = r < ROWS * 0.62 ? INFERNO : k; }
+    for (const w of this.alive()) { w.vx = w.vy = 0; w.target = null; this.setState(w, 'run'); w.shield = 3 * (this.melhorias[w.team].escudo ?? 0); }
+    this.cells.fill(INFERNO); for (const w of this.alive()) this.paint(w.x, w.y, 190, w.team); // a sala é dos demônios até ser conquistada
     this.emit('sala', { n: this.sala + 1, chefe: !!S.chefe });
-    if (S.chefe) this.nasce('chefe', 540, y - 10); else for (let i = 0; i < 3; i++) this.nasce(this.fila.pop(), ARENA.x + ARENA.w * (0.2 + 0.3 * i), y + h * this.rand(0.1, 0.3));
+    if (S.chefe) this.nasce('chefe', 540, y + h * (this.alive()[0].y > y + h / 2 ? 0.3 : 0.8)); else for (let i = 0; i < 4; i++) this.nasce(this.fila.pop());
+  }
+  nasce(tipo, px, py) { // sai do chão em qualquer ponto da sala, longe dos guerreiros e dos outros demônios
+    if (px === undefined) { let bs = -1e9; const { x, y, w, h } = ARENA; for (let i = 0; i < 10; i++) { const X = x + w * this.rand(0.1, 0.9), Y = y + h * this.rand(0.2, 0.95), g = Math.min(...this.alive().map((o) => Math.hypot(o.x - X, o.y - Y))), e = Math.min(400, ...this.demons.map((o) => Math.hypot(o.x - X, o.y - Y))); const s = (g < 300 ? -900 : 0) - Math.abs(g - 430) * 0.4 + e + this.r() * 260; if (s > bs) { bs = s; px = X; py = Y; } } }
+    super.nasce(tipo, px, py); const d = this.demons.at(-1); d.surge = tipo === 'chefe' ? 1.1 : 0.55; this.emit('portal', { x: d.x, y: d.y, s: d.s });
   }
   get chefe() { return this.demons.find((d) => d.tipo === 'chefe'); }
 
@@ -50,7 +56,7 @@ export class SimMasmorra extends SimDemonios {
     if (!vivos.length) return this.fim();
     if (S.chefe) { // o chefe chama reforços quando perde um terço da vida
       const c = this.chefe; if (!c) return this.fim();
-      if (c.hp < c.max * [0.67, 0.34, -1][this.reforco]) { this.reforco++; this.emit('roar', { x: c.x, y: c.y - 120 }); for (const u of [0.15, 0.4, 0.6, 0.85]) this.nasce('espectro', ARENA.x + ARENA.w * u, null); }
+      if (c.hp < c.max * [0.67, 0.34, -1][this.reforco]) { this.reforco++; this.emit('roar', { x: c.x, y: c.y - 120 }); for (let i = 0; i < 4; i++) this.nasce('espectro'); }
       if ((this.spawnT -= dt) <= 0 && this.demons.length < S.maximo) { this.spawnT = S.ritmo; this.nasce(this.r() < 0.65 ? 'espectro' : 'gargula'); }
       return;
     }
@@ -77,7 +83,7 @@ export class SimMasmorra extends SimDemonios {
   ganhar(w, k) {
     const m = this.melhorias[w.team]; m[k] = (m[k] ?? 0) + 1;
     if (k === 'vida') { w.max += 350; w.hp += 350; } if (k === 'forca') w.forca = 1 + 0.35 * m[k]; if (k === 'rapidez') w.rapidez = 1 + 0.25 * m[k]; if (k === 'gigante') w.big = Infinity;
-    w.hp = Math.min(w.max, w.hp + PODER.curaSala); this.emit('escolha', { team: w.team, kind: k, x: w.casa, y: w.y });
+    w.hp = Math.min(w.max, w.hp + PODER.curaSala); this.emit('escolha', { team: w.team, kind: k, x: w.x, y: w.y });
   }
 
   aoAcertar(w, d) {
@@ -95,8 +101,8 @@ export class SimMasmorra extends SimDemonios {
 
   fim() {
     const V = this.alive().sort((a, b) => this.kills[b.team] - this.kills[a.team] || b.hp / b.max - a.hp / a.max), v = V[0] ?? this.ultimo;
-    this.over = v.team; this.slow = 40; this.freeze = 6; this.titulo = V.length ? 'venceu!' : 'foi mais longe!';
-    this.resumo = !V.length ? (SALAS[this.sala].chefe ? 'Caiu no chefão' : `Caiu na sala ${this.sala + 1}`) : V.length > 1 ? `${this.kills[v.team]} demônios contra ${this.kills[V[1].team]}` : 'Derrotou o chefão';
+    this.over = v.team; this.slow = 40; this.freeze = 6; this.titulo = V.length || this.venceuChefe ? 'venceu!' : 'foi mais longe!';
+    this.resumo = !V.length ? (this.venceuChefe ? 'Levou o chefão junto' : SALAS[this.sala].chefe ? 'Caiu no chefão' : `Caiu na sala ${this.sala + 1}`) : V.length > 1 && this.kills[v.team] === this.kills[V[1].team] ? 'Empate em mortes, mais vida' : V.length > 1 ? `${this.kills[v.team]} demônios contra ${this.kills[V[1].team]}` : 'Derrotou o chefão';
     if (V.length) { for (const d of this.demons) this.emit('poof', { x: d.x, y: d.y, s: d.s }); this.demons = []; }
     this.emit('win', { x: v.x, y: v.y, team: this.over });
   }

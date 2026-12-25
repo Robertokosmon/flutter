@@ -54,6 +54,7 @@ export function compor(roteiro, fps) {
       case 'claw': put(fx, t, pick('claw'), e.forte ? 0.8 : 0.45, x); if (e.forte) put(fx, t, b.crit, 0.8, x); break;
       case 'roar': put(fx, t, b.ronco, 1, x); break;
       case 'raio': put(fx, t, b.zap, 0.4, x); break;
+      case 'portal': put(fx, t, b.knock, 0.3, x); break;
       case 'explode': put(fx, t, b.crit, 0.6, x); put(fx, t, b.d2, 0.28, x); break;
       case 'sala': salas.push(t); if (e.n > 1) put(fx, t, b.gongo, 0.7); if (e.chefe) put(fx, t, b.ronco, 1.1); break;
       case 'limpa': put(fx, t, b.flag, 0.6); break;

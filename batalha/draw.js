@@ -64,6 +64,7 @@ export class View {
           this.burst(e.x, e.y, e.forte ? 20 : 9, TEAMS[e.victim].c, 520, { a: e.a, s: 7, t: 0.5 }); this.text('-' + e.dmg, e.tx, e.ty - 215, '#ffffff', e.forte ? 60 : 40, { life: 0.7 });
           this.claws.push({ x: e.x, y: e.y, a: e.a, k: e.forte ? 1.7 : 1, t: 0 }); this.shake = Math.max(this.shake, e.forte ? 18 : 6); break;
         case 'raio': this.bolts.push({ p: e.pontos, c: T.l, t: 0 }); for (const [x, y] of e.pontos.slice(1)) this.burst(x, y, 6, '#fff7b0', 420, { s: 6, t: 0.35 }); this.shake = Math.max(this.shake, 7); break;
+        case 'portal': this.burst(e.x, e.y, 10, '#ff5a2a', 330, { s: 7, t: 0.6, up: 200 }); this.burst(e.x, e.y, 6, '#4a4654', 190, { s: 20, t: 0.6, g: -120, kind: 'dust' }); break;
         case 'explode': this.burst(e.x, e.y, 20, '#ff9a2a', 620, { s: 13, t: 0.5 }); this.burst(e.x, e.y, 8, '#4a4654', 260, { s: 26, t: 0.7, g: -160, kind: 'dust' }); this.rings.push({ x: e.x, y: e.y, r: e.r * 0.35, v: e.r * 5, a: 1, c: '#ffb04a', w: 20 }); this.shake = Math.max(this.shake, 12); break;
         case 'sala': this.marks = []; this.texts = []; this.parts = []; this.rings = []; if (e.n > 1) this.banner = { s: e.chefe ? 'Chefão!' : 'Sala ' + e.n, c: e.chefe ? '#ff4354' : '#fff', t: 0, life: 1.3 }; if (e.chefe) this.shake = 24; break;
         case 'limpa': this.banner = { s: 'Sala limpa!', c: '#7dff9b', t: 0, life: 0.95 }; break;
@@ -259,9 +260,13 @@ export class View {
   demon(d) { // espectro (rápido), gárgula (forte) e fera (muita vida)
     const g = this.g, voa = d.tipo === 'espectro', f = (d.walk * 1.2) / TAU, m = Math.sin(d.walk * 1.2);
     const [pose, k] = d.state === 'windup' ? ['atk', Math.round(clamp(d.st / 0.18) * 3)] : d.state === 'claw' ? ['hit', Math.round(clamp(d.st / 0.1) * 3)] : ['anda', Math.floor((f - Math.floor(f)) * 8) % 8];
-    g.save(); g.beginPath(); g.rect(ARENA.x - 80, ARENA.y, ARENA.w + 160, ARENA.h + 200); g.clip(); // sai de trás do muro
-    g.fillStyle = 'rgba(0,0,0,.45)'; g.beginPath(); g.ellipse(d.x, d.y, (voa ? 36 : 50) * d.s, 14 * d.s, 0, 0, TAU); g.fill(); this.halo(d.x, d.y - 70 * d.s, 130 * d.s, '#ff2020', 0.26);
-    const carimbo = (dx, dy, claro, a) => { g.save(); g.globalAlpha *= a; g.translate(d.x + dx, d.y + dy - (voa ? 6 : Math.abs(m) * 6 * d.s)); g.rotate((voa ? clamp(d.vx / 430, -1, 1) * 0.16 : m * 0.04) + (d.state === 'stun' ? -0.16 : 0)); g.scale(d.braco * d.s, d.s); g.drawImage(this.poseDemonio(d.tipo, pose, k, claro), -155, -252, 310, 290); g.restore(); };
+    const s0 = d.surge > 0 ? ease(1 - d.surge / (d.tipo === 'chefe' ? 1.1 : 0.55)) : 1;
+    if (s0 < 1) { // buraco em brasa por onde o demônio sobe
+      const a = clamp((1 - s0) * 4) * clamp(s0 * 5 + 0.3); g.save(); g.globalAlpha = a; g.fillStyle = '#0a0306'; g.beginPath(); g.ellipse(d.x, d.y, 82 * d.s, 25 * d.s, 0, 0, TAU); g.fill(); g.strokeStyle = '#ff3a20'; g.lineWidth = 7; g.stroke(); this.halo(d.x, d.y, 150 * d.s, '#ff3a20', 0.8); g.restore();
+    }
+    g.save(); g.beginPath(); if (this.modo === 'masmorra') g.rect(0, 0, W, d.y + (s0 < 1 ? 12 * d.s : 300)); else g.rect(ARENA.x - 80, ARENA.y, ARENA.w + 160, ARENA.h + 200); g.clip(); // sai de trás do muro (ou do chão, no roguelike)
+    if (s0 === 1) g.fillStyle = 'rgba(0,0,0,.45)'; else g.fillStyle = 'rgba(0,0,0,0)'; g.beginPath(); g.ellipse(d.x, d.y, (voa ? 36 : 50) * d.s, 14 * d.s, 0, 0, TAU); g.fill(); this.halo(d.x, d.y - 70 * d.s, 130 * d.s, '#ff2020', 0.26);
+    const carimbo = (dx, dy, claro, a) => { g.save(); g.globalAlpha *= a; g.translate(d.x + dx, d.y + dy + (1 - s0) * 215 * d.s - (voa ? 6 : Math.abs(m) * 6 * d.s)); g.rotate((voa ? clamp(d.vx / 430, -1, 1) * 0.16 : m * 0.04) + (d.state === 'stun' ? -0.16 : 0)); g.scale(d.braco * d.s, d.s); g.drawImage(this.poseDemonio(d.tipo, pose, k, claro), -155, -252, 310, 290); g.restore(); };
     if (voa && d.state === 'walk') { const v = Math.hypot(d.vx, d.vy); if (v > 200) for (const t of [0.09, 0.045]) carimbo(-d.vx * t, -d.vy * t, false, 0.2); } // rastro de velocidade
     carimbo(0, 0, d.hurt > 0.45, 1);
     if (d.tipo === 'fera') { const y = d.y - 205 * d.s; this.path('#1d1924', (g) => g.roundRect(d.x - 70, y, 140, 16, 5), 6); g.fillStyle = '#ff2424'; g.fillRect(d.x - 68, y + 2, 136 * clamp(d.hp / d.max), 12); }
@@ -408,7 +413,7 @@ export class View {
       if (sim.dupla) { this.hudDupla(sim); if (!this.winAt) this.placaSala(sim); } else { this.hud(sim); if (!this.winAt) this.clock(sim); }
     } else { g.globalAlpha = 1 - z; if (z < 1) this.hud(sim); }
     g.restore();
-    const T0 = this.f / FPS; if (T0 < 2.3) { const k = back(T0 / 0.25 + 0.55); g.save(); g.globalAlpha = clamp((2.3 - T0) * 4); g.translate(W / 2, 880); g.scale(k, k); this.label('Escolha sua cor', 0, -46, 112, '#fff'); this.label(sim.dupla ? 'Quem chega mais longe?' : sim.kills ? 'Quem mata mais demônios?' : 'Só 1 sai vivo', 0, 62, sim.kills ? 74 : 84, '#ff4354'); g.restore(); }
+    const T0 = this.f / FPS; if (T0 < 2.3) { const k = back(T0 / 0.25 + 0.55); g.save(); g.globalAlpha = clamp((2.3 - T0) * 4); g.translate(W / 2, sim.dupla ? 600 : 880); g.scale(k, k); this.label('Escolha sua cor', 0, -46, 112, '#fff'); this.label(sim.kills ? 'Quem mata mais demônios?' : 'Só 1 sai vivo', 0, 62, sim.kills ? 74 : 84, '#ff4354'); g.restore(); }
     if (this.banner) { const b = this.banner, k = back(b.t / 0.22); g.save(); g.globalAlpha = clamp((b.life - b.t) * 5); g.translate(W / 2, 470); g.scale(k, k); this.label(b.s, 0, 0, 104, b.c); g.restore(); }
     if (this.winAt) { const k = (this.f - this.winAt - 35) / FPS; if (k > 0) { const T = TEAMS[this.winner]; g.save(); g.translate(W / 2, sim.kills ? 470 : 400); const s = back(k / 0.35); g.scale(s, s); this.label(T.name, 0, -60, 170, T.c); this.label(sim.titulo ?? (this.winner === 4 ? 'venceram!' : 'venceu!'), 0, 70, sim.titulo?.length > 8 ? 96 : 120, '#fff'); if (sim.kills && this.winner < 4) this.label(sim.resumo ?? sim.kills[this.winner] + ' demônios mortos', 0, 168, 64, GOLD); g.restore(); if (k > 0.9) { g.globalAlpha = clamp((k - 0.9) * 4); this.label('Acertou? Comenta sua cor', W / 2, 1420, 66, '#fff'); g.globalAlpha = 1; } } }
   }
