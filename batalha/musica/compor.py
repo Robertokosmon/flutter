@@ -1,5 +1,5 @@
-"""Compõe e grava a trilha: python3 compor.py <pasta das gravações> <pasta do coral> <saída>
-Cada trecho (bloco) sai separado, e o som.js monta a música do tamanho da luta. 140 bpm, ré menor; o clímax sobe para mi menor.
+"""Os instrumentos, a mesa de som e a primeira música (Sangue e Aço: 140 bpm, ré menor; o clímax sobe para mi menor).
+Quem grava tudo é o temas.py. Cada trecho (bloco) sai separado, e o som.js monta a música do tamanho da luta.
 Gravações: VSCO 2 CE e VCSL (CC0). Coral: FluidR3 (MIT), uma nota por arquivo (aah_60.wav...)."""
 import sys, os, re, glob, json, subprocess
 import numpy as np, soundfile as sf
@@ -28,9 +28,11 @@ INST = {
     'trompa': lista(B + 'F Horn/sus'), 'trompaS': lista(B + 'F Horn/stac'), 'tpt': lista(B + 'Trumpet/sus'), 'tptS': lista(B + 'Trumpet/stac'),
     'tbn': lista(B + 'Tenor Trombone/sus'), 'tbnS': lista(B + 'Tenor Trombone/stac'), 'tuba': lista(B + 'Tuba/sus'), 'tubaS': lista(B + 'Tuba/stac'),
     'orgao': lista(C + 'Aerophones/Edge-blown Aerophones/Pipe Organ/Loud', 12), 'sino': lista(C + 'Idiophones/Struck Idiophones/Tubular Bells 1', 12),
+    'piano': lista(C + 'Chordophones/Zithers/Grand Piano, Steinway B/Sus', 0), 'harpa': lista(S + 'Harp', 0), 'violino': {m: [p for p in L if p.endswith('_f.wav')] for m, L in lista(S + 'Solo Violin/Arco Vib', 0).items()},
+    'flauta': lista(V + 'Woodwinds/Flute/susvib'), 'doce': lista(C + 'Aerophones/Edge-blown Aerophones/Baroque Tenor Recorder/SusVib'), 'pizzS': lista(S + 'Cello Section/pizzT'),
     'aah': {int(p.split('_')[-1][:-4]): [p] for p in glob.glob(CORO + '/aah_*.wav')}, 'ooh': {int(p.split('_')[-1][:-4]): [p] for p in glob.glob(CORO + '/ooh_*.wav')},
 }
-P1 = V + 'VSCO 1 Percussion/'
+P1 = V + 'VSCO 1 Percussion/'; M = C + 'Membranophones/Struck Membranophones/'
 PERC = {
     'bumbo': [V + 'Percussion/BDrumNewhit_v7_rr1_Sum.wav', V + 'Percussion/BDrumNewhit_v7_rr2_Sum.wav'], 'gran': [P1 + 'drums/bass/bdrum_fff_1.wav', P1 + 'drums/bass/bdrum_fff_2.wav', P1 + 'drums/bass/bdrum3_fff_1.wav'],
     'taiko': [P1 + 'drums/other/ethnic/giant/mallet/EthnicLargeMallet_hit_ff_1.wav', P1 + 'drums/other/ethnic/giant/mallet/EthnicLargeMallet_hit_ff_2.wav'],
@@ -39,11 +41,14 @@ PERC = {
     'prato': [P1 + 'varMetal/Cymbals/clash/crash_hit_fff_loose.wav', P1 + 'varMetal/Cymbals/clash/crash_hit_fff_loose_2.wav'], 'pratoB': [C + 'Idiophones/Struck Idiophones/Clash Cymbals 1/cymbal_crash1_ff3.wav'],
     'gongo': [P1 + 'varMetal/Gong/gong/gong_hit_fff.wav'], 'bigorna': [V + 'Percussion/Anvil_Hit1_v3_Sum.wav'],
     'sobe2': [C + 'Idiophones/Struck Idiophones/Suspended Cymbal 1/susCymb1_cresc_2s.wav'], 'sobe4': [C + 'Idiophones/Struck Idiophones/Suspended Cymbal 1/susCymb1_cresc_4s.wav'],
+    'moldura': [M + f'Frame Drum/HDrumL_Hit_v3_rr{i}_Sum.wav' for i in (1, 2)], 'molduraA': [M + f'Frame Drum/HDrumS_HitMuted_v3_rr{i}_Sum.wav' for i in (1, 2)], 'dum': [M + f'Darbuka/Darbuka_1_hit_vl2_rr{i}.wav' for i in (1, 2)], 'tek': [M + f'Darbuka/Darbuka_{q}_hit_vl2_rr{i}.wav' for q in (3, 4) for i in (1, 2)], 'ka': [M + f'Darbuka/Darbuka_{q}_hit_vl1_rr{i}.wav' for q in (3, 4) for i in (1, 2)],
+    'palmas': [C + f'Idiophones/Struck Idiophones/Claps/Clap_rr{i}.wav' for i in range(1, 7)], 'pandeiro': [C + f'Idiophones/Struck Idiophones/Tambourine 1/Tamb1_Hit_v{i}_rr1_Mid.wav' for i in (1, 2)], 'chim': [C + 'Idiophones/Struck Idiophones/Finger Cymbals/Fing_Cymb.wav'],
     'timpR': [V + 'Percussion/Timpani/Rolls/Timpani3_Roll_v5_rr1_Sum.wav'],
 }
 if not os.path.exists(PERC['gongo'][0]): PERC['gongo'] = glob.glob(P1 + 'varMetal/Gong/**/gong_hit_fff.wav', recursive=True)
 
-CACHE = {}; TOM = {}
+CACHE = {}; TOM = {}; AFINA = None
+TORTO = {'violino': {67: 16, 76: 26, 84: -20, 88: 24, 91: -34}, 'piano': {90: 30}, 'harpa': {93: -18}} # quanto cada gravação está fora do tom, em centésimos
 def afina(p):
     """quantos semitons faltam para a nota do tambor virar ré ou lá"""
     if p not in TOM:
@@ -66,7 +71,7 @@ def toca(x, sr, razao, dur=None):
 
 class Bloco:
     def __init__(s, compassos, semente, folga=0.): # folga: segundos antes do tempo zero (notas que falam antes do tempo)
-        s.dur = compassos * 4 * T; s.ini = .2; s.N = int((s.ini + s.dur + CAUDA + 1.2) * SR); s.r = np.random.default_rng(semente); s.bus = {}; s.rr = {}; s.sobe_tom = 2 if 7 <= semente <= 11 else 0 # do respiro em diante a música está em mi
+        s.dur = compassos * 4 * T; s.ini = .2; s.N = int((s.ini + s.dur + CAUDA + 1.2) * SR); s.r = np.random.default_rng(semente); s.bus = {}; s.rr = {}; s.sobe_tom = (AFINA or (0, 2))[7 <= semente <= 11] # do respiro em diante a música sobe de tom, e os tambores vão junto
     def soma(s, bus, y, t, g, pan):
         o = s.bus.setdefault(bus, np.zeros((s.N, 2), 'float32')); a = int((s.ini + t) * SR)
         if a < 0: y = y[-a:]; a = 0
@@ -78,12 +83,12 @@ class Bloco:
             alt = sorted(L, key=lambda k: abs(k - m))[min(v, 1)] if vozes > 1 and v % 2 else base # outra gravação para a segunda voz
             if abs(alt - m) > 4: alt = base
             fs = L[alt]; k = (inst, alt); s.rr[k] = s.rr.get(k, -1) + 1; x, sr, fala = ler(fs[s.rr[k] % len(fs)], curto)
-            cents = (0 if vozes == 1 else (v - (vozes - 1) / 2) * 7) + s.r.normal(0, 1.5); razao = 2 ** ((m - alt + cents / 100) / 12); d = dur * T
+            cents = (0 if vozes == 1 else (v - (vozes - 1) / 2) * 7) + s.r.normal(0, 1.5); cents -= TORTO.get(inst, {}).get(alt, 0); razao = 2 ** ((m - alt + cents / 100) / 12); d = dur * T
             y = toca(x, sr, razao, (.75 if curto else d + solta)).copy(); a = max(int(.003 * SR), int(abre * SR)); a = min(a, len(y)); y[:a] *= np.linspace(0, 1, a)[:, None]
             z = min(len(y), int((.25 if curto else solta) * SR)); y[-z:] *= (np.linspace(1, 0, z) ** 1.6)[:, None]
             s.soma(bus or inst, y, beat * T - fala * (.9 if not abre else .3) + s.r.normal(0, .004) + v * .006, vel ** 1.4 * s.r.uniform(.93, 1.05) / vozes ** .6, pan + (0 if vozes == 1 else (v / (vozes - 1) - .5) * .5))
     def bate(s, k, beat, vel=1., bus='perc', pan=0., tom=0., dur=None):
-        L = PERC[k]; s.rr[k] = s.rr.get(k, -1) + 1; p = L[s.rr[k] % len(L)]; x, sr, fala = ler(p, True); tom += afina(p) + s.sobe_tom if k in ('taiko', 'seco', 'tom', 'tomA') else 0; y = toca(x, sr, 2 ** ((tom + s.r.normal(0, .06)) / 12), dur or 5.).copy(); z = int(min(.4, len(y) / SR / 2) * SR); y[-z:] *= np.linspace(1, 0, z)[:, None]
+        L = PERC[k]; s.rr[k] = s.rr.get(k, -1) + 1; p = L[s.rr[k] % len(L)]; x, sr, fala = ler(p, True); tom += afina(p) + s.sobe_tom if k in ('taiko', 'seco', 'tom', 'tomA', 'moldura', 'dum') else 0; y = toca(x, sr, 2 ** ((tom + s.r.normal(0, .06)) / 12), dur or 5.).copy(); z = int(min(.4, len(y) / SR / 2) * SR); y[-z:] *= np.linspace(1, 0, z)[:, None]
         s.soma(bus, y, beat * T + s.r.normal(0, .0025), vel ** 1.5 * s.r.uniform(.94, 1.04), pan)
     def sobe(s, k, fim, vel=1., bus='metal'):
         """prato que cresce e estoura exatamente no tempo 'fim'"""
@@ -228,12 +233,13 @@ def g3(): return tropa(23, 64, True, 5)
 def g4(): return tropa(26, 9, False, 4)
 def h1(): return chefe(24, 'yell4', 4)
 def h2(): return chefe(25, '3yell11', 6)
-TRECHOS = {'E': e_golpe, 'I': intro, 'P': pre, 'A1': a1, 'A2': a2, 'B1': b1, 'B2': b2, 'K': k, 'C1': c1, 'C2': c2, 'X': x, 'V': v, 'G1': g1, 'G2': g2, 'G3': g3, 'G4': g4, 'H1': h1, 'H2': h2}
+TRECHOS = {'E': e_golpe, 'I': intro, 'P': pre, 'A1': a1, 'A2': a2, 'B1': b1, 'B2': b2, 'K': k, 'C1': c1, 'C2': c2, 'X': x, 'V': v}
+GRITOS = {'G1': g1, 'G2': g2, 'G3': g3, 'G4': g4, 'H1': h1, 'H2': h2}
 
 # ---------- mesa de som ----------
 # volume de cada grupo (dB) e quanto vai para a reverberação da sala
-MESA = {'perc': (10.5, .2), 'caixa': (3, .22), 'bigorna': (1, .25), 'metal': (5, .25), 'grave': (0, .12), 'metalG': (-1, .28), 'metais': (4, .3), 'cordasS': (-1, .2), 'cordas': (2, .34), 'coro': (-.5, .42), 'orgao': (-5, .4), 'sinos': (2, .45), 'tropa': (6, .34), 'chefe': (5, .3)}
-CORTE = {'cordasS': 90, 'cordas': 120, 'metais': 140, 'coro': 170, 'caixa': 150, 'sinos': 250, 'metal': 250, 'bigorna': 500, 'metalG': 45, 'orgao': 45, 'tropa': 110, 'chefe': 110}
+MESA = {'piano': (4, .3), 'harpa': (2, .36), 'solo': (5, .42), 'mao': (7, .18), 'perc': (10.5, .2), 'caixa': (3, .22), 'bigorna': (1, .25), 'metal': (5, .25), 'grave': (0, .12), 'metalG': (-1, .28), 'metais': (4, .3), 'cordasS': (-1, .2), 'cordas': (2, .34), 'coro': (-.5, .42), 'orgao': (-5, .4), 'sinos': (2, .45), 'tropa': (6, .34), 'chefe': (5, .3)}
+CORTE = {'piano': 60, 'harpa': 110, 'solo': 170, 'mao': 60, 'cordasS': 90, 'cordas': 120, 'metais': 140, 'coro': 170, 'caixa': 150, 'sinos': 250, 'metal': 250, 'bigorna': 500, 'metalG': 45, 'orgao': 45, 'tropa': 110, 'chefe': 110}
 def sala():
     r = np.random.default_rng(5); m = int(2.4 * SR); t = np.arange(m) / SR; h = np.zeros((m, 2))
     for lo, hi, rt in ((120, 500, 2.3), (500, 2500, 2.), (2500, 8000, 1.1)): h += sosfilt(butter(2, [lo, hi], 'band', fs=SR, output='sos'), r.normal(size=(m, 2)), axis=0) * (10 ** (-3 * t / rt))[:, None]
@@ -255,15 +261,3 @@ def master(m, ganho):
     m = m * ganho; e = np.abs(m).max(1); a = int(.012 * SR); lento = np.sqrt(np.maximum(0, uniform_filter1d((m ** 2).mean(1).astype('float64'), int(.12 * SR)))); red = np.minimum(1, (.2 / np.maximum(lento, 1e-6)) ** .35) # cola do conjunto
     m = m * red[:, None]; m = np.tanh(m * 1.15) / np.tanh(1.15) # calor e teto
     p = maximum_filter1d(np.abs(m).max(1), a); g = np.minimum(1, .93 / np.maximum(p, 1e-6)); return m * uniform_filter1d(g, a)[:, None]
-def faz(nome):
-    b = TRECHOS[nome](); m, med = mixar(b, sala()); return nome, b.dur, m.astype('float32'), med
-
-if __name__ == '__main__':
-    os.makedirs(SAIDA, exist_ok=True); R = list(ProcessPoolExecutor(4).map(faz, TRECHOS)); ref = np.sqrt((np.concatenate([m for q, _, m, _ in R if q in ('B1', 'C1')]) ** 2).mean()); G = .145 / ref; out = [np.zeros((SR // 4, 2), 'float32')]; out[0][1200] = .95 # estalo: marca o ponto zero do arquivo
-    pos = SR // 4; mapa = {}; INI = int(.2 * SR); F = {}
-    for nome, d, m, med in R:
-        y = master(m, G if nome[0] not in 'GH' else .3 / np.sqrt(np.sort((m ** 2).mean(1))[-int(.5 * SR):].mean())) # gritos: todos no mesmo volume
-        y = y[: INI + int((d + CAUDA) * SR)].astype('float32'); z = int(.6 * SR); y[-z:] *= (np.linspace(1, 0, z) ** 2)[:, None]; mapa[nome] = [round((pos - 1200) / SR, 5), round(len(y) / SR, 5)]; out += [y, np.zeros((2400, 2), 'float32')]; pos += len(y) + 2400; F[nome] = y
-        c = y[INI:INI + int(d * SR)]; print(nome, 'rms %.1f pico %.2f' % (20 * np.log10(np.sqrt((c ** 2).mean())), np.abs(c).max()), med)
-    np.savez(SAIDA + '/blocos.npz', **F); sf.write(SAIDA + '/musica.wav', np.concatenate(out), SR, subtype='PCM_16'); json.dump({'bpm': BPM, 'antes': .2, 'trechos': mapa}, open(SAIDA + '/musica.json', 'w'))
-    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', SAIDA + '/musica.wav', '-c:a', 'libmp3lame', '-b:a', '160k', SAIDA + '/musica.mp3'], check=True); print(mapa, os.path.getsize(SAIDA + '/musica.mp3'))

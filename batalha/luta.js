@@ -8,7 +8,7 @@ export const CORES = ['vermelho', 'azul', 'verde', 'amarelo'];
 export const FINAL = 3.6; // segundos de comemoração depois da vitória
 export const MODOS = { arena: Sim, demonios: SimDemonios, masmorra: SimMasmorra, guerra: SimGuerra };
 export const criar = (modo, seed) => { const s = new MODOS[modo](seed); return FRASES[modo] && !s.abre ? provocar(s, modo, seed) : s; }; // a guerra já provoca sozinha
-const KEYS = ['flag', 'weapon', 'shield', 'fury', 'block', 'clash', 'superblock', 'hit'];
+const KEYS = ['solta', 'flag', 'weapon', 'shield', 'fury', 'block', 'clash', 'superblock', 'hit'];
 
 function avaliarArena(seed) {
   const s = new Sim(seed), c = Object.fromEntries(KEYS.map((k) => [k, 0])); let lead = -1, trocas = 0, first = 0, clump = 0, n = 0;
@@ -18,7 +18,7 @@ function avaliarArena(seed) {
     if (al.length > 2) { n++; const X = al.map((w) => w.x), Y = al.map((w) => w.y); if (Math.hypot(Math.max(...X) - Math.min(...X), Math.max(...Y) - Math.min(...Y)) < 420) clump++; }
   }
   if (s.over === null) return null; const dur = s.frame / FPS, fim = s.warriors[s.over].hp / RULES.hp, bolo = clump / n;
-  const nota = (dur >= 30 && dur <= 45 ? 4 : 0) + (1 - fim) * 4 + Math.min(trocas, 10) * 0.25 + Math.min(c.flag, 5) * 0.5 + ['weapon', 'shield', 'fury'].filter((k) => c[k]).length + (first > 10 && first < 22 ? 2 : 0) + Math.min(c.clash, 6) * 0.2 + Math.min(c.superblock, 3) * 0.3 - bolo * 6;
+  const nota = (dur >= 30 && dur <= 45 ? 4 : 0) + (1 - fim) * 4 + Math.min(trocas, 10) * 0.25 + Math.min(c.flag, 5) * 0.5 + ['weapon', 'shield', 'fury'].filter((k) => c[k]).length + (first > 10 && first < 22 ? 2 : 0) + Math.min(c.clash, 6) * 0.2 + Math.min(c.superblock, 3) * 0.3 + Math.min(c.solta, 5) * 0.6 - bolo * 6;
   return { seed, nota: +nota.toFixed(2), dur: +dur.toFixed(1), first: +first.toFixed(1), vence: CORES[s.over], fim: +fim.toFixed(2), bolo: +bolo.toFixed(2), trocas, ...c };
 }
 

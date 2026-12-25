@@ -2,7 +2,7 @@
 import { W, H, FPS } from './sim.js';
 import { View } from './draw.js';
 import { roteiro, sortear, criar } from './luta.js';
-import { compor, mixar, carregarTrilha, SR } from './som.js';
+import { compor, mixar, carregarTrilha, MUSICAS, SR } from './som.js';
 
 const $ = (id) => document.getElementById(id), tela = $('tela'), ctx = tela.getContext('2d', { alpha: false });
 const guarda = { ler() { try { return JSON.parse(localStorage.getItem('batalha') || '{}'); } catch { return {}; } }, gravar(d) { try { localStorage.setItem('batalha', JSON.stringify({ ...this.ler(), ...d })); } catch { /* sem memória local, segue sem lembrar */ } } };
@@ -28,9 +28,13 @@ function botoes() {
   const g = $('gravar'); g.disabled = ocupado === 'sorteio'; g.textContent = ocupado === 'video' ? 'Cancelar' : video ? 'Salvar vídeo' : 'Gravar vídeo';
 }
 
+const escolhida = () => document.querySelector('input[name=musica]:checked').value; // '' varia, 'nenhuma' desliga
+let saco = []; // as seis tocam antes de alguma repetir
+function proxima() { const e = escolhida(); if (MUSICAS[e]) return e; if (!saco.length) { saco = Object.keys(MUSICAS); for (let i = 5; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [saco[i], saco[j]] = [saco[j], saco[i]]; } if (saco.at(-1) === luta?.musica) saco.unshift(saco.pop()); } return saco.pop(); }
+function legenda() { $('numero').textContent = `Luta nº ${luta.seed}${escolhida() === 'nenhuma' ? '' : ' · ' + MUSICAS[luta.musica]}`; }
 async function preparaSom() { // só compõe quando precisa
-  if (!som) { const l = luta, t = await carregarTrilha(); if (l === luta) som ??= compor(l, FPS, t); else return preparaSom(); }
-  mix ??= mixar(som, $('musica').checked);
+  if (!som) { const l = luta, m = l.musica, t = await carregarTrilha(m); if (l === luta && m === l.musica) som ??= compor(l, FPS, t); else return preparaSom(); }
+  mix ??= mixar(som, escolhida() !== 'nenhuma');
   if (!buffer) { buffer = new AudioBuffer({ length: mix[0].length, numberOfChannels: 2, sampleRate: SR }); mix.forEach((c, i) => buffer.copyToChannel(c, i)); }
 }
 function calar() { if (fonte) { fonte.onended = null; try { fonte.stop(); } catch { /* já parou */ } fonte = null; } }
@@ -45,13 +49,12 @@ async function tocar() {
 function ciclo() { if (!tocando) return; const n = quadro(); if (n !== sim.frame) irPara(n); mostrarTempo(n); if (n >= luta.total) { pausar(); return; } requestAnimationFrame(ciclo); }
 
 const tipo = () => document.querySelector('input[name=tipo]:checked').value;
-function abrir(seed, modo = 'arena') {
-  pausar(); luta = roteiro(seed, modo); $('t-' + modo).checked = true; sim = null; som = mix = buffer = video = null; base = 0; $('tempo').max = luta.total; irPara(0); mostrarTempo(0); guarda.gravar({ seed, modo });
-  $('numero').textContent = 'Luta nº ' + seed;
+function abrir(seed, modo = 'arena', musica = proxima()) {
+  pausar(); luta = roteiro(seed, modo); luta.musica = musica; $('t-' + modo).checked = true; sim = null; som = mix = buffer = video = null; base = 0; $('tempo').max = luta.total; irPara(0); mostrarTempo(0); guarda.gravar({ seed, modo, toca: musica }); legenda(); carregarTrilha(musica);
 }
 async function nova() {
   if (ocupado) return; pausar(); ocupado = 'sorteio'; botoes(); estado('Sorteando uma luta boa…'); await pausa(30);
-  const v = document.querySelector('input[name=vence]:checked').value, antes = { seed: luta.seed, modo: luta.modo }, modo = tipo();
+  const v = document.querySelector('input[name=vence]:checked').value, antes = { seed: luta.seed, modo: luta.modo, musica: luta.musica }, modo = tipo();
   try { const s = await sortear(v === '' ? null : +v, modo, luta); historico.push(antes); abrir(s, modo); estado('Luta nova pronta. Aperte play.'); } finally { ocupado = false; botoes(); }
 }
 
@@ -104,17 +107,18 @@ async function salvar() {
   }
 }
 
-const cfg = guarda.ler(); $('musica').checked = cfg.musica ?? true; $('fluido').checked = cfg.fluido ?? true;
+const cfg = guarda.ler(); { const m = cfg.escolha ?? (cfg.musica === false ? 'nenhuma' : ''); ($('m-' + m) ?? $('m-')).checked = true; } $('fluido').checked = cfg.fluido ?? true;
 $('play').onclick = $('playzao').onclick = () => (tocando ? pausar() : tocar()); tela.onclick = () => (tocando ? pausar() : tocar());
 $('inicio').onclick = () => { const t = tocando; pausar(); base = 0; irPara(0); mostrarTempo(0); if (t) tocar(); };
 $('tempo').oninput = () => { const t = tocando, n = +$('tempo').value; pausar(); base = n; irPara(n); mostrarTempo(n); if (t) $('tempo').dataset.volta = '1'; };
 $('tempo').onchange = () => { if ($('tempo').dataset.volta) { delete $('tempo').dataset.volta; tocar(); } };
 $('nova').onclick = nova; $('gravar').onclick = gravar;
-$('anterior').onclick = () => { const h = historico.pop(); abrir(h.seed, h.modo); estado('Voltou para a luta anterior.'); botoes(); };
+$('anterior').onclick = () => { const h = historico.pop(); abrir(h.seed, h.modo, h.musica); estado('Voltou para a luta anterior.'); botoes(); };
 for (const e of document.querySelectorAll('input[name=vence], input[name=tipo]')) e.onchange = nova;
-$('musica').onchange = () => { const t = tocando; pausar(); mix = buffer = video = null; guarda.gravar({ musica: $('musica').checked }); botoes(); if (t) tocar(); };
+for (const e of document.querySelectorAll('input[name=musica]')) e.onchange = () => { // a luta é a mesma, só muda a música
+  const t = tocando, m = escolhida(); pausar(); if (MUSICAS[m] && m !== luta.musica) { luta.musica = m; som = null; carregarTrilha(m); } mix = buffer = video = null; guarda.gravar({ escolha: m, toca: luta.musica }); legenda(); botoes(); if (t) tocar(); };
 $('fluido').onchange = () => { video = null; guarda.gravar({ fluido: $('fluido').checked }); botoes(); };
 document.addEventListener('visibilitychange', () => { if (document.hidden) pausar(); });
 await Promise.race([document.fonts.load('40px "Germania One"'), pausa(3000)]);
-const salva = Number.isInteger(cfg.seed) && cfg.seed > 0; abrir(salva ? cfg.seed : 198, salva && $('t-' + cfg.modo) ? cfg.modo : 'arena'); ocupado = false; botoes(); estado('Aperte play para assistir ou grave direto.');
-document.body.classList.add('pronto'); carregarTrilha();
+const salva = Number.isInteger(cfg.seed) && cfg.seed > 0; abrir(salva ? cfg.seed : 140, salva && $('t-' + cfg.modo) ? cfg.modo : 'arena', MUSICAS[cfg.toca] ? cfg.toca : 'sangue'); ocupado = false; botoes(); estado('Aperte play para assistir ou grave direto.');
+document.body.classList.add('pronto');

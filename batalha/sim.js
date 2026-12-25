@@ -1,4 +1,5 @@
 // Simulação da batalha. Só regras: não desenha nada e é 100% determinística (mesma seed = mesma luta).
+import { especial, acumula } from './especial.js';
 import { avisar } from './provoca.js';
 export const W = 1080, H = 1920, FPS = 60;
 export const ARENA = { x: 45, y: 330, w: 990, h: 1170 };
@@ -33,7 +34,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 export class Sim {
   constructor(seed) {
-    this.r = rng(seed);
+    this.r = rng(seed); this.modo = 'arena';
     this.frame = 0; this.t = 0; this.freeze = 0; this.slow = 0;
     this.events = []; this.over = null; this.overFrames = 0; this.waves = [];
     const { x, y, w, h } = ARENA;
@@ -46,7 +47,7 @@ export class Sim {
     this.warriors = [0, 1, 2, 3].map((i) => ({
       kind: 'warrior', team: i, x: px[L[i]], y: py[L[i]], vx: 0, vy: 0, hp: RULES.hp, aim: px[L[i]] > 540 ? Math.PI : 0, face: px[L[i]] > 540 ? -1 : 1,
       state: 'run', st: 0, cd: 0, chargeCd: 0.2 + this.r() * 0.3, target: null, retarget: 0, big: 0, fury: 0, shield: 0,
-      walk: this.r() * 6, hurt: 0, radius: 44, blockDelay: 0, strafe: this.r() < 0.5 ? 1 : -1, alive: true,
+      walk: this.r() * 6, hurt: 0, radius: 44, blockDelay: 0, poder: 0, strafe: this.r() < 0.5 ? 1 : -1, alive: true,
     }));
     this.squires = [0, 1, 2, 3].map((i) => ({
       kind: 'squire', team: i, x: px[L[i]] + (px[L[i]] > 540 ? 80 : -80), y: py[L[i]] + 60, vx: 0, vy: 0, face: px[L[i]] > 540 ? -1 : 1,
@@ -134,6 +135,7 @@ export class Sim {
     w.big = Math.max(0, w.big - dt); w.fury = Math.max(0, w.fury - dt);
     const quick = w.fury > 0 ? 1.55 : 1;
     if (this.over !== null) { w.vx *= 0.9; w.vy *= 0.9; w.state = 'win'; this.move(w, dt); return; }
+    if (especial(this, w, dt, this.alive().filter((o) => o !== w))) { this.paint(w.x, w.y, 62, w.team); return; }
     // troca de rival: larga o duelo e parte para cima do outro
     if (w.troca && w.state !== 'windup' && w.state !== 'swing') { if (w.troca.alive) { w.target = w.troca; w.retarget = 99; w.chargeCd = 0; if (w.state === 'retreat') this.setState(w, 'run'); } w.troca = null; }
     if (w.retarget > 10 && this.alive().length < 4) w.retarget = 0;
@@ -225,7 +227,7 @@ export class Sim {
   resolveHit(w, reach) {
     this.paint(w.x, w.y, reach + 30, w.team, (cx, cy) => angDiff(Math.atan2(cy, cx), w.aim) < 1.0);
     for (const o of this.alive()) {
-      if (o === w || !w.alive) continue;
+      if (o === w || !w.alive || o.state === 'especial') continue; // ninguém interrompe um especial
       const d = gap(w, o), a = Math.atan2(o.y - w.y, o.x - w.x);
       if (d > reach + 25 || angDiff(a, w.aim) > 1.05) continue;
       const mx = w.x + Math.cos(a) * d * 0.6, my = w.y + Math.sin(a) * d * 0.6 - 30;
@@ -233,7 +235,7 @@ export class Sim {
       if (o.shield > 0) { // escudo reforçado: bloqueia de qualquer lado e arremessa quem bateu
         o.shield--; push(w, a + Math.PI, 1050); this.setState(w, 'stun'); w.stunFor = 0.5;
         this.setState(o, 'block'); o.blockFor = 0.15; o.cd = 0; o.target = w;
-        this.emit('superblock', { x: mx, y: my, team: o.team }); this.freeze = 4; continue;
+        acumula(this, o, 'defende'); this.emit('superblock', { x: mx, y: my, team: o.team }); this.freeze = 4; continue;
       }
       const facing = angDiff(o.aim, a + Math.PI) < 1.3;
       if (facing && (o.state === 'swing' || (o.state === 'windup' && o.st > 0.12)) && o.target === w) {
@@ -244,7 +246,7 @@ export class Sim {
       if (facing && o.state === 'block') {
         push(w, a + Math.PI, 420); push(o, a, 330);
         this.setState(w, 'recover'); w.recoverFor = 0.5; o.cd = 0; o.target = w; this.setState(o, 'run');
-        this.emit('block', { x: mx, y: my, team: o.team }); this.freeze = 3; continue;
+        acumula(this, o, 'defende'); this.emit('block', { x: mx, y: my, team: o.team }); this.freeze = 3; continue;
       }
       const crit = this.r() < RULES.critChance || (w.charged && this.r() < 0.25);
       let dmg = this.rand(...RULES.damage) * (crit ? RULES.critMult : 1) * (w.big > 0 ? RULES.bigDamage : 1);
@@ -254,7 +256,7 @@ export class Sim {
       this.setState(o, 'stun'); o.stunFor = crit ? 0.36 : 0.24; o.blockDelay = 0;
       if (this.r() < 0.6) { o.target = w; o.retarget = 2; }
       this.emit('hit', { x: mx, y: my, tx: o.x, ty: o.y, team: w.team, victim: o.team, dmg, crit, a });
-      this.freeze = crit ? 6 : 3;
+      this.freeze = crit ? 6 : 3; acumula(this, w, 'bate'); acumula(this, o, 'apanha');
       if (o.hp <= 0) this.kill(o, w);
     }
     for (const s of this.squires) {
@@ -262,6 +264,15 @@ export class Sim {
       const a = Math.atan2(s.y - w.y, s.x - w.x);
       if (dist(w, s) < reach && angDiff(a, w.aim) < 0.95) this.knock(s, a, 1.8, 800);
     }
+  }
+
+  solta(w, E, alvos) { // o especial acerta todos em volta de uma vez
+    for (const o of alvos) {
+      if (o.state === 'especial' || !o.alive || this.over !== null) continue;
+      const a = Math.atan2(o.y - w.y, o.x - w.x), dmg = Math.round(this.rand(...E.dano) * (1 + Math.max(0, this.t - RULES.suddenDeath) * 0.05)); o.hp -= dmg; o.hurt = 1; o.vx += Math.cos(a) * E.empurra; o.vy += Math.sin(a) * E.empurra;
+      this.setState(o, 'stun'); o.stunFor = E.tonto; o.blockDelay = 0; acumula(this, o, 'apanha'); this.emit('hit', { x: o.x, y: o.y - 40, tx: o.x, ty: o.y, team: w.team, victim: o.team, dmg, crit: true, a }); if (o.hp <= 0) this.kill(o, w);
+    }
+    for (const s of this.squires) if (s.team !== w.team && s.alive && !(s.down > 0) && dist(w, s) < E.raio) this.knock(s, Math.atan2(s.y - w.y, s.x - w.x), 1.6, 900);
   }
 
   kill(o, w) {

@@ -1,5 +1,5 @@
 // Confere que uma luta nova não repete a abertura da anterior e que os rivais trocam durante a luta: node abertura.test.mjs
-import assert from 'node:assert/strict'; import { criar, aberturaNova, sortear, roteiro } from './luta.js'; import { MELHORIAS } from './masmorra.js'; import { CLASSES, FORMACOES } from './guerra.js'; import { ARENA } from './sim.js'; import { planejar } from './som.js';
+import assert from 'node:assert/strict'; import { criar, aberturaNova, sortear, roteiro } from './luta.js'; import { MELHORIAS } from './masmorra.js'; import { CLASSES, FORMACOES } from './guerra.js'; import { ARENA } from './sim.js'; import { planejar } from './som.js'; import fs from 'node:fs';
 const n = 4000, par = Array.from({ length: 4 }, () => [0, 0, 0, 0]), perto = (v, p, m) => assert.ok(Math.abs(v / n - p) < 0.03, m), duplas = {};
 for (let i = 1; i <= n; i++) {
   const s = criar('arena', i); s.rival.forEach((r, t) => { par[t][r]++; assert.equal(s.rival[r], t, 'rivais em dupla'); assert.equal(s.warriors[t].target.team, r); });
@@ -21,18 +21,21 @@ for (let i = 1; i <= 60; i++) { // antes da guerra: herói, grito, herói, grito
   const s = criar('guerra', i), L = []; let y = s.soldados[0].y; assert.ok(s.falas.length === 2 && s.falas.every((f) => f && !f.includes('{') && f.length <= 25), s.falas.join()); while (!s.marchou) { assert.equal(s.soldados[0].y, y); s.step(); L.push(...s.events); }
   assert.deepEqual(L.map((e) => e.type + (e.lado ?? '')), ['heroi0', 'grito0', 'heroi1', 'grito1', 'marchar']); assert.ok(L.at(-1).frame / 60 < 5.2);
 }
-for (const [modo, n] of [['arena', 4], ['masmorra', 2]]) for (let i = 1; i <= 60; i++) { // nos outros modos: todos falam, gritam juntos, e ninguém se mexe antes disso
+for (const [modo, n] of [['arena', 4], ['demonios', 4], ['masmorra', 2]]) for (let i = 1; i <= 60; i++) { // nos outros modos: todos falam, gritam juntos, e ninguém se mexe antes disso
   const s = criar(modo, i), L = [], pos = () => JSON.stringify(s.warriors.map((w) => [w.x, w.y, w.hp])), P = pos(); assert.equal(s.falas.length, n); assert.equal(new Set(s.falantes).size, n); assert.ok(s.falas.every((f) => f && !f.includes('{') && f.length <= 25), s.falas.join());
-  for (let k = 0; k < s.abre.dura * 60; k++) { s.step(); L.push(...s.events); assert.equal(pos(), P); } assert.deepEqual(L.map((e) => e.type), [...Array(n).fill('heroi'), 'grito']); s.step(); assert.ok(s.t > 0); assert.ok(s.abre.dura < 4);
+  for (let k = 0; k < s.abre.dura * 60; k++) { s.step(); L.push(...s.events); assert.equal(pos(), P); } assert.deepEqual(L.map((e) => e.type), [...Array(n).fill('heroi'), 'grito', ...(modo === 'demonios' ? ['roar'] : [])]); s.step(); assert.ok(s.t > 0); assert.ok(s.abre.dura < 4);
 }
 { const a = roteiro(5, 'arena'); for (let i = 1; i < 200; i++) if (aberturaNova(i, 'arena', a)) assert.notEqual(criar('arena', i).fala, a.fala); }
 { const g = roteiro(5, 'guerra'); for (let i = 1; i < 40; i++) if (aberturaNova(i, 'guerra', g)) { const s = criar('guerra', i); assert.notEqual(s.formacao, g.formacao); assert.ok(!s.dupla.every((t) => g.dupla.includes(t))); } }
-for (const modo of ['arena', 'demonios', 'masmorra', 'guerra']) for (let i = 1; i <= 12; i++) { // a música termina exatamente na vitória, quase sem mudar de velocidade
-  const p = planejar(roteiro(i, modo), 60); assert.ok(p.vel >= 0.965 && p.vel <= 1.035, 'velocidade ' + p.vel); assert.ok(p.entra >= 0.3 && p.entra < 9, 'entrada ' + p.entra); assert.ok(Math.abs(p.entra + (p.trechos.length * 4 + p.resto) * p.compasso - p.win) < 1e-6); assert.equal(p.trechos.at(-1), 'X');
-}
+for (const modo of ['arena', 'demonios', 'masmorra', 'guerra']) for (let i = 1; i <= 12; i++) { const R = roteiro(i, modo); for (const m of ['sangue', 'cavalgada', 'requiem', 'esperanca', 'norte', 'areias']) { // cada música termina exatamente na vitória, quase sem mudar de velocidade
+  const T = JSON.parse(fs.readFileSync(new URL(`musica/${m}.json`, import.meta.url))), p = planejar(R, 60, T.bpm); assert.ok(p.trechos.every((q) => T.trechos[q])); assert.ok(p.vel >= 0.95 && p.vel <= 1.05, 'velocidade ' + p.vel); assert.ok(p.entra >= 0.3 && p.entra < 9, 'entrada ' + p.entra); assert.ok(Math.abs(p.entra + (p.trechos.length * 4 + p.resto) * p.compasso - p.win) < 1e-6); assert.equal(p.trechos.at(-1), 'X');
+} }
 for (const modo of ['demonios', 'masmorra']) for (let i = 1; i <= 60; i++) { // a contagem na tela é verdadeira: desce de um em um e a luta só acaba no último
   const s = criar(modo, i); let n = s.total, menor = n; const avisos = []; assert.ok(n > 70); while (s.over === null) { s.step(); const mortos = s.events.filter((e) => e.type === 'dkill').length; assert.equal(s.restam, n - mortos); n = s.restam; for (const e of s.events) if (e.type === 'faltam') { assert.equal(e.n, n); avisos.push(n); } assert.ok(s.nascidos <= s.total); }
   if (s.over < 4) { assert.equal(s.restam, 0, 'acabou no último'); assert.equal(s.demons.length, 0); assert.ok(avisos.length >= 3, avisos.join()); }
+}
+for (const modo of ['arena', 'demonios', 'masmorra']) for (let i = 1; i <= 40; i++) { // especial: só com a barra cheia, um de cada vez, e o golpe sempre sai
+  const s = criar(modo, i), P = [false, false, false, false]; let solto = 0, armado = 0; while (s.over === null) { s.step(); for (const e of s.events) { if (e.type === 'cheio') P[e.team] = true; if (e.type === 'especial') { assert.ok(P[e.team], 'só com a barra cheia'); P[e.team] = false; armado++; assert.ok(s.warriors.filter((w) => w.alive && w.state === 'especial').length === 1); } if (e.type === 'solta') solto++; } } assert.equal(armado - solto, 0); assert.ok(solto >= 1, modo + ' ' + i);
 }
 const x = roteiro(5, 'masmorra'), y = roteiro(5, 'masmorra'); assert.deepEqual(x, y, 'mesmo número, mesma luta');
 console.log('aberturas ok; lutas em que cada cor enfrentou as três:', variados + '/200');

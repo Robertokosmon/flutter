@@ -1,5 +1,6 @@
 // Modo "Contra demônios": os guerreiros defendem o rodapé enquanto os demônios descem.
 // A horda tem tamanho certo. Quando cai o último demônio, ganha quem matou mais entre os vivos (empate: quem tem mais vida).
+import { especial, acumula } from './especial.js';
 import { Sim, RULES, FPS, ARENA, COLS, ROWS } from './sim.js';
 
 export const INFERNO = 4; // "cor" dos demônios no chão
@@ -89,6 +90,7 @@ export class SimDemonios extends Sim {
     w.st += dt; w.cd -= dt; w.chargeCd -= dt; w.retarget -= dt; w.hurt = Math.max(0, w.hurt - dt * 5);
     w.big = Math.max(0, w.big - dt); w.fury = Math.max(0, w.fury - dt);
     if (this.over !== null) { w.vx *= 0.88; w.vy *= 0.88; w.state = w.team === this.over ? 'win' : 'run'; this.move(w, dt); return; }
+    if (especial(this, w, dt, this.demons.filter((d) => d.hp > 0 && !(d.surge > 0)))) { this.paint(w.x, w.y, 62, w.team); return; }
     const quick = (w.fury > 0 ? 1.55 : 1) * (w.rapidez ?? 1), reach = w.big > 0 ? RULES.bigReach : RULES.reach;
     if (w.state === 'run' && (w.retarget <= 0 || !w.target || w.target.hp <= 0)) {
       let bs = 1e9; w.target = null; w.retarget = this.rand(0.3, 0.7);
@@ -128,10 +130,13 @@ export class SimDemonios extends Sim {
     this.paint(w.x, w.y, reach + 20, w.team, (cx, cy) => angDiff(Math.atan2(cy, cx), w.aim) < 1);
     for (const d of this.demons) {
       const a = Math.atan2(d.y - w.y, d.x - w.x); if (d.hp <= 0 || d.surge > 0 || gap(w, d) > reach + 15 + d.radius * 0.7 || angDiff(a, w.aim) > 1.1) continue;
-      const crit = this.r() < 0.12 + (w.critico ?? 0) || (w.charged && this.r() < 0.3); this.aoAcertar(w, d);
+      const crit = this.r() < 0.12 + (w.critico ?? 0) || (w.charged && this.r() < 0.3); this.aoAcertar(w, d); acumula(this, w, 'bate');
       const f = (crit ? 760 : 460) / (d.s * d.s); d.vx += Math.cos(a) * f; d.vy += Math.sin(a) * f; if (!TIPOS[d.tipo].pesado && d.state !== 'windup') { d.state = 'stun'; d.st = 0; } // quem já armou a garra não é interrompido
       this.ferir(w, d, this.rand(...CAOS.dano) * (crit ? 1.7 : 1) * (w.big > 0 ? 1.7 : 1) * (w.forca ?? 1), a, crit);
     }
+  }
+  solta(w, E, alvos) {
+    for (const d of alvos) { const a = Math.atan2(d.y - w.y, d.x - w.x), f = E.empurra / (d.s * d.s); d.vx += Math.cos(a) * f; d.vy += Math.sin(a) * f; if (!TIPOS[d.tipo].pesado) { d.state = 'stun'; d.st = 0; } this.ferir(w, d, this.rand(...E.dano), a, true); }
   }
   ferir(w, d, dano, a, crit = false) {
     if (d.hp <= 0 || d.surge > 0) return; d.hp -= dano; d.hurt = 1;
@@ -179,10 +184,11 @@ export class SimDemonios extends Sim {
   }
 
   garra(d, w) {
+    if (w.state === 'especial') return; // ninguém interrompe um especial
     const a = d.aim, mx = (d.x + w.x) / 2, my = (d.y + w.y) / 2 - 45, volta = (f) => { d.vx -= Math.cos(a) * f; d.vy -= Math.sin(a) * f; d.state = 'stun'; d.st = 0; };
-    if (w.shield > 0) { w.shield--; volta(900 / d.s); this.emit('superblock', { x: mx, y: my, team: w.team }); return; }
-    if (['run', 'recover'].includes(w.state) && this.r() < CAOS.bloqueio) { w.aim = a + Math.PI; this.setState(w, 'block'); volta(420 / d.s); this.emit('block', { x: mx, y: my, team: w.team }); return; }
-    this.levar(w, d, a);
+    if (w.shield > 0) { w.shield--; volta(900 / d.s); acumula(this, w, 'defende'); this.emit('superblock', { x: mx, y: my, team: w.team }); return; }
+    if (['run', 'recover'].includes(w.state) && this.r() < CAOS.bloqueio) { w.aim = a + Math.PI; this.setState(w, 'block'); volta(420 / d.s); acumula(this, w, 'defende'); this.emit('block', { x: mx, y: my, team: w.team }); return; }
+    this.levar(w, d, a); acumula(this, w, 'apanha');
   }
   levar(w, d, a) { // o golpe entrou
     const { dano, forte = false } = TIPOS[d.tipo], dmg = Math.round(this.rand(...dano)); w.hp -= dmg; w.hurt = 1; const f = forte ? 700 : 170; w.vx += Math.cos(a) * f; w.vy += Math.sin(a) * f;
