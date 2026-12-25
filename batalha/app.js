@@ -93,7 +93,7 @@ async function gravar() {
     if (!(await M.canEncodeAudio('aac', { numberOfChannels: 2, sampleRate: SR, bitrate: 160e3 })) && !window.MediabunnyAacEncoder) { await script('libs/mediabunny-aac-encoder.js'); window.MediabunnyAacEncoder.registerAacEncoder(); }
     if (!(await M.canEncodeVideo('avc', { width: W, height: H, bitrate: 8e6 }))) throw Object.assign(new Error('h264'), { amigavel: 'Este navegador não gera MP4 em alta resolução. Tente no Chrome atualizado ou em outro aparelho.' });
     if (!(await preparaSom())) throw new Error('som');
-    const fps = $('fluido').checked ? 60 : 30, passo = FPS / fps, n = Math.floor(luta.total / passo), cv = new OffscreenCanvas(W, H), g = cv.getContext('2d', { alpha: false }), f = new Filme(luta, g), taxa = Math.min(fps === 60 ? 8e6 : 6e6, (TETO * 8) / (luta.total / FPS) - 160e3), pedacos = luta.n ? new Pedacos() : null;
+    const fps = $('fluido').checked ? 60 : 30, passo = FPS / fps, n = Math.floor(luta.total / passo), cv = new OffscreenCanvas(W, H), g = cv.getContext('2d', { alpha: false }), f = new Filme(luta, g), taxa = Math.floor(Math.min(fps === 60 ? 8e6 : 6e6, (TETO * 8) / (luta.total / FPS) - 160e3)), pedacos = luta.n ? new Pedacos() : null;
     saida = new M.Output(pedacos ? { format: new M.Mp4OutputFormat({ fastStart: false }), target: new M.StreamTarget(pedacos.fluxo(), { chunked: true, chunkSize: 8 << 20 }) } : { format: new M.Mp4OutputFormat({ fastStart: 'in-memory' }), target: new M.BufferTarget() });
     const faixaV = new M.CanvasSource(cv, { codec: 'avc', bitrate: taxa, keyFrameInterval: 2 }), faixaA = new M.AudioBufferSource({ codec: 'aac', bitrate: 160e3 });
     saida.addVideoTrack(faixaV, { frameRate: fps }); saida.addAudioTrack(faixaA); await saida.start();
