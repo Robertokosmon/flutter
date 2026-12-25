@@ -35,22 +35,26 @@ export class Sim {
     this.frame = 0; this.t = 0; this.freeze = 0; this.slow = 0;
     this.events = []; this.over = null; this.overFrames = 0; this.waves = [];
     const { x, y, w, h } = ARENA;
+    // cada luta começa com as cores em cantos sorteados e com outro par de rivais
+    const L = (this.lugar = [0, 1, 2, 3]); for (let i = 3; i > 0; i--) { const j = Math.floor(this.r() * (i + 1)); [L[i], L[j]] = [L[j], L[i]]; }
+    const vizinho = this.r() < 0.5 ? 1 : 2; this.rival = L.map((c) => L.indexOf(c ^ vizinho)); // 1: ao lado, 2: acima ou abaixo
     const px = [x + 150, x + w - 150, x + 150, x + w - 150], py = [y + 190, y + 190, y + h - 130, y + h - 130];
     this.warriors = [0, 1, 2, 3].map((i) => ({
-      kind: 'warrior', team: i, x: px[i], y: py[i], vx: 0, vy: 0, hp: RULES.hp, aim: i % 2 ? Math.PI : 0, face: i % 2 ? -1 : 1,
+      kind: 'warrior', team: i, x: px[L[i]], y: py[L[i]], vx: 0, vy: 0, hp: RULES.hp, aim: L[i] % 2 ? Math.PI : 0, face: L[i] % 2 ? -1 : 1,
       state: 'run', st: 0, cd: 0, chargeCd: 0.2 + this.r() * 0.3, target: null, retarget: 0, big: 0, fury: 0, shield: 0,
       walk: this.r() * 6, hurt: 0, radius: 44, blockDelay: 0, strafe: this.r() < 0.5 ? 1 : -1, alive: true,
     }));
     this.squires = [0, 1, 2, 3].map((i) => ({
-      kind: 'squire', team: i, x: px[i] + (i % 2 ? 80 : -80), y: py[i] + 60, vx: 0, vy: 0, face: i % 2 ? -1 : 1,
+      kind: 'squire', team: i, x: px[L[i]] + (L[i] % 2 ? 80 : -80), y: py[L[i]] + 60, vx: 0, vy: 0, face: L[i] % 2 ? -1 : 1,
       down: 0, safe: 0, carry: null, walk: 0, radius: 26, alive: true, fade: 1,
     }));
+    this.warriors.forEach((w, i) => { w.target = this.warriors[this.rival[i]]; w.retarget = this.rand(2, 3.5); });
     this.flag = null; this.item = null;
     this.flagT = RULES.firstFlag; this.itemT = RULES.firstItem;
     this.bag = [];
     this.cells = new Int8Array(COLS * ROWS);
     for (let c = 0; c < COLS; c++) for (let r = 0; r < ROWS; r++)
-      this.cells[r * COLS + c] = (c < COLS / 2 ? 0 : 1) + (r < ROWS / 2 ? 0 : 2);
+      this.cells[r * COLS + c] = L.indexOf((c < COLS / 2 ? 0 : 1) + (r < ROWS / 2 ? 0 : 2));
   }
   rand(a, b) { return a + (b - a) * this.r(); }
   emit(type, d = {}) { this.events.push({ type, frame: this.frame, ...d }); }

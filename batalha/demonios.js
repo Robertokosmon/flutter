@@ -9,11 +9,12 @@ export const CAOS = {
   dano: [105, 165], windup: 0.15, recover: 0.13, cooldown: [0.02, 0.22], bloqueio: 0.26,
   itemEspera: 4.5, itemDura: 8, cura: 260,
 };
-export const TIPOS = {
-  diabrete: { hp: 128, vel: 330, dano: [57, 91], s: 0.74, windup: 0.22 },
-  demonio: { hp: 327, vel: 225, dano: [103, 160], s: 1, windup: 0.32 },
-  bruto: { hp: 1360, vel: 135, dano: [276, 390], s: 1.65, windup: 0.5 },
+export const TIPOS = { // cada demônio tem uma especialidade
+  espectro: { hp: 130, vel: 430, dano: [55, 88], s: 0.74, windup: 0.2, espera: [0.35, 0.8] }, // o mais rápido
+  gargula: { hp: 312, vel: 215, dano: [190, 285], s: 0.92, windup: 0.42, espera: [0.7, 1.4], forte: true }, // bate mais forte e atordoa
+  fera: { hp: 1200, vel: 140, dano: [88, 138], s: 1.4, windup: 0.45, espera: [0.5, 1], pesado: true }, // tem mais vida e não recua
 };
+export const FERAS = [9, 17, 24, 30, 35, 40]; // segundos em que uma fera entra
 const gap = (a, b) => Math.hypot(a.x - b.x, (a.y - b.y) * 0.7);
 const angDiff = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -22,18 +23,19 @@ export class SimDemonios extends Sim {
   constructor(seed) {
     super(seed);
     const { x, y, w, h } = ARENA;
-    this.modo = 'demonios'; this.squires = []; this.demons = []; this.kills = [0, 0, 0, 0]; this.spawnT = 0.5; this.itemT = 5; this.brutos = 0; this.tick = 6;
-    const lugar = [0, 1, 2, 3]; for (let i = 3; i > 0; i--) { const j = Math.floor(this.r() * (i + 1)); [lugar[i], lugar[j]] = [lugar[j], lugar[i]]; } // o meio dá vantagem, então o lugar é sorteado
-    this.warriors.forEach((o, i) => { o.x = o.casa = x + (w * (lugar[i] + 0.5)) / 4; o.y = y + h - 70; o.aim = -Math.PI / 2; o.face = lugar[i] < 2 ? 1 : -1; });
+    this.modo = 'demonios'; this.squires = []; this.demons = []; this.kills = [0, 0, 0, 0]; this.spawnT = 0.5; this.itemT = 5; this.feras = 0; this.tick = 6;
+    const lugar = this.lugar; // sorteado a cada luta, porque o meio dá vantagem
+    this.rival = null; this.warriors.forEach((o, i) => { o.target = null; o.retarget = 0; o.x = o.casa = x + (w * (lugar[i] + 0.5)) / 4; o.y = y + h - 70; o.aim = -Math.PI / 2; o.face = lugar[i] < 2 ? 1 : -1; });
     for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) this.cells[r * COLS + c] = r < ROWS * 0.7 ? INFERNO : lugar.indexOf(Math.min(3, Math.floor((c / COLS) * 4)));
-    for (let i = 0; i < 5; i++) this.nasce(i % 2 ? 'diabrete' : 'demonio', x + (w * (i + 0.5)) / 5, y + h * this.rand(0.2, 0.46));
+    const abre = ['espectro', 'gargula', 'espectro', 'gargula', this.r() < 0.5 ? 'espectro' : 'gargula']; for (let i = 4; i > 0; i--) { const j = Math.floor(this.r() * (i + 1)); [abre[i], abre[j]] = [abre[j], abre[i]]; }
+    abre.forEach((t, i) => this.nasce(t, x + (w * (i + 0.5)) / 5, y + h * this.rand(0.2, 0.46)));
   }
   get resta() { return Math.max(0, CAOS.tempo - this.t); }
 
   nasce(tipo, px, py) {
     const T = TIPOS[tipo], { x, y, w } = ARENA;
     this.demons.push({ kind: 'demon', tipo, s: T.s, hp: T.hp, max: T.hp, x: px ?? x + w * this.rand(0.08, 0.92), y: py ?? y - 10, vx: 0, vy: 0, state: 'walk', st: 0, cd: 0.2, target: null, retarget: 0, walk: this.r() * 6, hurt: 0, braco: 1, aim: Math.PI / 2, radius: 34 * T.s });
-    if (tipo === 'bruto') this.emit('roar', { x: px ?? 540, y: y + 40 });
+    if (tipo === 'fera') this.emit('roar', { x: px ?? 540, y: y + 40 });
   }
 
   step() {
@@ -56,9 +58,9 @@ export class SimDemonios extends Sim {
     const p = this.t / CAOS.tempo; this.spawnT -= dt;
     if (this.spawnT <= 0 && this.demons.length < lerp(...CAOS.maximo, p) && this.resta > 1) {
       this.spawnT = lerp(...CAOS.intervalo, p) * this.rand(0.7, 1.3);
-      const u = this.r(); this.nasce(u < 0.36 ? 'diabrete' : 'demonio');
+      this.nasce(this.r() < 0.52 ? 'espectro' : 'gargula');
     }
-    if (this.brutos < 3 && this.t > [13, 25, 35][this.brutos]) { this.brutos++; this.nasce('bruto', ARENA.x + ARENA.w * this.rand(0.25, 0.75), null); }
+    if (this.t > FERAS[this.feras]) { this.feras++; this.nasce('fera', ARENA.x + ARENA.w * this.rand(0.25, 0.75), null); }
     if (this.resta <= this.tick - 1 && this.tick > 1) { this.tick--; this.emit('tick', { n: this.tick }); }
     if (this.resta <= 0 || !this.alive().length) this.fim();
   }
@@ -115,9 +117,9 @@ export class SimDemonios extends Sim {
     for (const d of this.demons) {
       const a = Math.atan2(d.y - w.y, d.x - w.x); if (d.hp <= 0 || gap(w, d) > reach + 15 + d.radius * 0.7 || angDiff(a, w.aim) > 1.1) continue;
       const crit = this.r() < 0.12 || (w.charged && this.r() < 0.3); d.hp -= this.rand(...CAOS.dano) * (crit ? 1.7 : 1) * (w.big > 0 ? 1.7 : 1); d.hurt = 1;
-      const f = (crit ? 760 : 460) / (d.s * d.s); d.vx += Math.cos(a) * f; d.vy += Math.sin(a) * f; if (d.tipo !== 'bruto' && d.state !== 'windup') { d.state = 'stun'; d.st = 0; } // quem já armou a garra não é interrompido
+      const f = (crit ? 760 : 460) / (d.s * d.s); d.vx += Math.cos(a) * f; d.vy += Math.sin(a) * f; if (!TIPOS[d.tipo].pesado && d.state !== 'windup') { d.state = 'stun'; d.st = 0; } // quem já armou a garra não é interrompido
       if (d.hp > 0) { this.emit('dhit', { x: d.x, y: d.y - 45 * d.s, team: w.team, a, crit }); if (crit) this.freeze = Math.max(this.freeze, 2); continue; }
-      this.kills[w.team]++; this.freeze = Math.max(this.freeze, d.tipo === 'bruto' ? 7 : 2);
+      this.kills[w.team]++; this.freeze = Math.max(this.freeze, d.tipo === 'fera' ? 6 : 2);
       this.emit('dkill', { x: d.x, y: d.y, team: w.team, tipo: d.tipo, s: d.s, a, total: this.kills[w.team] }); this.paint(d.x, d.y, 75 * d.s, w.team);
       if (!this.item && this.itemT <= 0) {
         if (!this.bag.length) { this.bag = ['heart', 'weapon', 'shield', 'fury']; for (let i = 3; i > 0; i--) { const j = Math.floor(this.r() * (i + 1)); [this.bag[i], this.bag[j]] = [this.bag[j], this.bag[i]]; } }
@@ -151,7 +153,7 @@ export class SimDemonios extends Sim {
           else { const dx = w.x - d.x, dy = Math.max(w.y - d.y, g > 380 ? 420 : -1e9), k = Math.hypot(dx, dy) || 1; ax = dx / k; ay = dy / k; }
           break;
         case 'windup': if (d.st > T.windup) { d.state = 'claw'; d.st = 0; d.vx += Math.cos(d.aim) * 260; d.vy += Math.sin(d.aim) * 260; if (g < alc * 1.25) this.garra(d, w); } break;
-        case 'claw': if (d.st > 0.2) { d.state = 'walk'; d.st = 0; d.cd = this.rand(0.5, 1.1); } break;
+        case 'claw': if (d.st > 0.2) { d.state = 'walk'; d.st = 0; d.cd = this.rand(...T.espera); } break;
         case 'stun': if (d.st > 0.26) { d.state = 'walk'; d.st = 0; } break;
       }
     }
@@ -163,14 +165,14 @@ export class SimDemonios extends Sim {
     const a = d.aim, mx = (d.x + w.x) / 2, my = (d.y + w.y) / 2 - 45, volta = (f) => { d.vx -= Math.cos(a) * f; d.vy -= Math.sin(a) * f; d.state = 'stun'; d.st = 0; };
     if (w.shield > 0) { w.shield--; volta(900 / d.s); this.emit('superblock', { x: mx, y: my, team: w.team }); return; }
     if (['run', 'recover'].includes(w.state) && this.r() < CAOS.bloqueio) { w.aim = a + Math.PI; this.setState(w, 'block'); volta(420 / d.s); this.emit('block', { x: mx, y: my, team: w.team }); return; }
-    const dmg = Math.round(this.rand(...TIPOS[d.tipo].dano)); w.hp -= dmg; w.hurt = 1; const f = d.tipo === 'bruto' ? 800 : 170; w.vx += Math.cos(a) * f; w.vy += Math.sin(a) * f;
-    if (d.tipo === 'bruto') { this.setState(w, 'stun'); w.stunFor = 0.3; this.freeze = 3; }
-    this.emit('claw', { x: w.x, y: w.y - 55, tx: w.x, ty: w.y, a, victim: w.team, dmg, forte: d.tipo === 'bruto' });
+    const { dano, forte = false } = TIPOS[d.tipo], dmg = Math.round(this.rand(...dano)); w.hp -= dmg; w.hurt = 1; const f = forte ? 700 : 170; w.vx += Math.cos(a) * f; w.vy += Math.sin(a) * f;
+    if (forte) { this.setState(w, 'stun'); w.stunFor = 0.28; this.freeze = 2; }
+    this.emit('claw', { x: w.x, y: w.y - 55, tx: w.x, ty: w.y, a, victim: w.team, dmg, forte });
     if (w.hp <= 0) { w.hp = 0; w.alive = false; w.state = 'dead'; this.waves.push({ x: w.x, y: w.y, r: 0, from: w.team, to: INFERNO }); this.emit('death', { x: w.x, y: w.y, team: w.team, by: INFERNO }); this.freeze = 9; this.slow = 35; }
   }
 
   afasta() { // demônios não se empilham nem atravessam guerreiros
     const D = this.demons, sep = (a, b, min, ka) => { const d = gap(a, b) || 1; if (d >= min) return; const k = (min - d) / d, dx = (b.x - a.x) * k, dy = (b.y - a.y) * k; a.x -= dx * ka; a.y -= dy * ka; b.x += dx * (1 - ka); b.y += dy * (1 - ka); this.move(a, 0); this.move(b, 0); };
-    for (let i = 0; i < D.length; i++) { for (let j = i + 1; j < D.length; j++) sep(D[i], D[j], 52 * (D[i].s + D[j].s) * 0.9, 0.5); for (const w of this.alive()) sep(w, D[i], 50 + 34 * D[i].s, 0.15); }
+    for (let i = 0; i < D.length; i++) { for (let j = i + 1; j < D.length; j++) sep(D[i], D[j], 52 * (D[i].s + D[j].s) * 1.05, 0.5); for (const w of this.alive()) sep(w, D[i], 50 + 34 * D[i].s, 0.15); }
   }
 }

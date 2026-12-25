@@ -35,14 +35,21 @@ export const avaliar = (seed, modo) => (modo === 'demonios' ? avaliarDemonios(se
 export function roteiro(seed, modo = 'arena') {
   const s = criar(modo, seed), eventos = [];
   while (s.over === null || s.overFrames < FINAL * FPS) { s.step(); eventos.push(...s.events); if (s.frame > FPS * 150) break; }
-  return { seed, modo, total: s.frame, vencedor: s.over, eventos };
+  return { seed, modo, lugar: s.lugar, rival: s.rival, total: s.frame, vencedor: s.over, eventos };
 }
 
-// Sorteia lutas por ~1 segundo e devolve a melhor. vencedor: 0 a 3, ou null para surpresa.
-export async function sortear(vencedor = null, modo = 'arena', ms = 1000) {
+// Uma abertura é nova quando nenhuma cor repete o lugar e, na arena, ninguém repete o primeiro rival.
+export function aberturaNova(seed, modo, antes) {
+  if (!antes) return true; const s = criar(modo, seed);
+  return s.lugar.every((l, i) => l !== antes.lugar[i]) && (modo !== 'arena' || antes.modo !== 'arena' || s.rival.every((r, i) => r !== antes.rival[i]));
+}
+
+// Sorteia lutas por ~1 segundo e devolve a melhor. vencedor: 0 a 3, ou null para surpresa. antes: roteiro da luta anterior.
+export async function sortear(vencedor = null, modo = 'arena', antes = null, ms = 1000) {
   const t0 = performance.now(); let best = null, n = 0;
   while (n < 5000 && (!best || performance.now() - t0 < ms)) {
-    const l = avaliar(1 + Math.floor(Math.random() * 1e9), modo); n++;
+    const seed = 1 + Math.floor(Math.random() * 1e9); if (!aberturaNova(seed, modo, antes)) continue;
+    const l = avaliar(seed, modo); n++;
     if (l && l.valida !== false && (vencedor === null || l.vence === CORES[vencedor]) && (!best || l.nota > best.nota)) best = l;
     if (n % 3 === 0) await new Promise((r) => setTimeout(r));
   }

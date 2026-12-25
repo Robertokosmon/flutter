@@ -1,5 +1,7 @@
 // Visual: lê o estado da simulação e desenha. Os bonecos são provisórios (body/weapon/shield viram PNG depois).
 import { W, H, FPS, ARENA, CELL, COLS, ROWS, RULES, rng } from './sim.js';
+import { TIPOS } from './demonios.js';
+import { Arte } from './monstros.js';
 export const TEAMS = [
   { name: 'Vermelho', c: '#ff4354', l: '#ffb3b0', d: '#8e1626', floor: [74, 16, 28] },
   { name: 'Azul', c: '#3d8bff', l: '#b5d6ff', d: '#173f94', floor: [14, 40, 88] },
@@ -53,7 +55,7 @@ export class View {
           this.shake = Math.max(this.shake, big ? 13 : 7); break; }
         case 'dhit': this.burst(e.x, e.y, e.crit ? 14 : 8, '#8d86a0', 480, { a: e.a, s: 8, t: 0.45 }); this.burst(e.x, e.y, 5, T.l, 560, { a: e.a, s: 5, t: 0.3 }); this.shake = Math.max(this.shake, e.crit ? 7 : 3); break;
         case 'dkill': {
-          const big = e.tipo === 'bruto';
+          const big = e.tipo === 'fera';
           this.burst(e.x, e.y - 40 * e.s, big ? 46 : 16, T.c, 620, { s: 9, t: 0.7 }); this.burst(e.x, e.y - 40 * e.s, big ? 24 : 8, '#4a4654', 230, { s: 26, t: 0.8, g: -120, kind: 'dust' }); this.burst(e.x, e.y - 60 * e.s, 4, '#ff2020', 420, { s: 7, t: 0.6 });
           this.rings.push({ x: e.x, y: e.y - 30, r: 12, v: big ? 900 : 420, a: 1, c: T.c, w: big ? 18 : 9 }); this.text('+1', e.x, e.y - 90 * e.s, T.c, big ? 110 : 74, { life: 0.8 });
           this.shake = Math.max(this.shake, big ? 24 : 6); this.pop[e.team] = 1; break; }
@@ -236,29 +238,26 @@ export class View {
     for (let i = 0; i < n; i++) { const t = i / n; g.globalAlpha = a * t * t * 0.75; g.fillStyle = i > n - 3 ? T.l : T.c; g.beginPath(); const a0 = lerp(from, to, t), a1 = lerp(from, to, t + 1 / n + 0.01); g.arc(0, 0, R, a0, a1, F < 0); g.arc(0, 0, lerp(R * 0.9, R * 0.5, t), a1, a0, F > 0); g.fill(); }
     g.restore();
   }
-  demon(d) { // cinza escuro, olhos vermelhos, garras
-    const g = this.g, m = Math.sin(d.walk * 1.2), claro = d.hurt > 0.45, C = claro ? '#e9e5f2' : '#575263', E = claro ? '#c9c4d6' : '#3b3745', arma = d.state === 'windup' ? ease(d.st / 0.2) : 0, bate = d.state === 'claw' ? ease(d.st / 0.12) : 0;
+  poseDemonio(tipo, pose, k, claro) { // desenha cada pose uma vez só e guarda pronta
+    const key = tipo + pose + k + claro, C = (this.poses ??= new Map()); if (C.has(key)) return C.get(key);
+    const e = this.k * TIPOS[tipo].s, c = new OffscreenCanvas(Math.ceil(310 * e), Math.ceil(290 * e)), g = c.getContext('2d'); g.scale(e, e); g.translate(155, 252);
+    const luz = this.sprite('#ff2020'), arte = new Arte(g, (x, y, r, a) => { g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha *= a; g.drawImage(luz, x - r, y - r, r * 2, r * 2); g.restore(); });
+    arte[tipo](pose === 'atk' ? { atk: k / 3 } : pose === 'hit' ? { atk: 1 - k / 3, hit: k / 3 } : { m: Math.sin((k / 8) * TAU) });
+    if (claro) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(255,245,250,.72)'; g.fillRect(-155, -252, 310, 290); }
+    // contorno claro fininho: separa o cinza escuro do chão escuro
+    const o = new OffscreenCanvas(c.width, c.height), og = o.getContext('2d'), r = 3 * e; for (let i = 0; i < 12; i++) og.drawImage(c, Math.cos((i / 12) * TAU) * r, Math.sin((i / 12) * TAU) * r);
+    og.globalCompositeOperation = 'source-in'; og.fillStyle = '#8f87a3'; og.fillRect(0, 0, o.width, o.height); og.globalCompositeOperation = 'source-over'; og.drawImage(c, 0, 0);
+    C.set(key, o); return o;
+  }
+  demon(d) { // espectro (rápido), gárgula (forte) e fera (muita vida)
+    const g = this.g, voa = d.tipo === 'espectro', f = (d.walk * 1.2) / TAU, m = Math.sin(d.walk * 1.2);
+    const [pose, k] = d.state === 'windup' ? ['atk', Math.round(clamp(d.st / 0.18) * 3)] : d.state === 'claw' ? ['hit', Math.round(clamp(d.st / 0.1) * 3)] : ['anda', Math.floor((f - Math.floor(f)) * 8) % 8];
     g.save(); g.beginPath(); g.rect(ARENA.x - 80, ARENA.y, ARENA.w + 160, ARENA.h + 200); g.clip(); // sai de trás do muro
-    g.fillStyle = 'rgba(0,0,0,.45)'; g.beginPath(); g.ellipse(d.x, d.y, 42 * d.s, 13 * d.s, 0, 0, TAU); g.fill(); this.halo(d.x, d.y - 60 * d.s, 95 * d.s, '#ff2020', 0.28);
-    g.save(); g.translate(d.x, d.y - Math.abs(m) * 7); g.scale(d.s, d.s); g.rotate(m * 0.05 + (d.state === 'stun' ? -0.18 : 0));
-    this.path(E, (g) => { g.moveTo(14, -26); g.quadraticCurveTo(70, -6, 62, -52); g.lineTo(74, -44); g.lineTo(66, -72); g.lineTo(48, -52); g.quadraticCurveTo(52, -26, 14, -40); }, 6); // rabo
-    this.path(E, (g) => g.roundRect(-25, -26 - Math.max(0, m) * 9, 20, 26, 6), 6); this.path(E, (g) => g.roundRect(5, -26 - Math.max(0, -m) * 9, 20, 26, 6), 6);
-    const braco = (l) => { // l: -1 esquerda, 1 direita
-      const ativo = d.braco === l, dir = d.aim, sx = l * 28, sy = -66; let hx = l * 52, hy = -26 + m * l * 9;
-      if (ativo && arma) { hx = lerp(hx, l * 58, arma); hy = lerp(hy, -118, arma); } if (ativo && bate) { hx = lerp(l * 58, sx * 0.3 + Math.cos(dir) * 66, bate); hy = lerp(-118, -46 + Math.sin(dir) * 58, bate); }
-      const cx = sx + l * 26, cy = (sy + hy) / 2 - 4; g.lineCap = 'round'; for (const [w, c] of [[24, INK], [13, C]]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(sx, sy); g.quadraticCurveTo(cx, cy, hx, hy); g.stroke(); }
-      const a = Math.atan2(hy - cy, hx - cx); g.save(); g.translate(hx, hy); g.rotate(a); for (const k of [-0.55, 0, 0.55]) { g.save(); g.rotate(k); this.path('#f1ecdf', (g) => { g.moveTo(4, -6); g.quadraticCurveTo(24, -7, 36, 5); g.quadraticCurveTo(20, 7, 4, 6); }, 5); g.restore(); } this.path(C, (g) => g.arc(0, 0, 11, 0, TAU), 5); g.restore();
-    };
-    braco(-d.braco);
-    this.path(C, (g) => { g.moveTo(-34, -80); g.quadraticCurveTo(0, -98, 34, -80); g.quadraticCurveTo(40, -44, 20, -18); g.quadraticCurveTo(0, -10, -20, -18); g.quadraticCurveTo(-40, -44, -34, -80); }); // corpo
-    g.strokeStyle = E; g.lineWidth = 5; g.lineCap = 'round'; g.beginPath(); for (const y of [-58, -45, -32]) { g.moveTo(-15, y); g.quadraticCurveTo(0, y + 7, 15, y); } g.stroke();
-    const h = claro ? '#fff' : '#8f8776'; for (const l of [-1, 1]) this.path(h, (g) => { g.moveTo(l * 16, -122); g.quadraticCurveTo(l * 50, -128, l * 44, -168); g.quadraticCurveTo(l * 24, -150, l * 4, -132); }, 6); // chifres
-    for (const l of [-1, 1]) this.path(E, (g) => { g.moveTo(l * 30, -112); g.lineTo(l * 60, -122); g.lineTo(l * 34, -92); }, 5); // orelhas
-    this.path(C, (g) => { g.moveTo(-37, -108); g.quadraticCurveTo(-34, -140, 0, -140); g.quadraticCurveTo(34, -140, 37, -108); g.quadraticCurveTo(34, -78, 0, -70); g.quadraticCurveTo(-34, -78, -37, -108); });
-    this.path('#17080c', (g) => { g.moveTo(-20, -92); g.quadraticCurveTo(0, -84, 20, -92); g.quadraticCurveTo(12, -75, 0, -75); g.quadraticCurveTo(-12, -75, -20, -92); }, 0); g.fillStyle = '#f1ecdf'; g.beginPath(); for (const x of [-13, -4, 5]) { g.moveTo(x, -90); g.lineTo(x + 8, -89); g.lineTo(x + 4, -80); } g.fill(); // boca
-    for (const l of [-1, 1]) { this.halo(l * 15, -108, 24, '#ff2020', 0.9); this.path('#ff2424', (g) => { g.moveTo(l * 5, -102); g.lineTo(l * 28, -117); g.quadraticCurveTo(l * 26, -99, l * 5, -102); }, 4); g.fillStyle = '#ffd0c4'; g.beginPath(); g.arc(l * 17, -107, 2.6, 0, TAU); g.fill(); } // olhos
-    braco(d.braco); g.restore();
-    if (d.tipo === 'bruto') { const y = d.y - 180 * d.s; this.path('#1d1924', (g) => g.roundRect(d.x - 70, y, 140, 16, 5), 6); g.fillStyle = '#ff2424'; g.fillRect(d.x - 68, y + 2, 136 * clamp(d.hp / d.max), 12); }
+    g.fillStyle = 'rgba(0,0,0,.45)'; g.beginPath(); g.ellipse(d.x, d.y, (voa ? 36 : 50) * d.s, 14 * d.s, 0, 0, TAU); g.fill(); this.halo(d.x, d.y - 70 * d.s, 130 * d.s, '#ff2020', 0.26);
+    const carimbo = (dx, dy, claro, a) => { g.save(); g.globalAlpha *= a; g.translate(d.x + dx, d.y + dy - (voa ? 6 : Math.abs(m) * 6 * d.s)); g.rotate((voa ? clamp(d.vx / 430, -1, 1) * 0.16 : m * 0.04) + (d.state === 'stun' ? -0.16 : 0)); g.scale(d.braco * d.s, d.s); g.drawImage(this.poseDemonio(d.tipo, pose, k, claro), -155, -252, 310, 290); g.restore(); };
+    if (voa && d.state === 'walk') { const v = Math.hypot(d.vx, d.vy); if (v > 200) for (const t of [0.09, 0.045]) carimbo(-d.vx * t, -d.vy * t, false, 0.2); } // rastro de velocidade
+    carimbo(0, 0, d.hurt > 0.45, 1);
+    if (d.tipo === 'fera') { const y = d.y - 205 * d.s; this.path('#1d1924', (g) => g.roundRect(d.x - 70, y, 140, 16, 5), 6); g.fillStyle = '#ff2424'; g.fillRect(d.x - 68, y + 2, 136 * clamp(d.hp / d.max), 12); }
     g.restore();
   }
   clawMark(c) { // três riscos no ar

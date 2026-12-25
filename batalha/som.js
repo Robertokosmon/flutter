@@ -50,7 +50,7 @@ export function compor(roteiro, fps) {
       case 'swing': put(fx, t, pick('swing'), e.big ? 0.5 : 0.3, x); break;
       case 'hit': put(fx, t, pick('hit'), e.crit ? 0.95 : 0.65, x); if (e.crit) put(fx, t, b.crit, 0.7, x); break;
       case 'dhit': put(fx, t, pick('hit'), e.crit ? 0.55 : 0.32, x); break;
-      case 'dkill': put(fx, t, pick('hit'), 0.55, x); put(fx, t, pick('grito'), 0.42, x); if (e.tipo === 'bruto') { put(fx, t, b.ronco, 0.8, x); put(fx, t, b.d1, 0.8); } break;
+      case 'dkill': put(fx, t, pick('hit'), 0.55, x); put(fx, t, pick('grito'), 0.42, x); if (e.tipo === 'fera') { put(fx, t, b.ronco, 0.8, x); put(fx, t, b.d1, 0.8); } break;
       case 'claw': put(fx, t, pick('claw'), e.forte ? 0.8 : 0.45, x); if (e.forte) put(fx, t, b.crit, 0.8, x); break;
       case 'roar': put(fx, t, b.ronco, 1, x); break;
       case 'tick': put(fx, t, b.bip, 0.8); break;

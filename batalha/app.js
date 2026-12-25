@@ -49,7 +49,7 @@ function abrir(seed, modo = 'arena') {
 async function nova() {
   if (ocupado) return; pausar(); ocupado = 'sorteio'; botoes(); estado('Sorteando uma luta boa…'); await pausa(30);
   const v = document.querySelector('input[name=vence]:checked').value, antes = { seed: luta.seed, modo: luta.modo }, modo = tipo();
-  try { const s = await sortear(v === '' ? null : +v, modo); historico.push(antes); abrir(s, modo); estado('Luta nova pronta. Aperte play.'); } finally { ocupado = false; botoes(); }
+  try { const s = await sortear(v === '' ? null : +v, modo, luta); historico.push(antes); abrir(s, modo); estado('Luta nova pronta. Aperte play.'); } finally { ocupado = false; botoes(); }
 }
 
 const script = (src) => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error('não carregou ' + src)); document.head.append(s); });
@@ -113,5 +113,5 @@ $('musica').onchange = () => { const t = tocando; pausar(); mix = buffer = video
 $('fluido').onchange = () => { video = null; guarda.gravar({ fluido: $('fluido').checked }); botoes(); };
 document.addEventListener('visibilitychange', () => { if (document.hidden) pausar(); });
 await Promise.race([document.fonts.load('40px "Germania One"'), pausa(3000)]);
-const salva = Number.isInteger(cfg.seed) && cfg.seed > 0; abrir(salva ? cfg.seed : 1211, salva && cfg.modo === 'demonios' ? 'demonios' : 'arena'); ocupado = false; botoes(); estado('Aperte play para assistir ou grave direto.');
+const salva = Number.isInteger(cfg.seed) && cfg.seed > 0; abrir(salva ? cfg.seed : 1671, salva && cfg.modo === 'demonios' ? 'demonios' : 'arena'); ocupado = false; botoes(); estado('Aperte play para assistir ou grave direto.');
 document.body.classList.add('pronto');
