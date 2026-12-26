@@ -2,6 +2,7 @@
 import { W, H, FPS, formato, cede } from './sim.js';
 import { sortear } from './luta.js';
 import { usarChao } from './draw.js';
+import { usarArte } from './arte.js';
 import { Filme, avulsa, montar, sortearSerie, DE_DOIS } from './serie.js';
 import { NARRADOS } from './narra.js';
 import { orcar, gerar, dublar, trocarSom, temPronta } from './narrador.js';
@@ -249,7 +250,7 @@ for (const e of document.querySelectorAll('input[name=musica]')) e.onclick = () 
 };
 for (const q of [30, 60]) $('q-' + q).onchange = () => { semVideo(); fluido[luta.n ? 1 : 0] = q === 60; guarda.gravar({ [luta.n ? 'fluidoLargo' : 'fluido']: q === 60 }); botoes(); };
 document.addEventListener('visibilitychange', () => { if (document.hidden) pausar(); });
-const cenario = fetch('cenario/pedra.webp').then((r) => (r.ok ? r.blob() : Promise.reject(new Error('chão ' + r.status)))).then(createImageBitmap).then(usarChao).catch((e) => console.warn(e)); // sem a imagem, valem as lajes simples
+const figura = (n, usar) => fetch(`cenario/${n}.webp`).then((r) => (r.ok ? r.blob() : Promise.reject(new Error(n + ' ' + r.status)))).then(createImageBitmap).then(usar).catch((e) => console.warn(e)), cenario = Promise.all([figura('pedra', usarChao), figura('arte', usarArte)]); // sem as imagens, valem os desenhos feitos em código
 await Promise.race([Promise.all([document.fonts.load('40px "Germania One"'), cenario]), pausa(6000)]);
 const salva = Number.isInteger(cfg.seed) && cfg.seed > 0, S = cfg.serie, boa = S && [3, 5].includes(S.n) && DE_DOIS.includes(S.modo) && S.seeds?.length > S.n / 2 && S.seeds.length <= S.n && S.seeds.every(Number.isInteger) && S.par?.length === 2 && S.musicas?.length === S.seeds.length && S.musicas.every((m) => MUSICAS[m]);
 abrir(boa ? S : { seed: salva ? cfg.seed : 140, modo: salva && $('t-' + cfg.modo) ? cfg.modo : 'arena', musicas: [MUSICAS[cfg.toca] ? cfg.toca : 'sangue'] }); ocupado = false; botoes(); estado('Aperte play para assistir ou grave direto.');
