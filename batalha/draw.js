@@ -353,7 +353,7 @@ export class View {
       const k = d.st / 0.17, C = Math.cos(d.aim), S = Math.sin(d.aim); g.save(); g.globalCompositeOperation = 'lighter'; g.translate(d.x + C * 62 * d.s, d.y - z - 62 * d.s + S * 34 * d.s); g.rotate(vira > 0 ? 0 : Math.PI); g.scale(1, d.braco); g.lineCap = 'round';
       for (let i = 0; i < 3; i++) { const R = (44 + i * 17) * d.s, a0 = -1.25 + k * 0.9, a1 = lerp(-1.25, 1.2, ease(clamp(k * 1.8))); for (const [w, cor] of [[13, '#ff2020'], [4, '#ffd0c0']]) { g.globalAlpha = (1 - k) * (w > 5 ? 0.55 : 0.95); g.strokeStyle = cor; g.lineWidth = w * d.s * (1 - k * 0.6); g.beginPath(); g.arc(0, 0, R, Math.min(a0, a1), Math.max(a0, a1)); g.stroke(); } } g.restore();
     }
-    if (d.tipo === 'fera' && s0 === 1) { const Y = y - 215 * d.s; this.path('#1d1924', (g) => g.roundRect(d.x - 60, Y, 120, 13, 5), 6); g.fillStyle = '#ff2424'; g.fillRect(d.x - 58, Y + 2, 116 * clamp(d.hp / d.max), 9); }
+    if (d.tipo === 'fera' && s0 === 1 && this.modo !== 'demonios') { const Y = y - 215 * d.s; this.path('#1d1924', (g) => g.roundRect(d.x - 60, Y, 120, 13, 5), 6); g.fillStyle = '#ff2424'; g.fillRect(d.x - 58, Y + 2, 116 * clamp(d.hp / d.max), 9); }
     g.restore();
   }
   tomba(q) { // o demônio abatido voa para trás, cai de costas e some

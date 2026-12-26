@@ -92,7 +92,7 @@ export class SimOndas extends SimDemonios {
         if (d < reach * 0.84 && w.cd <= 0) { w.passo = 0; w.charged = false; this.setState(w, 'windup'); break; }
         if (w.cd <= 0 && w.puloCd <= 0 && d > ONDAS.pulo.de && d < ONDAS.pulo.ate && o.state !== 'salto' && !(o.z > 40)) { w.puloCd = this.rand(...ONDAS.pulo.cada); this.salte(w, o); break; }
         if (w.cd > 0 && d < 250) { const p = clamp((d - 165) / 60, -1, 1), g = w.strafe; ax = Math.cos(a) * p - Math.sin(a) * g; ay = Math.sin(a) * p + Math.cos(a) * g; sp *= 0.7; } else ir(o.x, o.y); // mede o bicho, rodeando
-        if (!o.disputado) ay += clamp((cy - w.y) / 260, -0.7, 0.7); break; // cada duelo fica na sua faixa
+        ax += clamp((cx - w.x) / 420, -0.6, 0.6); if (!o.disputado) ay += clamp((cy - w.y) / 260, -0.7, 0.7); break; // cada duelo fica na sua faixa
       case 'windup': if (w.st > (w.contra ? 0.07 : C.prepara[w.passo]) / quick) { this.setState(w, 'swing'); w.didHit = false; const f = w.passo === 2 ? 560 : 340; w.vx += Math.cos(w.aim) * f; w.vy += Math.sin(w.aim) * f; this.emit('swing', { x: w.x, y: w.y, team: w.team, big: w.passo === 2 }); } break;
       case 'swing': if (!w.didHit && w.st > 0.06) { w.didHit = true; this.golpe(w, reach); } if (w.state === 'swing' && w.st > RULES.swing * 0.85) { this.setState(w, 'recover'); w.recoverFor = C.volta[w.passo] / quick; } break;
       case 'recover':
@@ -109,7 +109,8 @@ export class SimOndas extends SimDemonios {
     this.paint(w.x, w.y, reach + 20, w.team, (cx, cy) => angDiff(Math.atan2(cy, cx), w.aim) < 1); const C = ONDAS.combo, forte = w.passo === 2 || w.contra;
     for (const d of this.demons) {
       if (d !== w.target && !d.disputado) continue; const a = Math.atan2(d.y - w.y, d.x - w.x); if (d.hp <= 0 || d.surge > 0 || d.fraco || d.preso || d.z > 90 || gap(w, d) > reach + 30 + d.radius * 0.7 || angDiff(a, w.aim) > 1.2) continue;
-      const crit = forte || this.r() < 0.1, f = C.empurra[w.passo] / d.s; d.vx += Math.cos(a) * f; d.vy += Math.sin(a) * f; w.combo++; acumula(this, w, 'bate'); if (w.combo % 5 === 0) this.emit('combo', { x: w.x, y: w.y, team: w.team, n: w.combo });
+      const crit = forte || this.r() < 0.1, parede = (ARENA.x + ARENA.w / 2 - d.x) * Math.cos(a) < -230 ? 0.35 : 1, f = (C.empurra[w.passo] / d.s) * parede; // perto da parede, empurra menos: o duelo não gruda no canto
+      d.vx += Math.cos(a) * f; d.vy += Math.sin(a) * f; w.combo++; acumula(this, w, 'bate'); if (w.combo % 5 === 0) this.emit('combo', { x: w.x, y: w.y, team: w.team, n: w.combo });
       if (forte) d.tonto = Math.max(d.tonto, TIPOS[d.tipo].pesado ? 0.2 : 0.38); else if (!['windup', 'agacha', 'claw'].includes(d.state) && !TIPOS[d.tipo].pesado) { d.state = 'stun'; d.st = 0.1; } // golpe leve não interrompe garra armada
       this.ferir(w, d, this.rand(...CAOS.dano) * C.forca[w.passo] * (w.contra ? ONDAS.contra : 1) * (w.fury > 0 ? 1.2 : 1), a, crit); if (crit) this.freeze = Math.max(this.freeze, 3);
     }
@@ -152,7 +153,7 @@ export class SimOndas extends SimDemonios {
     if (d.hp <= 0) return; if (this.trava) { if (this.trava.d === d) { d.vx = d.vy = 0; return; } dt *= 0.35; } if (d.surge > 0) return super.demonio(d, dt);
     d.target = this.presa(d); d.retarget = 9; const w = d.target;
     if (d.preso || d.fraco || (d.tonto > 0 && d.state !== 'salto')) { d.tonto -= dt; d.hurt = Math.max(0, d.hurt - dt * 6); d.z = 0; d.state = 'stun'; d.st = 0.05 + 0.03 * Math.sin(this.t * 9); d.plano = null; d.dobra = false; const f = Math.exp(-6 * dt); d.vx *= d.preso ? 0 : f; d.vy *= d.preso ? 0 : f; this.move(d, dt); if (!d.preso && !d.fraco && d.tonto <= 0) { d.state = 'walk'; d.st = 0; d.cd = this.rand(0, 0.25); } return; }
-    if (w.state === 'stun' && w.tombo) d.cd = Math.max(d.cd, 0.25); const antes = d.state; super.demonio(d, dt); if (d.state === 'walk' && !d.disputado) d.vy += clamp((this.casa(d.dono)[1] - d.y) / 260, -1, 1) * 420 * dt;
+    if (w.state === 'stun' && w.tombo) d.cd = Math.max(d.cd, 0.25); const antes = d.state; super.demonio(d, dt); if (d.state !== 'salto') d.vx += clamp((this.casa(d.dono)[0] - d.x) / 300, -1, 1) * 700 * dt; if (d.state === 'walk' && !d.disputado) d.vy += clamp((this.casa(d.dono)[1] - d.y) / 260, -1, 1) * 420 * dt;
     d.cd -= dt * (d.raiva ? 0.9 : 0.5); d.bote -= dt * 0.4; // sozinho com a presa, ataca muito mais
     if (d.state !== antes && (d.state === 'windup' || d.state === 'agacha')) d.plano = this.planejar(w, d);
     if (!d.plano) return; const falta = d.state === 'windup' ? TIPOS[d.tipo].windup * (d.raiva ? 0.75 : 1) - d.st : d.state === 'salto' && d.voo.ataca ? d.voo.dur * 0.62 - d.st : 9; if (falta < 0.09) { const p = d.plano; d.plano = null; this.reagir(w, d, p); }
@@ -181,7 +182,7 @@ export class SimOndas extends SimDemonios {
 
   // ---- medindo forças ----
   travar(w, d) {
-    const T = ONDAS.trava, E = { team: INFERNO, porte: 1.2, cor: { c: '#ff2d3d' } }, esq = w.x < d.x, x = clamp((w.x + d.x) / 2, ARENA.x + 230, ARENA.x + ARENA.w - 230), y = (w.y + d.y) / 2, m = 58 + 22 * d.s; d.travou = true; d.state = 'windup'; d.st = 0.1; d.z = 0; d.plano = null; this.setState(w, 'trava'); w.contra = w.apara = false; w.face = esq ? 1 : -1; w.aim = esq ? 0 : Math.PI; d.aim = esq ? Math.PI : 0;
+    const T = ONDAS.trava, E = { team: INFERNO, porte: 1.2, cor: { c: '#a79cc4' } }, esq = w.x < d.x, x = clamp((w.x + d.x) / 2, ARENA.x + 230, ARENA.x + ARENA.w - 230), y = (w.y + d.y) / 2, m = 58 + 22 * d.s; d.travou = true; d.state = 'windup'; d.st = 0.1; d.z = 0; d.plano = null; this.setState(w, 'trava'); w.contra = w.apara = false; w.face = esq ? 1 : -1; w.aim = esq ? 0 : Math.PI; d.aim = esq ? Math.PI : 0;
     this.trava = { w, d, a: esq ? w : E, b: esq ? E : w, m: esq ? -m : m, x, y, t: 0, f: 0, ganha: this.r() < T.ganha, s: [this.r() * 6, this.rand(3, 4.5)] }; this.emit('trava', { x, y, team: w.team, dura: T.dura });
   }
   forcar(dt) { // quem vai perder quase ganha antes da virada
