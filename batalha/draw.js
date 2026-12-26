@@ -207,7 +207,7 @@ export class View {
   // ---- peças dos guerreiros (origem do corpo = pés; arma e escudo = mão) ----
   body(team, T, run, hurt) {
     const g = this.g; if (T.corpo) T.corpo(this, T, run); else this.corpo(team, T, run); // os guardiões da saga trazem o próprio desenho
-    if (hurt > 0.05) { g.save(); g.globalCompositeOperation = 'source-atop'; g.globalAlpha = hurt * 0.85; g.fillStyle = '#fff'; g.fillRect(-120, -260, 240, 280); g.restore(); }
+    if (hurt > 0.05) { g.save(); g.globalCompositeOperation = 'source-atop'; g.globalAlpha = hurt * 0.85; g.fillStyle = '#fff'; g.fillRect(-140, -270, 280, 300); g.restore(); }
   }
   corpo(team, T, run) {
     const g = this.g, s = Math.sin(run), leg = (dx, k) => this.path('#2b2733', (g) => g.roundRect(dx - 13, -30 - Math.max(0, k) * 12, 26, 30, 8));
@@ -283,7 +283,7 @@ export class View {
     g.save(); g.translate(w.x, w.y - hop); g.scale(F * S, S); g.rotate(lean);
     const wa = w.state === 'especial' ? -Math.PI / 2 + Math.sin(this.f * 0.9) * 0.08 : w.state === 'win' ? -Math.PI / 2 + Math.sin(this.f * 0.2) * 0.3 : aim + this.weaponAngle(w), ws = w.big > 0 ? 1.62 : 1.06;
     const ext = w.state === 'swing' ? 24 : 0, hx = -16 + Math.cos(aim) * ext + Math.cos(wa) * 24, hy = -62 + Math.sin(aim) * ext + Math.sin(wa) * 20;
-    const drawW = () => { if (w.semArma) return; g.save(); g.translate(hx, hy); g.rotate(wa); g.save(); g.scale(ws, ws); if (T.arma) T.arma(this, T); else this.weapon(TEAMS.indexOf(T)); g.restore(); this.path(SKIN, (g) => g.arc(0, 0, 12, 0, TAU)); g.restore(); };
+    const drawW = () => { if (w.semArma) return; g.save(); g.translate(hx, hy); g.rotate(wa); g.save(); g.scale(ws, ws); if (T.arma) T.arma(this, T); else this.weapon(TEAMS.indexOf(T)); g.restore(); this.path(T.mao ?? SKIN, (g) => g.arc(0, 0, T.mao ? 17 : 12, 0, TAU)); g.restore(); };
     const guard = w.state === 'block', sx = guard ? 26 + Math.cos(aim) * 34 : 34, sy = guard ? -66 + Math.sin(aim) * 34 : -46, ss = (w.shield > 0 ? 1.28 : 0.92) * (guard ? 1.15 : 1);
     const drawS = () => { if (w.semEscudo) return; g.save(); g.translate(sx, sy); g.rotate(guard ? aim * 0.25 : 0.12); g.scale(ss, ss); if (T.escudo) T.escudo(this, T); else this.shield(T, w.shield > 0); g.restore(); };
     if (up) drawW(); if (up && guard) drawS();

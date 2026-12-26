@@ -53,14 +53,14 @@ function petala(v, cor) { // uma vez só, depois é carimbo
 }
 export function petalaEm(v, x, y, giro, tam, cor = '#ff6fae') { const g = v.g; g.save(); g.translate(x, y); g.rotate(giro); g.scale(tam, tam * (0.55 + 0.45 * Math.abs(Math.cos(giro * 1.7)))); g.drawImage(petala(v, cor), -36, -24); g.restore(); }
 const TONS = ['#ff6fae', '#ff9cc8', '#e8468e'];
-export function redemoinho(v, cx, cy, t, { n = 60, raio = 230, alto = 330, vel = 5, tam = 0.8, frente = null, queima = 0 } = {}) { // pétalas girando em volta de um ponto. frente: true só as da frente, false só as de trás
+export function redemoinho(v, cx, cy, t, { n = 60, raio = 230, alto = 330, vel = 5, tam = 0.8, frente = null, queima = 0, tons = TONS } = {}) { // pétalas girando em volta de um ponto. frente: true só as da frente, false só as de trás
   for (let i = 0; i < n; i++) {
     const h = (i * 0.618034) % 1, a = i * 2.399 + t * vel * (0.75 + 0.5 * ((i * 0.37) % 1)), r = raio * (0.55 + 0.6 * ((i * 0.77) % 1)) * (0.75 + 0.35 * Math.sin(h * Math.PI)), f = Math.sin(a) > 0; if (frente !== null && frente !== f) continue;
-    const q = queima ? clamp(queima * 1.6 - ((i * 0.29) % 1) * 0.6) : 0; if (q >= 1) continue; petalaEm(v, cx + Math.cos(a) * r, cy - h * alto + Math.sin(a) * r * 0.3 + q * 60, a * 2 + i, tam * (0.6 + 0.6 * ((i * 0.53) % 1)) * (1 - q * 0.6), q > 0.5 ? '#4a4048' : q > 0 ? '#ff8a2a' : TONS[i % 3]);
+    const q = queima ? clamp(queima * 1.6 - ((i * 0.29) % 1) * 0.6) : 0; if (q >= 1) continue; petalaEm(v, cx + Math.cos(a) * r, cy - h * alto + Math.sin(a) * r * 0.3 + q * 60, a * 2 + i, tam * (0.6 + 0.6 * ((i * 0.53) % 1)) * (1 - q * 0.6), q > 0.5 ? '#4a4048' : q > 0 ? '#ff8a2a' : tons[i % 3]);
   }
 }
-export function brisa(v, t, n = 16, vento = 1, x0 = -60, x1 = 1140, y0 = 200, y1 = 1700) { // pétalas soltas atravessando a tela
-  const L = x1 - x0; for (let i = 0; i < n; i++) { const p = ((i * 0.618 + t * (0.1 + 0.07 * ((i * 0.41) % 1)) * vento) % 1 + 1) % 1; petalaEm(v, x1 - p * L, y0 + ((i * 0.377) % 1) * (y1 - y0) + Math.sin(t * 2 + i) * 40 + p * 90, t * 3 + i, 0.45 + 0.4 * ((i * 0.7) % 1), TONS[i % 3]); }
+export function brisa(v, t, n = 16, vento = 1, x0 = -60, x1 = 1140, y0 = 200, y1 = 1700, tons = TONS) { // pétalas soltas atravessando a tela
+  const L = x1 - x0; for (let i = 0; i < n; i++) { const p = ((i * 0.618 + t * (0.1 + 0.07 * ((i * 0.41) % 1)) * vento) % 1 + 1) % 1; petalaEm(v, x1 - p * L, y0 + ((i * 0.377) % 1) * (y1 - y0) + Math.sin(t * 2 + i) * 40 + p * 90, t * 3 + i, 0.45 + 0.4 * ((i * 0.7) % 1), tons[i % 3]); }
 }
 export function espinhos(v, x, y, k, folga = 0) { // o cipó que sobe enrolando
   if (k <= 0) return; const g = v.g, n = 46, m = Math.floor(n * clamp(k)), P = (i) => { const q = i / n, a = q * TAU * 2.6 + 0.6; return [x + Math.cos(a) * (72 - 14 * q + folga), y + 6 - q * 175 + Math.sin(a) * 17, Math.sin(a) > -0.1]; };
@@ -70,7 +70,7 @@ export function espinhos(v, x, y, k, folga = 0) { // o cipó que sobe enrolando
 
 // ---- guardião da Casa 1: esguio, vaidoso, cabelo comprido e florete ----
 export const ROSA = {
-  name: 'Rosa', c: '#ff6fae', l: '#ffd3e6', d: '#a01f5f', floor: [92, 26, 58],
+  name: 'Rosa', c: '#ff6fae', l: '#ffd3e6', d: '#a01f5f', floor: [92, 26, 58], faisca: '#ff9cc8',
   corpo(v, T, run) {
     const g = v.g, s = Math.sin(run), perna = (x, k) => { v.path('#fff', (g) => g.roundRect(x - 9, -52 - Math.max(0, k) * 12, 18, 40, 7)); v.path(T.d, (g) => { g.moveTo(x - 11, -22 - Math.max(0, k) * 12); g.lineTo(x + 11, -22 - Math.max(0, k) * 12); g.lineTo(x + 18, -Math.max(0, k) * 12); g.lineTo(x - 11, -Math.max(0, k) * 12); }, 6); }; perna(-14, s); perna(14, -s);
     for (const [x, y, a, r] of [[-52, -44, 0.5, 1], [-38, -26, 0.15, 1.05], [-58, -76, 0.95, 0.8]]) { g.save(); g.translate(x, y); g.rotate(a + s * 0.05); g.scale(r, r); v.path(T.d, (g) => { g.moveTo(16, -42); g.bezierCurveTo(-34, -34, -34, 30, 2, 38); g.quadraticCurveTo(26, 8, 16, -42); }, 7); g.restore(); } // capa de pétalas

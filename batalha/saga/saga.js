@@ -4,7 +4,8 @@ import { TEAMS, View } from '../draw.js';
 import { balao } from './baloes.js';
 import { montar, COR_DE, clamp, GOLD } from './diretor.js';
 import { CASA1 } from './casa1.js';
-export const EPISODIOS = { 1: CASA1 };
+import { CASA2 } from './casa2.js';
+export const EPISODIOS = { 1: CASA1, 2: CASA2 };
 export const abrirSaga = (n) => montar(EPISODIOS[n] ?? CASA1);
 
 export class FilmeSaga {
@@ -19,11 +20,15 @@ export class FilmeSaga {
   }
   efeito(e) {
     const v = this.v, k = e.em?.esc ?? 1.4, y = e.y - 85 * k, de = e.de ? v.T[e.de.team] : null; switch (e.type) {
-      case 'hit': { const T = v.T[e.em.team], a = Math.atan2(0, e.x - (e.de?.em(e.at ?? e.t).x ?? e.x - 1)); v.burst(e.x, y, e.crit ? 34 : 16, e.em.team === 4 ? '#ff9cc8' : T.l, e.crit ? 900 : 620, { a, s: 11, t: 0.6 }); v.burst(e.x, y, e.crit ? 16 : 7, '#fff', 520, { s: 7, t: 0.35 }); v.shake = Math.max(v.shake, e.crit ? 24 : 10); if (e.crit) { v.flash = 0.3; v.rings.push({ x: e.x, y, r: 20, v: 900, a: 1, c: de?.c ?? '#fff', w: 18 }); } if (e.dano) v.text('-' + e.dano * 10, e.x, e.y - 250 * k, e.crit ? GOLD : '#fff', e.crit ? 100 : 72); break; }
+      case 'hit': { const T = v.T[e.em.team], a = Math.atan2(0, e.x - (e.de?.em(e.at ?? e.t).x ?? e.x - 1)); v.burst(e.x, y, e.crit ? 34 : 16, T.faisca ?? T.l, e.crit ? 900 : 620, { a, s: 11, t: 0.6 }); v.burst(e.x, y, e.crit ? 16 : 7, '#fff', 520, { s: 7, t: 0.35 }); v.shake = Math.max(v.shake, e.crit ? 24 : 10); if (e.crit) { v.flash = 0.3; v.rings.push({ x: e.x, y, r: 20, v: 900, a: 1, c: de?.c ?? '#fff', w: 18 }); } if (e.dano) v.text('-' + e.dano * 10, e.x, e.y - 250 * k, e.crit ? GOLD : '#fff', e.crit ? 100 : 72); break; }
       case 'block': case 'clash': v.burst((e.x + (e.de?.em(e.at ?? e.t).x ?? e.x)) / 2, y, e.type === 'clash' ? 40 : 18, '#ffe9a8', e.type === 'clash' ? 1000 : 640, { s: 9, t: 0.4 }); v.shake = Math.max(v.shake, e.type === 'clash' ? 20 : 7); if (e.type === 'clash') { v.flash = 0.35; v.rings.push({ x: e.x, y, r: 20, v: 1000, a: 1, c: '#fff', w: 16 }); } break;
       case 'racha': v.burst(e.x, y, 30, '#cfd6e2', 800, { s: 14, t: 0.8 }); v.shake = 22; v.flash = 0.25; break;
-      case 'solta': v.shake = 34; v.flash = 0.7; for (const [c, q] of [['#ff7a1a', 1250], ['#ffd23a', 900], ['#fff', 620]]) v.rings.push({ x: e.x, y, r: 20, v: q, a: 1.2, c, w: 24 }); v.burst(e.x, y, 70, '#ff8a2a', 1200, { s: 15, t: 0.9, g: -300 }); v.burst(e.x, y, 40, '#ffd23a', 900, { s: 9, t: 0.8, g: -400 }); break;
+      case 'solta': { const [a, b] = e.cores ?? ['#ff8a2a', '#ffd23a']; v.shake = 34; v.flash = 0.7; for (const [c, q] of [[e.cores ? a : '#ff7a1a', 1250], [b, 900], ['#fff', 620]]) v.rings.push({ x: e.x, y, r: 20, v: q, a: 1.2, c, w: 24 }); v.burst(e.x, y, 70, a, 1200, { s: 15, t: 0.9, g: -300 }); v.burst(e.x, y, 40, b, 900, { s: 9, t: 0.8, g: -400 }); break; }
       case 'surge': v.rings.push({ x: e.x, y, r: 10, v: 700, a: 1, c: e.cor ?? '#ff9cc8', w: 16 }); v.burst(e.x, y, 26, e.cor ?? '#ff9cc8', 560, { s: 12, t: 0.7, g: 200 }); break;
+      case 'esmaga': v.shake = 30; v.flash = Math.max(v.flash, 0.2); v.rings.push({ x: e.x, y: e.y, r: 20, v: 900, a: 1, c: '#ffb35a', w: 16 }); v.burst(e.x, e.y, 26, '#ff8a2a', 900, { s: 11, t: 0.6 }); v.burst(e.x, e.y, 16, '#cfc4b5', 480, { s: 24, t: 0.8, g: -60, kind: 'dust' }); break;
+      case 'jorro': v.shake = Math.max(v.shake, 13); v.burst(e.x, e.y, 18, '#ffb52a', 800, { s: 10, t: 0.7, g: 600 }); break;
+      case 'estilhaca': v.shake = 30; v.burst(e.x, y, 46, '#a29dab', 1100, { s: 22, t: 1, g: 900 }); v.burst(e.x, y, 26, '#7dff9b', 800, { s: 9, t: 0.8 }); break;
+      case 'brota': v.shake = Math.max(v.shake, 9); v.burst(e.x, e.y, 14, '#7dff9b', 420, { s: 8, t: 0.7, g: -200 }); break;
       case 'porta': v.shake = 20; v.burst(e.x, e.y, 26, '#cfc4b5', 420, { s: 26, t: 0.8, g: -60, kind: 'dust' }); break;
       case 'poeira': v.burst(e.x, e.y, 8, '#cfc4b5', 200, { s: 20, t: 0.5, g: -60, kind: 'dust' }); break;
       case 'acende': v.flash = 0.25; v.rings.push({ x: e.x, y: e.y, r: 30, v: 1100, a: 1.2, c: e.cor, w: 24 }); v.burst(e.x, e.y, 50, e.cor, 900, { s: 12, t: 1 }); break;

@@ -6,7 +6,7 @@ import { dama } from '../festa.js';
 import { DAMAS, ROSTOS, rosa } from './elenco.js';
 const TAU = Math.PI * 2, INK = '#0c0a10', GOLD = '#ffd35a', clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t;
 export const CASAS = [['Rosa', '#ff6fae'], ['Laranja', '#ff8a2a'], ['Marrom', '#a56a3c'], ['Cinza', '#9aa0ab'], ['Roxa', '#8a3fe0'], ['Preta', '#3a3645'], ['Branca', '#eef3fa'], ['Turquesa', '#2fd6c8'], ['Violeta', '#c39bff'], ['Prata', '#c3cfdf'], ['Dourada', '#f5c33a'], ['Arco-íris', '#ff4354']];
-const mistura = (a, b, t) => { const p = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)), [x, y] = [p(a), p(b)]; return `#${x.map((v, i) => Math.round(lerp(v, y[i], t)).toString(16).padStart(2, '0')).join('')}`; };
+export const mistura = (a, b, t) => { const p = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)), [x, y] = [p(a), p(b)]; return `#${x.map((v, i) => Math.round(lerp(v, y[i], t)).toString(16).padStart(2, '0')).join('')}`; };
 export const LUGAR = CASAS.map((_, i) => { const s = 0.9 ** i; let y = 1480; for (let k = 0; k < i; k++) y -= 165 * 0.9 ** k; return { x: 540 + (i % 2 ? 1 : -1) * 285 * s, y, s }; });
 export const CRISTAL = { x: 540, y: 262, s: 0.3 };
 
@@ -26,6 +26,7 @@ export function casa(v, i, x, y, s, { acesa = null, porta = 0, luz = 0, detalhe 
   g.save(); g.translate(0, -193); g.scale(0.85, 0.85); g.globalAlpha = 1 - apaga * 0.7; NO_FRONTAO[i](v); g.restore();
   if (L) for (const l of [-1, 1]) { g.save(); g.translate(l * 79, -140); g.scale(1, L); v.path(T.c, (g) => { g.moveTo(-13, 0); g.lineTo(13, 0); g.lineTo(13, 62); g.lineTo(0, 50); g.lineTo(-13, 62); }, 4); g.restore(); }
   if (detalhe && i === 0) for (const [a, b, r] of [[-122, -36, 15], [-108, -52, 11], [-128, -62, 10], [-112, -96, 12], [-120, -128, 13], [120, -36, 16], [106, -56, 11], [126, -74, 12], [110, -110, 13], [122, -142, 12], [-60, -170, 11], [-20, -172, 9], [38, -170, 12], [84, -172, 10], [-92, -174, 10]]) { v.path('#2f7d3e', (g) => g.ellipse(a + r * 0.9, b + 5, r * 0.8, r * 0.45, 0.4, 0, TAU), 3); rosa(v, a, b, r); }
+  if (detalhe && i === 1) { g.lineCap = g.lineJoin = 'round'; for (const P of [[[-96, -132], [-90, -100], [-100, -72], [-94, -40]], [[96, -136], [102, -108], [92, -80], [98, -44]], [[-62, -120], [-58, -92], [-66, -60]], [[62, -112], [66, -84], [58, -52]], [[-100, -178], [-70, -186], [-52, -176], [-30, -186]], [[36, -182], [58, -174], [84, -184], [108, -174]]]) for (const [c, l] of [['#8a1f08', 6], ['#ffb52a', 2.6]]) { g.strokeStyle = c; g.lineWidth = l; g.beginPath(); P.forEach(([a, b], k) => (k ? g.lineTo(a, b) : g.moveTo(a, b))); g.stroke(); } for (const [a, b, q] of [[-128, -30, 0.5], [128, -30, 0.5], [-112, -172, 0.42], [112, -172, 0.42], [0, -246, 0.6]]) { v.halo(a, b - 10, 46, '#ff7a1a', 0.7); g.save(); g.translate(a, b - 12); g.scale(q, q * (1 + 0.12 * Math.sin(v.f * 0.3 + a))); simbolo(v, 0, 5); g.restore(); } } // tochas e rachaduras em brasa
   g.restore();
 }
 const ARCO = ['#ff4354', '#ff8a2a', '#ffc928', '#2fd873', '#3d8bff', '#8a3fe0'];

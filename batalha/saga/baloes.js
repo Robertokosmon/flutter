@@ -21,7 +21,7 @@ const FORMAS = {
   espinho(g, l, h, f) { const n = 40; for (let i = 0; i < n; i++) { const a = (i / n) * TAU, c = Math.cos(a), s = Math.sin(a), k = (Math.abs(c) ** 5 + Math.abs(s) ** 5) ** (-1 / 5), o = i % 5 === 0 ? 20 : 0; g.lineTo(c * k * (l / 2 + o * 0.7), s * k * (h / 2 + o)); } },
 };
 export function balao(v, b, T) { // b: { s, tipo, t, dura, x, y } com (x, y) na boca de quem fala, já na tela
-  const g = v.g, E = TIPOS[b.tipo] ?? TIPOS.fala, some = clamp((b.dura - b.t) * 9), k = back(b.t / 0.18) * some; if (k <= 0.02) return;
+  const g = v.g, E = { ...(TIPOS[b.tipo] ?? TIPOS.fala) }, escuro = E.fundo === '#2a0d1f' && T.balao; if (escuro) [E.fundo, E.texto] = [T.balao[0], b.tipo === 'golpe' ? '#fff' : T.balao[1]]; const some = clamp((b.dura - b.t) * 9), k = back(b.t / 0.18) * some; if (k <= 0.02) return;
   const L = (b.linhas ??= linhas(g, b, E)), alt = E.z * 1.2, grita = b.tipo === 'grito' || b.tipo === 'golpe', l = b.larg + (grita ? 130 : 84), h = L.length * alt + (grita ? 74 : 40), cima = b.baixo ? 1 : -1;
   const x = clamp(b.x + (b.dx ?? 0), l / 2 + 34, W - l / 2 - 34), y = clamp(b.y + cima * (h / 2 + 44), 300 + h / 2, 1540 - h / 2), px = clamp(b.x - x, -l / 2 + 60, l / 2 - 60), treme = grita ? Math.max(0, 0.5 - b.t) * 16 : b.tipo === 'medo' ? 2 : 0;
   g.save(); g.translate(x + Math.sin(v.f * 1.9) * treme, y + Math.cos(v.f * 2.3) * treme); g.translate(px, -cima * h / 2); g.scale(k, k); g.translate(-px, cima * h / 2); if (grita) g.rotate(-0.025);

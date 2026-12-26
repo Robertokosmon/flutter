@@ -48,6 +48,7 @@ h2{font:400 18px/1.2 "Germania One",serif;margin:0 0 8px}.modos+h2{margin-top:16
 .modo input:checked+span::after{content:"";position:absolute;top:10px;right:10px;width:32px;height:32px;border-radius:50%;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230a080e' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12.5l4 4 8-9'/%3E%3C/svg%3E") center/24px no-repeat;box-shadow:0 0 0 3px #0a080e}
 .modo input:focus-visible+span{outline:3px solid #fff;outline-offset:6px}.modo input:disabled:checked+span{opacity:1}
 #nota-deitado{display:none;margin:12px 0 0;font-size:14px;color:var(--suave)}.deitado #nota-deitado{display:block}.deitado .so-em-pe,.deitado .so-em-pe+h2,.saga #quem,.saga #nova{display:none}.saga .acoes{grid-template-columns:1fr}
+.episodios{display:none;grid-template-columns:1fr 1fr;margin:12px 0 22px}.saga .episodios{display:grid}.episodios span{min-height:60px;align-content:center;font:400 19px/1.15 "Germania One",serif;text-align:center}.episodios small{display:block;font:400 14px/1.3 system-ui,sans-serif;color:var(--claro)}
 .vencedor span{padding:6px 2px 7px;gap:5px;align-content:center}.vencedor img,.duvida{width:44px;height:44px;border-radius:8px;display:grid;place-items:center}.duvida{font:400 30px/1 "Germania One",serif;background:var(--linha);color:#fff}
 .barra{position:sticky;bottom:0;z-index:2;display:grid;gap:8px;margin:0 -16px;padding:10px 16px calc(12px + env(safe-area-inset-bottom,0px));background:var(--fundo);border-top:1px solid var(--linha)}
 .cores span{display:grid;place-items:center;min-height:44px;border-radius:8px;background:var(--pedra);border:2px solid transparent;font-size:14px;color:var(--c,var(--claro))}
@@ -87,7 +88,11 @@ h2{font:400 18px/1.2 "Germania One",serif;margin:0 0 8px}.modos+h2{margin-top:16
 </div></fieldset>
 <fieldset id="tipos"><legend>Tipo de luta</legend>
 <h2 class="so-em-pe">Saga</h2><div class="modos so-em-pe">
-<label class="modo largo"><input class="ctl" type="radio" name="tipo" id="t-saga" value="saga"><span><img src="cenario/modo-saga.webp" alt="" width="900" height="330"><b>As 12 Casas</b><small>Casa 1: Vermelho × Rosa. Uma história com começo, luta e final.</small></span></label>
+<label class="modo largo"><input class="ctl" type="radio" name="tipo" id="t-saga" value="saga"><span><img src="cenario/modo-saga.webp" alt="" width="900" height="330"><b>As 12 Casas</b><small>Uma história em episódios, com começo, luta e final.</small></span></label>
+</div>
+<div class="cores episodios so-em-pe" role="group" aria-label="Episódio da saga">
+<label style="--c:#ff6fae"><input class="ctl" type="radio" name="casa" id="c-1" value="1"><span>Casa 1<small>Vermelho × Rosa</small></span></label>
+<label style="--c:#ff8a2a"><input class="ctl" type="radio" name="casa" id="c-2" value="2" checked><span>Casa 2<small>Verde × Laranja</small></span></label>
 </div>
 <h2 class="so-em-pe">Quatro cores</h2><div class="modos so-em-pe">
 <label class="modo largo"><input class="ctl" type="radio" name="tipo" id="t-arena" value="arena" checked><span><img src="cenario/modo-arena.webp" alt="" width="900" height="330"><b>Todos contra todos</b><small>Quatro guerreiros. O último de pé vence.</small></span></label>

@@ -65,10 +65,10 @@ function vestir(n) { // a página acompanha o formato: tela deitada e só os mod
   formato(!!n); document.body.classList.toggle('deitado', !!n); if (tela.width !== W * K) { tela.width = W * K; tela.height = H * K; } for (const e of document.querySelectorAll('input[name=tipo]')) e.parentElement.hidden = !!n && !DE_DOIS.includes(e.value);
 }
 function abrir(receita) { // { seed, modo, musicas } ou uma série: { modo, n, par, seeds, fala, musicas }
-  const { modo, n = 0 } = receita; pausar(); vestir(n); $('f-' + n).checked = true; luta = n ? montar(receita) : modo === 'saga' ? abrirSaga(receita.seed) : avulsa(receita.seed, modo); document.body.classList.toggle('saga', modo === 'saga'); luta.musicas = receita.musicas; luta.receita = receita; $('t-' + modo).checked = true; filme = null; som = mix = buffer = null; semVideo(); base = 0; $('tempo').max = luta.total; $(fluido[n ? 1 : 0] ? 'q-60' : 'q-30').checked = true; tamanhos(); irPara(0); mostrarTempo(0); guarda.gravar({ seed: luta.seed, modo, toca: luta.musicas[0], serie: n ? receita : null }); legenda(); carregarTrilha(luta.musicas[0]);
+  const { modo, n = 0 } = receita; pausar(); vestir(n); $('f-' + n).checked = true; luta = n ? montar(receita) : modo === 'saga' ? abrirSaga(receita.seed) : avulsa(receita.seed, modo); document.body.classList.toggle('saga', modo === 'saga'); if (luta.saga) $('c-' + luta.saga).checked = true; luta.musicas = receita.musicas; luta.receita = receita; $('t-' + modo).checked = true; filme = null; som = mix = buffer = null; semVideo(); base = 0; $('tempo').max = luta.total; $(fluido[n ? 1 : 0] ? 'q-60' : 'q-30').checked = true; tamanhos(); irPara(0); mostrarTempo(0); guarda.gravar({ seed: luta.seed, modo, toca: luta.musicas[0], serie: n ? receita : null }); legenda(); carregarTrilha(luta.musicas[0]);
 }
 async function nova() {
-  if (ocupado) return; pausar(); if (tipo() === 'saga' && !rodadas()) { if (luta.saga) return; const antes = luta.receita; abrir({ modo: 'saga', seed: 1, musicas: musicas(1) }); historico.push(antes); botoes(); return estado('Casa 1 pronta. Aperte play.'); }
+  if (ocupado) return; pausar(); if (tipo() === 'saga' && !rodadas()) { const casa = +document.querySelector('input[name=casa]:checked').value; if (luta.saga === casa) return; const antes = luta.receita; abrir({ modo: 'saga', seed: casa, musicas: musicas(1) }); historico.push(antes); botoes(); return estado(`Casa ${casa} pronta. Aperte play.`); }
   ocupado = 'sorteio'; botoes(); const n = rodadas(); if (n && !DE_DOIS.includes(tipo())) $('t-duplas').checked = true;
   estado(n ? `Sorteando uma melhor de ${n} com as mesmas duas cores…` : 'Sorteando uma luta boa…'); await pausa(30);
   const v = document.querySelector('input[name=vence]:checked').value, vence = v === '' ? null : +v, antes = luta, modo = tipo(); let pronto = false;
@@ -168,7 +168,7 @@ for (const e of document.querySelectorAll('input[name=voz]')) e.onchange = () =>
 $('anterior').onclick = () => { const h = historico.pop(); abrir(h); estado('Voltou para a luta anterior.'); botoes(); };
 for (const e of document.querySelectorAll('input[name=vence]')) e.onchange = nova;
 const mostrarTela = () => { if ($('palco').getBoundingClientRect().top < 0) scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }; // no celular, volta para a tela para a pessoa ver a luta que escolheu
-for (const e of document.querySelectorAll('input[name=tipo]')) e.onchange = async () => { await nova(); mostrarTela(); };
+for (const e of document.querySelectorAll('input[name=tipo],input[name=casa]')) e.onchange = async () => { await nova(); mostrarTela(); };
 function trocarMusica(m) { // a luta é a mesma, só muda a música
   const t = tocando; pausar(); if (video) estado('Música trocada. Grave o vídeo de novo para sair com ela.'); if (MUSICAS[m] && luta.musicas.some((x) => x !== m)) { luta.musicas = luta.musicas.map(() => m); som = null; } else if (!m && luta.n) luta.musicas = musicas(luta.rounds.length); luta.receita.musicas = luta.musicas; mix = buffer = null; semVideo(); guarda.gravar({ escolha: m, toca: luta.musicas[0], ...(luta.n && { serie: luta.receita }) }); legenda(); botoes(); if (t && !MUSICAS[m]) tocar();
 }

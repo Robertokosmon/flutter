@@ -130,7 +130,14 @@ export function compor(roteiro, fps, trilha = null, ef = trilha?.efeitos) {
       case 'range': put(fx, t, env(noise(0.7, 90, 700), (q) => Math.sin((Math.PI * q) / 0.7) * (0.5 + 0.5 * Math.sin(q * 90))), 0.45); break;
       case 'passo': put(fx, t, b.knock, 0.35, x); put(fx, t + 0.17, b.knock, 0.22, x); break;
       case 'desce': put(fx, t, whoosh(2.2, 150, 1800), 0.5); break;
-      case 'acende': put(fx, t, b.especial[0], 0.7, x); put(fx, t, b.flag, 0.7, x); if (G) put(fx, t + 0.2, G.torcida[1], 0.7); break;
+      case 'jorro': if (cabe('j', t, 0.12)) { put(fx, t, env(noise(0.9, 70, 1500), (q) => Math.min(1, q * 14) * Math.exp(-q * 3.4)), 0.6, x); put(fx, t, b.d2, 0.35, x); } break;
+      case 'esmaga': put(fx, t, b.d1, 1.1, x); put(fx, t, b.crit, 0.55, x); put(fx, t + 0.05, env(noise(0.6, 60, 600), (q) => Math.exp(-q * 6)), 0.6, x); break;
+      case 'mare': { const d = e.dura; put(fx, t, env(noise(d, 60, 900), (q) => Math.sin((Math.PI * q) / d) ** 0.6 * (0.7 + 0.3 * Math.sin(q * 9))), 0.5, x); break; }
+      case 'arremessa': put(fx, t, whoosh(0.5, 200, 1400), 0.6, x); put(fx, t, b.charge, 0.35, x); break;
+      case 'chia': put(fx, t, env(noise(1.7, 2600, 8800), (q) => Math.min(1, q * 9) * Math.exp(-q * 1.9)), 0.26, x); break;
+      case 'brota': put(fx, t, env(noise(0.5, 80, 800), (q) => Math.exp(-q * 5) * (0.5 + 0.5 * Math.sin(q * 70))), 0.5, x); for (const q of [0, 0.12, 0.26]) put(fx, t + q, pick('claw'), 0.2, x); break;
+      case 'estilhaca': put(fx, t, b.crit, 0.8, x); put(fx, t, b.d1, 0.9, x); for (let i = 0; i < 7; i++) put(fx, t + 0.03 + i * 0.05, pick('block'), 0.3 - i * 0.03, x + (i % 2 ? 140 : -140)); break;
+      case 'acende': put(fx, t, b.especial[cor(e.team ?? 0)], 0.7, x); put(fx, t, b.flag, 0.7, x); if (G) put(fx, t + 0.2, G.torcida[1], 0.7); break;
       // magos
       case 'esfera': if (G) { if (cabe('e', t, 0.05)) put(fx, t, G.conjura, 0.8, x); break; } if (cabe('e', t, 0.05)) put(fx, t, b.charge, 0.34, x); break;
       case 'estouro': if (G) { if (cabe('o', t, 0.07)) put(fx, t, G.estouro, 0.8, x); break; } if (cabe('o', t, 0.07)) { put(fx, t, b.knock, 0.62, x); put(fx, t, b.d2, 0.22, x); } break;
