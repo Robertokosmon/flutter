@@ -12,7 +12,7 @@ import { torres, eventoTorre, hudTorres, vidaTorres } from './castelo.js';
 import { caminhos, rio, eventoPonte, passarSetas, vidaPontes, hudPontes } from './travessia.js';
 import { chaoDaFila, cerca, pulo, queda, escurece, camera, comCamera, tensao, forcas, ameaca, eventoTorneio, hudTorneio, cartaz, classificacao, corpoNegro, espadaNegra, fimDoTorneio } from './justa.js';
 import { rounds, resultado, sombraDoTexto } from './placar.js';
-import { temArte, peca, guerreiro, mao, demonio } from './arte.js';
+import { temArte, peca, guerreiro, mao } from './arte.js';
 import { FESTA, comecar, objetos, coracoes, contador, calmo } from './festa.js';
 let chao = null, pintado = {}; const CLARO = 1.6; // o chão desenhado (cenario/pedra.webp): a pedra comum vale 1/CLARO, para dar para clarear e escurecer
 export function usarChao(imagem) { chao = imagem; pintado = {}; }
@@ -310,14 +310,14 @@ export class View {
   }
   poseDemonio(tipo, pose, k, claro) { // desenha cada pose uma vez só e guarda pronta
     const key = tipo + pose + k + claro, C = (this.poses ??= new Map()); if (C.has(key)) return C.get(key);
-    const e = this.k * TIPOS[tipo].s, c = new OffscreenCanvas(Math.ceil(310 * e), Math.ceil(290 * e)), g = c.getContext('2d'); g.scale(e, e); g.translate(155, 252); const nome = TIPOS[tipo].arte ?? tipo, folha = pose[0] === 'q', nova = folha || temArte(nome + '-a');
+    const e = this.k * TIPOS[tipo].s, c = new OffscreenCanvas(Math.ceil(310 * e), Math.ceil(290 * e)), g = c.getContext('2d'); g.scale(e, e); g.translate(155, 252); const nome = TIPOS[tipo].arte ?? tipo, folha = pose[0] === 'q';
     const luz = this.sprite('#ff2020'), arte = new Arte(g, (x, y, r, a) => { g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha *= a; g.drawImage(luz, x - r, y - r, r * 2, r * 2); g.restore(); });
-    if (folha) peca(g, `${nome}-${pose}`); else if (nova) demonio(g, nome, pose, k); else arte[nome](pose === 'atk' ? { atk: k / 3 } : pose === 'hit' ? { atk: 1 - k / 3, hit: k / 3 } : { m: Math.sin((k / 8) * TAU) });
+    if (folha) peca(g, `${nome}-${pose}`); else arte[nome](pose === 'atk' ? { atk: k / 3 } : pose === 'hit' ? { atk: 1 - k / 3, hit: k / 3 } : { m: Math.sin((k / 8) * TAU) });
     if (claro) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(255,245,250,.72)'; g.fillRect(-155, -252, 310, 290); }
-    if (nova && !claro) { const d = new OffscreenCanvas(c.width, c.height); d.getContext('2d').drawImage(c, 0, 0); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'screen'; g.globalAlpha = folha ? 0.3 : 0.55; g.drawImage(d, 0, 0); g.restore(); } // um pouco mais claro que no desenho original
+    if (folha && !claro) { const d = new OffscreenCanvas(c.width, c.height); d.getContext('2d').drawImage(c, 0, 0); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'screen'; g.globalAlpha = 0.3; g.drawImage(d, 0, 0); g.restore(); } // um pouco mais claro que no desenho original
     // contorno claro fininho: separa o cinza escuro do chão escuro
     const o = new OffscreenCanvas(c.width, c.height), og = o.getContext('2d'), r = 3 * e; for (let i = 0; i < 12; i++) og.drawImage(c, Math.cos((i / 12) * TAU) * r, Math.sin((i / 12) * TAU) * r);
-    og.globalCompositeOperation = 'source-in'; og.fillStyle = nova ? '#b7a3ec' : '#8f87a3'; og.fillRect(0, 0, o.width, o.height); og.globalCompositeOperation = 'source-over'; og.drawImage(c, 0, 0);
+    og.globalCompositeOperation = 'source-in'; og.fillStyle = folha ? '#b7a3ec' : '#8f87a3'; og.fillRect(0, 0, o.width, o.height); og.globalCompositeOperation = 'source-over'; og.drawImage(c, 0, 0);
     C.set(key, o); return o;
   }
   jeito(d) { // a pose e o jeito do corpo em cada momento: { pose, k } e gira (para a frente), sx, sy (amassa e estica), dx, dy
@@ -325,7 +325,7 @@ export class View {
     const Q = (n, o = {}) => ({ pose: 'q' + n, k: 0, gira: 0, sx: 1, sy: 1, dx: 0, dy: 0, ...o }), P = (pose, k, o = {}) => ({ pose, k, gira: 0, sx: 1, sy: 1, dx: 0, dy: 0, ...o }), treme = Math.sin(this.f * 2.3) * 3.5;
     switch (d.state) {
       case 'agacha': { const q = ease(clamp(d.st / 0.14)), o = { sx: 1 + 0.1 * q, sy: 1 - (folha ? 0.08 : 0.2) * q, dx: treme * 0.6 }; return folha ? Q(4, o) : P('atk', Math.round(q * 3), { ...o, gira: 0.12 * q }); }
-      case 'salto': { const q = clamp(d.st / d.voo.dur), g = voa ? 0.42 : lerp(-0.42, 0.4, q), o = { gira: g, sx: 1.1, sy: 0.94 }; return folha ? Q(5, { ...o, dy: 40 * d.s, gira: g * 0.9 }) : P(q < 0.55 ? 'atk' : 'hit', q < 0.55 ? 3 : 0, o); }
+      case 'salto': { const q = clamp(d.st / d.voo.dur), g = voa ? (folha ? 0.08 : 0.42) : lerp(-0.42, 0.4, q), o = { gira: g, sx: 1.1, sy: 0.94 }; return folha ? Q(5, { ...o, dy: 40 * d.s, gira: g * 0.9 }) : P(q < 0.55 ? 'atk' : 'hit', q < 0.55 ? 3 : 0, o); }
       case 'ruge': { const q = back(clamp(d.st / 0.22)), o = { sx: 1 + 0.05 * q, sy: 1 + 0.07 * q, dx: treme }; return folha ? Q(6, o) : P('atk', 3, { ...o, gira: -0.12 }); }
       case 'windup': { const q = ease(clamp(d.st / 0.16)); return folha ? Q(d.braco > 0 ? 7 : 10, { gira: -0.07 * q, dx: -10 * q }) : P('atk', Math.round(clamp(d.st / 0.18) * 3), { gira: -0.16 * q, dx: -12 * q, sy: 1 + 0.05 * q }); }
       case 'claw': { const q = clamp(d.st / 0.2); return folha ? Q(d.st < 0.08 ? 8 : 9, { gira: 0.08 * (1 - q), sx: 1.12 - 0.12 * q, dx: 22 * (1 - q) }) : P('hit', Math.round(clamp(d.st / 0.1) * 3), { gira: 0.2 * (1 - q), sx: 1.2 - 0.2 * q, sy: 0.92 + 0.08 * q, dx: 26 * (1 - q) }); }
@@ -336,7 +336,7 @@ export class View {
   }
   carimba(d, x, y, vira, J, claro) { const g = this.g; g.save(); g.translate(x + J.dx * vira * d.s, y + J.dy * d.s); g.rotate(J.gira * vira); g.scale(vira * d.s * J.sx, d.s * J.sy); g.drawImage(this.poseDemonio(d.tipo, J.pose, J.k, claro), -155, -252, 310, 290); g.restore(); }
   demon(d) { // espectro (rápido), gárgula (forte) e fera (muita vida)
-    const g = this.g, voa = d.tipo === 'espectro', z = d.z ?? 0, nova = temArte((TIPOS[d.tipo].arte ?? d.tipo) + '-a') || temArte((TIPOS[d.tipo].arte ?? d.tipo) + '-q1'), c = Math.cos(d.aim), J = this.jeito(d);
+    const g = this.g, voa = d.tipo === 'espectro', z = d.z ?? 0, nova = temArte((TIPOS[d.tipo].arte ?? d.tipo) + '-q1'), c = Math.cos(d.aim), J = this.jeito(d);
     if (Math.abs(c) > 0.18 || !d.olha) d.olha = c < 0 ? -1 : 1; const vira = nova ? d.olha : d.braco; // olha para quem ele ataca
     const s0 = d.surge > 0 ? ease(1 - d.surge / (d.tipo === 'chefe' ? 1.1 : 0.55)) : 1;
     if (s0 < 1) { // buraco em brasa por onde o demônio sobe
