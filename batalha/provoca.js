@@ -43,8 +43,8 @@ export const FRASES = { // {r} vira a cor de quem fala em seguida (ou do rival)
     ['Entrou, não sai mais!', 'Saio só vencendo!', 'Vai sair voando!', 'Quero ver, {r}!'], ['Sem flecha, sem magia!', 'Só no braço!', 'Do jeito que eu gosto!', 'Então vem, {r}!'],
   ],
   pontes: [
-    ['Essa ponte é minha!', 'Então vem buscar!'], ['Sua torre cai hoje!', 'A sua cai primeiro!'], ['Trouxe barco, {r}?', 'Vou pela ponte mesmo!'], ['Ninguém atravessa!', 'Já estou do seu lado!'], ['Guardas, atenção!', 'Tropa, derruba tudo!'],
-    ['Sabe nadar, {r}?', 'Sei derrubar torre!'], ['Qual ponte, {r}?', 'Vou pelas duas!'], ['Daqui não passa!', 'Passo e ainda volto!'], ['Belo castelo, {r}!', 'Olha de longe!'], ['Só tem duas pontes!', 'Só preciso de uma!'],
+    ['Essa ponte é minha!', 'Então vem buscar!'], ['Sua torre cai hoje!', 'A sua cai primeiro!'], ['Trouxe barco, {r}?', 'Vou pela ponte mesmo!'], ['Ninguém atravessa!', 'Já estou do seu lado!'], ['Tropa, atenção!', 'A minha derruba tudo!'],
+    ['Sabe nadar, {r}?', 'Sei derrubar torre!'], ['Cabe todo mundo aí?', 'Só passa quem é bom!'], ['Daqui não passa!', 'Passo e ainda volto!'], ['Belo castelo, {r}!', 'Olha de longe!'], ['Só tem uma ponte!', 'Só preciso de uma!'],
   ],
   magos: [
     ['Esse campo é meu!', 'Vou pintar tudo!'], ['Cadê o coelho, {r}?', 'Você vai virar um!'], ['Sinta o meu poder!', 'Só senti cócega!'], ['Seu cajado é de feira!', 'E a sua barba é falsa!'], ['Vou te apagar, {r}!', 'Traz um balde!'], ['Mil anos de magia!', 'E ainda erra o alvo!'], ['Ajoelha, {r}!', 'Só para rir de você!'], ['Abracadabra, {r}!', 'Decorou só essa?'],

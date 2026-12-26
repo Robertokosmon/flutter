@@ -2,7 +2,7 @@
 import { W, H, ARENA } from './sim.js';
 import { contador } from './festa.js';
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t, ease = (t) => 1 - Math.pow(1 - clamp(t), 3), back = (t) => { t = clamp(t) - 1; return 1 + 2.7 * t * t * t + 1.7 * t * t; };
-const TITULO = { duplas: 'Dupla contra dupla', magos: 'Mago contra mago', masmorra: 'Roguelike: quem mata mais?', guerra: '100 contra 100', pontes: 'Batalha das pontes' }, OURO = '#ffd35a', VIRA = 1.1; // VIRA: segundos depois da vitória em que o ponto entra no placar
+const TITULO = { duplas: 'Dupla contra dupla', magos: 'Mago contra mago', masmorra: 'Roguelike: quem mata mais?', guerra: '100 contra 100', pontes: 'Batalha da ponte' }, OURO = '#ffd35a', VIRA = 1.1; // VIRA: segundos depois da vitória em que o ponto entra no placar
 const COR = (v, c) => v.TEAMS[c];
 
 function escudo(v, c, x, y, s, gira = 0) { const g = v.g; g.save(); g.translate(x, y); g.rotate(gira); g.scale(s, s); v.shield(COR(v, c), false); g.restore(); }

@@ -78,10 +78,11 @@ export function compor(roteiro, fps, trilha = null, ef = trilha?.efeitos) {
       case 'pedrada': if (G) { put(fx, t, G.cratera, 0.85, x); put(fx, t, b.d2, 0.5, x); } else { put(fx, t, b.d1, 0.9, x); put(fx, t, b.crit, 0.5, x); } break;
       case 'exercito': if (e.para < 0 && !cabe('x', t, 1)) break; put(fx, t, horn(196 * tom, 0.6), 0.26, x); put(fx, t + 0.05, b.d1, 0.35, x); break;
       case 'investida': put(fx, t, horn(220 * tom, 0.75), 0.42, x); put(fx, t + 0.05, b.d1, 0.6, x); break;
+      case 'ponte': put(fx, t, b.bip, 0.6, x); put(fx, t, b.knock, 0.6, x); break;
+      case 'reforco': put(fx, t, horn(277 * tom, 0.9), 0.5, x); put(fx, t, b.d1, 0.9, x); if (G) put(fx, t + 0.1, G.torcida[0], 0.5); break;
       case 'leva': if (cabe('l', t, 0.35)) put(fx, t, b.knock, 0.3, x); break;
       case 'lasca': if (cabe('p', t, 0.09)) put(fx, t, pick('block'), e.leve ? 0.12 : 0.24, x); break;
       case 'racha': put(fx, t, b.crit, 0.6, x); put(fx, t, b.d2, 0.35, x); break;
-      case 'desaba': put(fx, t, b.d2, 0.6, x); break;
       case 'torrecai': mortes.push(t); if (G) { put(fx, t, G.cratera, 1.2, x); put(fx, t + 0.12, G.morte, 0.9, x); put(fx, t, b.d1, 1); put(fx, t + 0.1, b.gongo, 0.4); break; } put(fx, t, b.d1, 1.3); put(fx, t, b.d2, 0.7, x); put(fx, t, b.crit, 0.6, x); put(fx, t, b.gongo, 0.5); break;
       case 'choque': if (G) { put(fx, t, G.choque, 1); put(fx, t, b.d1, 0.7); campo(t); break; } put(fx, t, b.d1, 1.1); for (let i = 0; i < 6; i++) put(fx, t + i * 0.05, pick('clash'), 0.4, 200 + 130 * i); break;
       case 'marco': mortes.push(t); put(fx, t, b.gongo, 0.55); break;
@@ -116,8 +117,6 @@ export function compor(roteiro, fps, trilha = null, ef = trilha?.efeitos) {
       case 'final': mortes.push(t); put(fx, t, b.carga, 0.7, x); if (G) put(fx, t + 0.5, G.torcida[0], 0.45); break;
       case 'risco': put(fx, t, pick('swing'), 1, x); put(fx, t, b.crit, 0.9, x); break;
       case 'disputa': case 'passa': put(fx, t, b.bip, 0.8); if (G && e.type === 'passa') put(fx, t, G.torcida[0], 0.5); break;
-      case 'pula': put(fx, t, pick('swing'), 0.7, x); put(fx, t, b.charge, 0.4, x); break;
-      case 'pousa': put(fx, t, b.d1, 1.2, x); put(fx, t, b.d2, 0.6, x); put(fx, t, b.gongo, e.duelo ? 0.8 : 0.5, x); break;
       case 'heroicaiu': if (G) { mortes.push(t); put(fx, t, G.morte, 1.1, x); put(fx, t, b.d1, 0.8); put(fx, t, b.gongo, 0.4); break; } mortes.push(t); put(fx, t, b.d1, 1.2); put(fx, t, b.d2, 0.5); put(fx, t, b.gongo, 0.5); break;
       case 'moedas': if (G) { put(fx, t + 0.6, G.moedas[1], 1, 420); put(fx, t + 1.9, G.moedas[0], 0.9, 680); for (let i = 0; i < 45; i++) put(fx, t + 0.6 + 2.9 * (i / 45) + r() * 0.06, b.moeda[Math.floor(r() * 5)], 0.05 + 0.08 * r(), 140 + 800 * r()); break; } for (let i = 0; i < 90; i++) { const q = t + 0.6 + 2.9 * (i / 90) + r() * 0.06; put(fx, q, b.moeda[Math.floor(r() * 5)], (0.1 + 0.16 * r()) * (i > 70 ? (90 - i) / 20 : 1), 140 + 800 * r()); } break;
       case 'bau': put(fx, t + 0.28, b.knock, 0.9, x); put(fx, t + 0.28, b.tom, 0.5, x); for (let i = 0; i < 12; i++) put(fx, t + 0.5 + i * 0.03, b.moeda[i % 5], 0.22, x); break;

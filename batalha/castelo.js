@@ -40,15 +40,11 @@ function foto(v, nome, desenha) { const C = (v.torres ??= {}); if (C[nome]) retu
 const cola = (v, c, x, y) => v.g.drawImage(c, x - CAIXA.x, y - CAIXA.y, CAIXA.w, CAIXA.h);
 const estrago = (h) => (h.hp > h.max * 0.75 ? 0 : h.hp > h.max * 0.5 ? 1 : h.hp > h.max * 0.25 ? 2 : 3);
 
-function vigia(v, h, x, y) { // o arqueiro da torre de guarda, em cima dela
-  const g = v.g; g.save(); g.translate(x, y - 200); g.scale(1.55, 1.55); g.translate(-x, -y); v.tropa({ i: h.id, team: h.team, lado: h.team, classe: 'arco', x, y, vx: 0, vy: 0, face: h.face, state: h.state, st: h.st, walk: 0, hurt: 0, vivo: true }, 0); g.restore();
-}
 export function torres(v, sim) { // [altura no chão, desenhar]
   const g = v.g, L = sim.torres.flatMap((h) => {
     const T = v.T[h.team], d = estrago(h), t = h.treme > 0 ? Math.sin(v.f * 2.3) * 4 * h.treme : 0, x = h.tx + t, y = h.ty; if (!h.vivo) return [noTamanho(g, h, [y - 20, () => { sombra(g, h.tx, y); cola(v, foto(v, 'r' + h.team, () => ruina(v, T)), h.tx, y); }])];
     const L = [[y, () => { sombra(g, h.tx, y); v.halo(h.tx, y - 90, 210, T.c, 0.35); cola(v, foto(v, 'c' + h.team + d, () => corpo(v, T, h.team, d)), x, y); bandeira(v, T, x, y); if (d) fumaca(v, h, d); }]], frente = () => { cola(v, foto(v, 'm' + h.team + d, () => muralha(v, T, d)), x, y); };
-    if (h.faixa >= 0) return [...L, [y + 0.1, () => vigia(v, h, x, y)], [y + 0.2, frente]].map((l) => noTamanho(g, h, l)); if (h.faixa === undefined) return [...L, [y + 0.2, frente]].map((l) => noTamanho(g, h, l)); // só exército: não tem ninguém em cima
-    if (v.winAt && h.team === v.winner) return [...L, [y + 0.2, frente], [Math.max(h.y, y + 0.3), () => v.heroi(h, sim)]]; return [...L, [y + 0.1, () => v.heroi(h, sim)], [y + 0.2, frente]];
+    return [...L, [y + 0.2, frente]].map((l) => noTamanho(g, h, l)); // só exército: não tem ninguém em cima
   }); return L;
 }
 const noTamanho = (g, h, [z, f]) => (h.e ? [z, () => { g.save(); g.translate(h.tx, h.ty); g.scale(h.e, h.e); g.translate(-h.tx, -h.ty); f(); g.restore(); }] : [z, f]);

@@ -8,7 +8,7 @@ import { SimDuplas } from './duplas.js';
 import { SimMagos } from './magos.js';
 import { SimTorres, TORRE } from './torres.js';
 import { SimCampo } from './campo.js';
-import { SimPontes, PONTES } from './pontes.js';
+import { SimPontes } from './pontes.js';
 import { SimTorneio, NEGRO, TORNEIO } from './torneio.js';
 import { FRASES, provocar } from './provoca.js';
 import { FESTA, festejar } from './festa.js';
@@ -94,15 +94,16 @@ function avaliarCampo(seed) { // boa disputa: a catapulta troca de mão, todas a
     dur: +dur.toFixed(1), vence: CORES[s.over], canto: s.lugar[s.over], fim: +fim.toFixed(2), queda1: quedas[0], queda2: quedas[1], trocas, donos, ultima: +ultima.toFixed(1), gente, cheio };
 }
 function avaliarPontes(seed, par) {
-  const s = new SimPontes(seed, par), quedas = [], forca = (c) => s.sede[c].hp / PONTES.principal.hp * 1.6 + s.guardas[c].reduce((a, g) => a + g.hp / PONTES.guarda.hp, 0) * 0.7; let solta = 0, lead = -1, trocas = 0, ultima = 0, maior = 0, cerco = 0, inicio = 0, desce = 0, duelo = 0, abates = 0;
-  while (s.over === null && s.frame < FPS * 200) {
-    s.step(); for (const e of s.events) { if (e.type === 'solta') solta++; if (e.type === 'torrecai') quedas.push([+s.t.toFixed(1), s.dupla.indexOf(e.team), e.guarda]); if (e.type === 'pula') { if (e.duelo) duelo = s.t; else desce = s.t; } if (e.type === 'baixa' && desce && !duelo && s.desceu[1 - s.dupla.indexOf(e.team)]) abates++; }
-    const d = forca(0) - forca(1), l = d > 0.12 ? 0 : d < -0.12 ? 1 : lead; maior = Math.max(maior, Math.abs(d)); if (l !== lead) { lead = l; trocas++; ultima = s.t; } if (!inicio && s.sede.some((h) => h.hp < h.max * 0.95)) inicio = s.t;
+  const s = new SimPontes(seed, par), c = { ponte: 0, reforco: 0, investida: 0 }; let lead = -1, trocas = 0, ultima = 0, toque = [0, 0], H = [[], []], tombo = 0, gente = 0;
+  while (s.over === null && s.frame < FPS * 180) {
+    s.step(); for (const e of s.events) { if (e.type in c) c[e.type]++; if (e.type === 'golpe') toque[s.dupla.indexOf(e.team)] ||= s.t; } gente = Math.max(gente, s.soldados.length);
+    for (const h of s.torres) { const L = H[h.casa]; L.push(h.hp); if (L.length > 60) tombo = Math.max(tombo, (L.shift() - h.hp) / h.max); } // a maior queda de vida em 1 segundo
+    const [a, b] = s.torres, d = (a.hp - b.hp) / a.max, l = d > 0.05 ? 0 : d < -0.05 ? 1 : lead; if (l !== lead) { lead = l; trocas++; ultima = s.t; }
   }
-  if (s.over === null) return null; const dur = s.t, v = s.dupla.indexOf(s.over), w = s.herois[v], fim = w.hp / w.max, G = quedas.filter((q) => q[2]), dele = G.filter((q) => q[1] === v).length, so = (duelo || dur) - desce, virada = quedas.find((q) => !q[2])[1] === v ? 1 : 0; cerco = desce - inicio; // boa batalha: cai guarda dos dois lados, a frente troca de mão e a principal de quem vence também apanha
-  const teto = DEITADO ? 80 : 105, nota = (dur > teto * 0.67 && dur < teto ? 4 : 0) - Math.max(0, dur - teto - 3) * 0.5 + (1 - fim) * 4 + dele * 2.5 + Math.min(trocas, 6) * 0.5 + (ultima / dur) * 3 + Math.min(solta, 6) * 0.5 + Math.min(abates, 20) * 0.1 + (duelo ? 1.5 : 0);
-  return { seed, nota: +nota.toFixed(2), valida: solta > 0 && dele > 0 && cerco > 5 && so > 8 && dur < 118, // só vale batalha em que os dois lados perderam alguma torre, houve especial, a principal não caiu num piscar de olhos e o herói deu trabalho no chão
-    dur: +dur.toFixed(1), vence: CORES[s.over], dupla: s.dupla.map((t) => CORES[t]).join(' x '), lado: v, fim: +fim.toFixed(2), queda1: quedas[0][0], caidas: quedas.length, dele, cerco: +cerco.toFixed(1), so: +so.toFixed(1), duelo: duelo ? +(dur - duelo).toFixed(1) : 0, virada, abates, trocas, ultima: +ultima.toFixed(1), solta };
+  if (s.over === null) return null; const dur = s.t, v = s.dupla.indexOf(s.over), w = s.torres[v], fim = w.hp / w.max; // boa batalha: a frente troca de mão, a ponte também, e a torre de quem vence quase caiu
+  const [ini, teto] = DEITADO ? [45, 70] : [68, 95], nota = (dur > ini && dur < teto ? 4 : 0) - Math.max(0, dur - teto) * 0.4 + (1 - fim) * 6 + Math.min(trocas, 6) * 0.4 + (ultima / dur) * 1 + Math.min(c.ponte, 6) * 0.4;
+  return { seed, tombo: +tombo.toFixed(2), primeiro: toque[0] < toque[1] || !toque[1] ? 0 : 1, nota: +nota.toFixed(2), valida: fim < 0.75 && tombo < 0.34 && dur > (DEITADO ? 35 : 55) && dur < (DEITADO ? 88 : 115), // só vale batalha em que as duas torres apanharam e nenhuma caiu num piscar de olhos
+    dur: +dur.toFixed(1), vence: CORES[s.over], dupla: s.dupla.map((t) => CORES[t]).join(' x '), lado: v, fim: +fim.toFixed(2), trocas, ultima: +ultima.toFixed(1), virada: +(ultima > dur * 0.4 && trocas > 1), gente, ...c };
 }
 function avaliarTorneio(seed, quer = null) { // bom torneio: a vaga só se decide no último duelo, ninguém dispara e a final é apertada
   const s = new SimTorneio(seed), c = { solta: 0, flag: 0, buff: 0, crit: 0, salvou: 0, trava: 0, virada: 0 }, D = [], salvos = new Set(); let golpes = 0, ini = 0, aberta = false, menor = 1, igual = false, final0 = 0;
