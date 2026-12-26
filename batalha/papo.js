@@ -33,7 +33,7 @@ export const CORADO = { recado: 1.55, cedo: 0.25, gloria: 4.35 }; // segundos de
 export function coroar(sim, fps) {
   if (sim.over === null || sim.over > 3) return; const n = sim.overFrames, quando = (t) => n === Math.round(t * fps), k = quando(sim.festa ? CORADO.recado : CORADO.cedo) ? 0 : quando(CORADO.gloria) && sim.festa ? 1 : -1; if (k < 0) return;
   const P = sim.festa?.pares, w = P ? P[k].w : sim.festa?.w ?? sim.herois?.find((h) => h.team === sim.over && h.vivo) ?? sim.soldados?.find((s) => s.vivo && s.team === sim.over) ?? sim.warriors[sim.over]; if (!w || w.alive === false || w.vivo === false) return;
-  const r = rng(sim.seed * 13 + 5 + k + (sim.serie?.vez ?? 0) * 7), ditas = (sim.papo?.ditas ?? []).slice(-6), T = k ? (P ? DUPLA : GLORIA) : ['duplas', 'demonios'].includes(sim.modo) ? RECADOS : RECADO, L = T.filter((s) => !ditas.includes(s));
+  const r = rng(sim.seed * 13 + 5 + k + (sim.serie?.vez ?? 0) * 7), ditas = (sim.papo?.ditas ?? []).slice(-6), T = k ? (P ? DUPLA : GLORIA) : sim.modo === 'duplas' ? RECADOS : RECADO, L = T.filter((s) => !ditas.includes(s));
   sim.emit('fala', { x: w.x, y: w.y, team: w.team, i: w.i, s: L[Math.floor(r() * L.length)], fim: true, dura: k ? 2 : 1.5 });
 }
 export function tagarelar(sim, fps) {

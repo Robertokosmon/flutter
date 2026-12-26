@@ -92,6 +92,8 @@ export function compor(roteiro, fps, trilha = null, ef = trilha?.efeitos) {
         if (e.tipo === 'fera') { put(fx, t, b.ronco, 0.8, x); put(fx, t, b.d1, 0.8); } break;
       case 'claw': put(fx, t, pick('claw'), e.forte ? 0.8 : 0.45, x); if (e.forte) put(fx, t, b.crit, 0.8, x); break;
       case 'roar': put(fx, t, b.ronco, 1, x); break;
+      case 'bote': if (cabe('b', t, 0.12)) { put(fx, t, pick('swing'), 0.4, x); if (e.tipo !== 'espectro') put(fx, t, b.ronco, 0.4, x); } break;
+      case 'pisa': if (cabe('t', t, 0.08)) put(fx, t, b.d2, e.forte ? 0.4 : 0.22, x); break;
       case 'raio': put(fx, t, b.zap, 0.4, x); break;
       case 'portal': put(fx, t, b.knock, 0.3, x); break;
       case 'explode': if (G) { put(fx, t, G.bola, 0.9, x); put(fx, t, b.crit, 0.4, x); break; } put(fx, t, b.crit, 0.6, x); put(fx, t, b.d2, 0.28, x); break;

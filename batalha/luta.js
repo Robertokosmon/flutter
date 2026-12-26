@@ -41,17 +41,17 @@ function avaliarArena(seed, par, S = Sim) {
 
 // Quantos demônios ainda faltavam quando ninguém mais podia alcançar o líder (0: decidida no último).
 const decidida = (s, times) => { const k = times.map((t) => s.kills[t]).sort((a, b) => b - a); return k.length > 1 && k[0] - k[1] <= s.restam + (s.demons.some((d) => d.tipo === 'chefe') || (s.sala ?? 9) < 4 ? 4 : 0); };
-function avaliarDemonios(seed) {
-  const s = new SimDemonios(seed), c = { flag: 0, weapon: 0, shield: 0, fury: 0 }, mortes = []; let lead = -1, trocas = 0, decide = 100;
+function avaliarDemonios(seed, par) {
+  const s = new SimDemonios(seed, par), c = { flag: 0, weapon: 0, shield: 0, fury: 0 }, mortes = []; let lead = -1, trocas = 0, decide = 100;
   while (s.over === null && s.frame < FPS * 120) {
     s.step(); if (decidida(s, s.alive().map((w) => w.team))) decide = s.restam; for (const e of s.events) { if (e.type === 'flag') c.flag++; if (e.type === 'buff') c[e.kind]++; if (e.type === 'death') mortes.push(s.t); }
     const m = Math.max(...s.kills), l = s.kills.indexOf(m); if (l !== lead && s.kills[l] > (s.kills[lead] ?? -1)) { lead = l; trocas++; }
   }
   if (s.over === null) return null;
   const dur = s.frame / FPS, vivos = s.alive(), dem = s.over === 4, k = vivos.map((w) => s.kills[w.team]).sort((a, b) => b - a), dif = k.length > 1 ? k[0] - k[1] : 9;
-  const nota = [0, 1, 4, 5, 2][vivos.length] + (dif === 0 ? 1.5 : Math.max(0, 4 - dif)) + Math.min(trocas, 8) * 0.4 + Object.values(c).filter(Boolean).length * 0.6 + (mortes[0] > 14 ? 1.5 : 0) + Math.max(0, 5 - decide * 0.7) - (dur > 56 ? 4 : 0);
-  // se os quatro morrem não há cor vencedora: essas lutas ficam fora do sorteio
-  return { seed, nota: +nota.toFixed(2), valida: !dem, dur: +dur.toFixed(1), vence: dem ? 'demonios' : CORES[s.over], vivos: vivos.length, mortos: s.kills.join('/'), dif, decide, trocas, morte1: +(mortes[0] ?? 0).toFixed(1), ...c };
+  const nota = [0, 3, 5][vivos.length] + (dif === 0 ? -2 : Math.max(0, 4 - dif)) + Math.min(trocas, 8) * 0.4 + Object.values(c).filter(Boolean).length * 0.6 + (mortes[0] > 14 ? 1.5 : 0) + Math.max(0, 5 - decide * 0.7) - (dur > 56 ? 4 : 0);
+  // se os dois morrem não há cor vencedora: essas lutas ficam fora do sorteio
+  return { seed, nota: +nota.toFixed(2), valida: !dem, dur: +dur.toFixed(1), vence: dem ? 'demonios' : CORES[s.over], dupla: s.dupla.map((t) => CORES[t]).join(' x '), lado: s.dupla.indexOf(s.over), vivos: vivos.length, mortos: s.kills.join('/'), dif, decide, trocas, morte1: +(mortes[0] ?? 0).toFixed(1), ...c };
 }
 
 function avaliarMasmorra(seed, par) {
@@ -146,7 +146,7 @@ export async function sortear(vencedor = null, modo = 'arena', antes = null, ms 
   }
   const t0 = performance.now(), negro = modo === 'torneio' && vencedor === null && Math.random() < SORTE; let best = null, n = 0; // no torneio surpresa, às vezes quem ganha é o Cavaleiro Negro
   while (n < 5000 && (!best || performance.now() - t0 < ms)) {
-    const seed = 1 + Math.floor(Math.random() * 1e9); if (!aberturaNova(seed, modo, antes)) continue; if (vencedor !== null && !['arena', 'demonios', 'torres', 'campo', 'torneio'].includes(modo)) { const s = criar(modo, seed); if (!(s.dupla ?? s.par).includes(vencedor)) continue; } // sem a cor pedida nem vale simular
+    const seed = 1 + Math.floor(Math.random() * 1e9); if (!aberturaNova(seed, modo, antes)) continue; if (vencedor !== null && !['arena', 'torres', 'campo', 'torneio'].includes(modo)) { const s = criar(modo, seed); if (!(s.dupla ?? s.par).includes(vencedor)) continue; } // sem a cor pedida nem vale simular
     const l = avaliar(seed, modo, modo === 'torneio' ? (negro ? NEGRO : vencedor) : null); n++; // no torneio, larga logo a luta que não serve
     if (l && l.valida !== false && (modo === 'torneio' && vencedor === null ? (l.vence === 'negro') === negro : vencedor === null || l.vence === CORES[vencedor]) && (!best || l.nota > best.nota)) best = l;
     if (['guerra', 'torres', 'campo', 'pontes'].includes(modo) || n % 3 === 0) await cede();

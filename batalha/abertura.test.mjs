@@ -91,7 +91,7 @@ if (parte === 'torneio') { // cada um luta uma vez com cada um, a tabela é verd
 for (const modo of so(['arena', 'demonios', 'masmorra', 'duplas', 'magos', 'torres', 'campo', 'pontes', 'torneio'])) {
   let antes = roteiro(7, modo); for (let k = 0; k < 8; k++) { const seed = await sortear(k % 4, modo, antes, 150), a = roteiro(seed, modo); assert.equal(a.vencedor, k % 4); assert.ok(aberturaNova(seed, modo, antes)); if (modo === 'arena') assert.ok(a.rival.every((r, i) => r !== antes.rival[i])); if (a.dupla) assert.ok(!a.dupla.every((t) => antes.dupla.includes(t))); antes = a; }
 }
-for (const [modo, n] of [['arena', 4], ['demonios', 4], ['masmorra', 2], ['duplas', 4], ['magos', 2], ['torres', 4], ['campo', 4], ['pontes', 2], ['torneio', 4]].filter(([m]) => m === parte)) for (let i = 1; i <= 60; i++) { // nos outros modos: todos falam, gritam juntos, e ninguém se mexe antes disso
+for (const [modo, n] of [['arena', 4], ['demonios', 2], ['masmorra', 2], ['duplas', 4], ['magos', 2], ['torres', 4], ['campo', 4], ['pontes', 2], ['torneio', 4]].filter(([m]) => m === parte)) for (let i = 1; i <= 60; i++) { // nos outros modos: todos falam, gritam juntos, e ninguém se mexe antes disso
   const s = criar(modo, i), L = [], pos = () => JSON.stringify((s.torres ?? s.warriors).map((w) => [w.x, w.y, w.hp])), P = pos(); assert.equal(s.falas.length, n); assert.equal(new Set(s.falantes).size, n); assert.ok(s.falas.every((f) => f && !f.includes('{') && f.length <= 25), s.falas.join());
   for (let k = 0; k < s.abre.dura * 60; k++) { s.step(); L.push(...s.events); assert.equal(pos(), P); } assert.deepEqual(L.map((e) => e.type), [...Array(n).fill('heroi'), 'grito', ...(modo === 'demonios' ? ['roar'] : [])]); s.step(); assert.ok(s.t > 0); assert.ok(s.abre.dura < 5);
 }

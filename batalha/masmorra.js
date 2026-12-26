@@ -1,6 +1,6 @@
 // Modo "Roguelike": corrida entre duas cores numa masmorra. Ninguém morre: quem apanha fica tonto e perde tempo.
 // A cada sala limpa, cada uma escolhe 1 de 3 melhorias (ataque, defesa ou velocidade), que acumulam. Ganha quem matar mais.
-import { RULES, ARENA, W, DEITADO } from './sim.js';
+import { RULES, ARENA, W } from './sim.js';
 import { SimDemonios, TIPOS, INFERNO } from './demonios.js';
 
 export const MELHORIAS = {
@@ -32,7 +32,7 @@ const PODER = { raio: 105, explosao: 130, espinhos: 170, raioCada: 3, furiaCada:
 
 export class SimMasmorra extends SimDemonios {
   montar() {
-    const { x, y, w, h } = ARENA, L = this.lugar; this.modo = 'masmorra'; this.linha = 0; this.livre = true; // os dois andam pela sala inteira, caçando
+    const { x, y, w, h } = ARENA, L = this.lugar; this.modo = 'masmorra'; this.linha = 0; // os dois andam pela sala inteira, caçando
    
     this.dupla = [L[0], L[1]]; // sorteada; a ordem é o lado de cada uma
     this.total = TOTAL; this.nascidos = this.abatidos = 0; this.squires = []; this.rival = null; this.demons = []; this.kills = [0, 0, 0, 0]; this.itemT = Infinity; this.sala = 0; this.fase = 'luta'; this.faseT = 0; this.ofertas = null; this.melhorias = [0, 1, 2, 3].map(() => ({}));
@@ -51,7 +51,7 @@ export class SimMasmorra extends SimDemonios {
   }
   nasce(tipo, px, py) { // sai do chão em qualquer ponto da sala, longe dos guerreiros e dos outros demônios
     if (px === undefined) { let bs = -1e9; const { x, y, w, h } = ARENA; for (let i = 0; i < 10; i++) { const X = x + w * this.rand(0.1, 0.9), Y = y + h * this.rand(0.2, 0.95), g = Math.min(...this.alive().map((o) => Math.hypot(o.x - X, o.y - Y))), e = Math.min(400, ...this.demons.map((o) => Math.hypot(o.x - X, o.y - Y))); const s = (g < 300 ? -900 : 0) - Math.abs(g - 430) * 0.4 + e + this.r() * 260; if (s > bs) { bs = s; px = X; py = Y; } } }
-    super.nasce(tipo, px, py); const d = this.demons.at(-1); d.surge = tipo === 'chefe' ? 1.1 : 0.55; this.emit('portal', { x: d.x, y: d.y, s: d.s });
+    const d = this.poe(tipo, px, py); d.surge = tipo === 'chefe' ? 1.1 : 0.55; this.emit('portal', { x: d.x, y: d.y, s: d.s });
   }
   get chefe() { return this.demons.find((d) => d.tipo === 'chefe'); }
 
@@ -90,7 +90,6 @@ export class SimMasmorra extends SimDemonios {
     this.emit('escolha', { team: w.team, kind: k, x: w.x, y: w.y });
   }
 
-  afasta() { super.afasta(); const c = this.chefe, topo = ARENA.y + (DEITADO ? 390 : 420); if (c && c.y < topo) { c.y = topo; c.vy = Math.max(0, c.vy); } } // o chefão é alto: não sobe até o placar
   aoAcertar(w, d) {
     const n = this.melhorias[w.team].raio; if (!n || (w.golpes = (w.golpes ?? 0) + 1) % PODER.raioCada) return;
     let de = d; const ja = new Set([d]), pontos = [[w.x, w.y - 60], [d.x, d.y - 50 * d.s]], alvos = [];
