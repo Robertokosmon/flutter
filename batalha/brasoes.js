@@ -9,10 +9,11 @@ export function simbolo(v, team, lw = 5, aco = false) { // centrado em (0,0), un
   if (team === 0) { v.path(aco ? '#fff' : '#ff9a1f', chama(1), lw); g.save(); g.translate(0, 9); v.path(aco ? '#bfeaff' : '#fff0a0', chama(0.52), 0); g.restore(); }
   else if (team === 1) v.path('#fff', (g) => { g.moveTo(-6, -32); g.lineTo(6, -32); g.lineTo(6, -13); g.lineTo(23, -13); g.lineTo(23, -1); g.lineTo(6, -1); g.lineTo(6, 32); g.lineTo(-6, 32); g.lineTo(-6, -1); g.lineTo(-23, -1); g.lineTo(-23, -13); g.lineTo(-6, -13); }, lw);
   else if (team === 2) { v.path('#7a4a26', (g) => { g.moveTo(-5, 4); g.lineTo(5, 4); g.quadraticCurveTo(5, 22, 13, 31); g.lineTo(-13, 31); g.quadraticCurveTo(-5, 22, -5, 4); }, lw); v.path(aco ? '#fff' : '#d8ffb8', (g) => { g.moveTo(-14, 10); g.arc(-15, -2, 12, 0.5 * Math.PI, 1.4 * Math.PI); g.arc(-9, -18, 12, 0.9 * Math.PI, 1.6 * Math.PI); g.arc(7, -21, 12, 1.2 * Math.PI, 0.05 * Math.PI); g.arc(15, -3, 13, 1.65 * Math.PI, 0.5 * Math.PI); }, lw); }
+  else if (team === 5) { v.path('#efe9ff', (g) => { g.moveTo(-14, 30); g.lineTo(-15, 14); g.bezierCurveTo(-36, 6, -30, -32, 0, -32); g.bezierCurveTo(30, -32, 36, 6, 15, 14); g.lineTo(14, 30); }, lw); g.fillStyle = INK; for (const x of [-11, 11]) { g.beginPath(); g.ellipse(x, -4, 7.5, 9, 0, 0, TAU); g.fill(); } g.beginPath(); g.moveTo(0, 5); g.lineTo(-4, 13); g.lineTo(4, 13); g.fill(); for (const x of [-7, 0, 7]) g.fillRect(x - 1.5, 20, 3, 10); } // caveira
   else v.path(aco ? '#fff' : '#fffbe6', lua, lw);
 }
 
-export const COR = [['#ff7a1a', '#ffd23a'], ['#6fb4ff', '#ffffff'], ['#3fd06a', '#d8ffb8'], ['#ffc928', '#fffbe6']];
+export const COR = [['#ff7a1a', '#ffd23a'], ['#6fb4ff', '#ffffff'], ['#3fd06a', '#d8ffb8'], ['#ffc928', '#fffbe6'], null, ['#8a3dff', '#e3d2ff']];
 export function aoEspecial(v, e, solta) { // recebe os eventos 'especial' e 'solta'
   v.golpes = (v.golpes ?? []).filter((x) => x.team !== e.team || x.solta); v.golpes.push({ ...e, solta, t: 0, dura: solta ? 0.95 : 0.8 });
   const [a, b] = COR[v.id(e.team)]; if (!solta) return;
@@ -28,10 +29,10 @@ export function carregando(v, sim, area) { // a luta para e escurece: só quem v
     v.halo(w.x, cy, 160 + 190 * k, a, 0.9); g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.5 * k; g.fillStyle = a; g.translate(w.x, cy);
     for (let i = 0; i < 10; i++) { const q = (i / 10) * TAU + v.f * 0.035; g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(q - 0.09) * 330 * k, Math.sin(q - 0.09) * 330 * k); g.lineTo(Math.cos(q + 0.09) * 330 * k, Math.sin(q + 0.09) * 330 * k); g.fill(); } g.restore();
     g.fillStyle = b; for (let i = 0; i < 14; i++) { const q = i * 2.4, r = 260 * (1 - ((x.t * 2.2 + i * 0.137) % 1)); g.beginPath(); g.arc(w.x + Math.cos(q) * r, cy + Math.sin(q) * r, 6, 0, TAU); g.fill(); }
-    v.boneco(w, sim); g.save(); if (w.tx) g.translate(w.x + w.dir * 175, w.y - 60); else g.translate(w.x, w.y - (sim.magos ? 320 : 262)); const s = 2.1 * back(x.t / 0.22); g.scale(s, s); simbolo(v, v.id(x.team), 4); g.restore(); nome(v, x, 1);
+    v.boneco(w, sim); g.save(); if (w.tx) g.translate(w.x + w.dir * 175, w.y - 60); else g.translate(w.x, w.y - (sim.magos ? 320 : 262 * (w.porte ? 1.38 : 1))); const s = 2.1 * back(x.t / 0.22); g.scale(s, s); simbolo(v, v.id(x.team), 4); g.restore(); nome(v, x, 1);
   }
 }
-function nome(v, x, a) { const g = v.g, s = x.solta ? 1 : 0.7 + 0.3 * back(x.t / 0.2); g.save(); g.globalAlpha = a; g.translate(clamp(x.x, 290, W - 290), x.y - 385 < ARENA.y + (v.banner ? 310 : 160) ? x.y + 95 : x.y - 385); g.scale(s, s); v.label(NOMES[v.id(x.team)], 0, 0, 92, COR[v.id(x.team)][1]); g.restore(); }
+function nome(v, x, a) { const g = v.g, s = x.solta ? 1 : 0.7 + 0.3 * back(x.t / 0.2); g.save(); g.globalAlpha = a; g.translate(clamp(x.x, 290, W - 290), x.y - 385 < ARENA.y + (v.banner ? 310 : 160) ? x.y + 95 : x.y - 385 * (v.sim?.warriors[x.team]?.porte ? 1.15 : 1)); g.scale(s, s); v.label(NOMES[v.id(x.team)], 0, 0, 92, COR[v.id(x.team)][1]); g.restore(); }
 
 const GOLPE = [
   (v, x) => { // roda de labaredas que se abre
@@ -53,6 +54,11 @@ const GOLPE = [
     const k = x.t / x.dura, R = x.raio * 0.86 * ease(k * 2), some = clamp((1 - k) * 3), g = v.g; v.halo(x.x, x.y - 30, R * 1.3, '#ffc928', 0.7 * some); g.save(); g.translate(x.x, x.y - 30);
     for (let i = 0; i < 3; i++) { const q = k * 8.5 + (i * TAU) / 3; g.save(); g.globalCompositeOperation = 'lighter'; for (let j = 0; j < 9; j++) { g.globalAlpha = some * 0.6 * (1 - j / 9); g.strokeStyle = j < 4 ? '#fffbe6' : '#ffc928'; g.lineWidth = 58 * (1 - j / 10); g.beginPath(); g.arc(0, 0, R, q - (j + 1) * 0.15, q - j * 0.15); g.stroke(); } g.restore();
       g.save(); g.globalAlpha = some; g.translate(Math.cos(q) * R, Math.sin(q) * R); g.rotate(q + Math.PI * 1.35 + k * 6); g.scale(3, 3); simbolo(v, 3, 3); g.restore(); } g.restore();
+  },
+  null,
+  (v, x) => { // a noite toma o chão e espadas de sombra saem da terra
+    const k = x.t / x.dura, R = x.raio * ease(k * 2.1), some = clamp((1 - k) * 2.6), g = v.g; g.save(); g.globalAlpha = 0.75 * some; g.fillStyle = '#0b0416'; g.beginPath(); g.ellipse(x.x, x.y, R, R * 0.82, 0, 0, TAU); g.fill(); g.restore(); v.halo(x.x, x.y - 20, R * 1.2, '#7a2fff', 0.8 * some);
+    for (const [n, r, s] of [[12, 0.94, 1], [8, 0.55, 1.25]]) for (let i = 0; i < n; i++) { const q = (i / n) * TAU + r * 3, sobe = ease(clamp((k - (1 - r) * 0.1) * 5)) * some, X = x.x + Math.cos(q) * R * r, Y = x.y + Math.sin(q) * R * r * 0.82, h = 150 * s * sobe; if (h < 3) continue; v.path(i % 2 ? '#8a3dff' : '#c9a6ff', (g) => { g.moveTo(X - 15 * s, Y); g.lineTo(X - 11 * s, Y - h * 0.72); g.lineTo(X + Math.cos(q) * 12, Y - h); g.lineTo(X + 11 * s, Y - h * 0.72); g.lineTo(X + 15 * s, Y); }, 5); }
   },
 ];
 export function barraPoder(v, team, x, y, w, h, p, cor) { // enche até o golpe especial; cheia, pisca

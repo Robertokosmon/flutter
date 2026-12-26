@@ -17,6 +17,7 @@ Para rodar no computador, sirva a pasta (`npx serve .`) e abra no Chrome. Abrir 
 - `contas.js`: seno, cosseno etc. feitos só com contas básicas, usados no mapa grande para a mesma semente dar a mesma luta em qualquer aparelho.
 - `pontes.js`: batalha das pontes, de duas cores (em pé e deitada). Um rio com duas pontes; de cada lado, a torre principal e duas guardas. A principal só pode ser atacada depois que cai uma guarda. Ritmo, investidas, escolha do caminho e defesa em `PONTES`; o desenho fica em `travessia.js`.
 - `monstros.js`: desenho do espectro, da gárgula e da fera.
+- `torneio.js` e `justa.js`: o torneio (só em pé). Seis duelos, um de cada par de cores; o primeiro da tabela enfrenta o Cavaleiro Negro. Tempos e força em `TORNEIO` e `VILAO`; a chance de ele vencer no sorteio livre fica em `SORTE`, no `luta.js`. `justa.js` desenha a cerca, os cartazes, a tabela e o Cavaleiro Negro.
 - `draw.js`: desenho dos guerreiros, da arena e dos efeitos.
 - `cenario/pedra.webp`: o chão da arena (imagem feita no ChatGPT e clareada, com a pedra comum em 1/`CLARO` do `draw.js`). Cada cor tinge a mesma imagem; no vídeo em pé ela vira de lado. Sem o arquivo, aparecem as lajes simples.
 - `provoca.js`: antes da luta, os heróis se provocam nos cantos e gritam. Tempos em `ABERTURA`, frases em `FRASES`. A luta fica parada nesse tempo, então o resultado não muda.
@@ -31,7 +32,7 @@ Para rodar no computador, sirva a pasta (`npx serve .`) e abra no Chrome. Abrir 
 - `narra.js` e `narrador.js` (teste, só no mapa grande): o narrador. `narra.js` simula a luta e escolhe as falas (frases em `FRASES`, importância em `PESO`), só com o que aconteceu. `narrador.js` pede as vozes ao ElevenLabs pela conta de quem está usando a página, mistura e troca o som do vídeo já gravado, sem mexer na imagem. O que foi pago fica guardado no aparelho, por luta.
 - `destino.js`: para onde vão os vídeos. O Google Drive usa o conector do Claude (o Google só aceita uns 7 MB por arquivo, por isso o vídeo vai até 720p; ver `LEVE`). A pasta do computador só funciona com a página instalada como aplicativo do Claude, sem limite de tamanho. O link da pasta de quem usa fica em `minha-pasta.json` (`{ "link", "nome" }`), que não vai para o repositório. A leva de 3, 5 ou 10 vídeos está em `gravar`, no `app.js`.
 - `luta.js`: sorteio e nota das lutas. `app.js`: a tela e a gravação.
-- `node buscar.mjs 2000 arena` (ou `demonios`, `masmorra`, `guerra`, `duplas`, `magos`, `torres`, `campo`, `pontes`): confere o equilíbrio entre as cores.
+- `node buscar.mjs 2000 arena` (ou `demonios`, `masmorra`, `guerra`, `duplas`, `magos`, `torres`, `campo`, `pontes`, `torneio`): confere o equilíbrio entre as cores.
 - `node abertura.test.mjs` e `node serie.test.mjs`: conferem as regras das lutas e das séries.
 - `node testar-serie.mjs pasta`: testa a página com o vídeo deitado.
 - `node --test narra.test.mjs` e `node testar-narra.mjs pasta`: o roteiro do narrador e a página com um ElevenLabs de mentira (precisa de ffmpeg e de Python com numpy).

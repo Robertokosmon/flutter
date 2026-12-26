@@ -190,7 +190,7 @@ async function narrarVideo() { // o primeiro toque mostra o preço; o segundo ge
   } catch (e) { console.error(e); oferta = null; estado(e.amigavel || 'Não consegui pôr a voz no vídeo. O vídeo sem narração continua pronto.', true); }
   finally { trava?.release?.(); ocupado = false; $('barra').hidden = true; botoes(); }
 }
-function nomeDoArquivo(voz = comVoz()) { return `chromus-war-${luta.n ? `youtube-md${luta.n}-` : ''}${{ demonios: 'demonios-', masmorra: 'roguelike-', guerra: '100x100-', duplas: 'duplas-', magos: 'magos-', torres: 'torres-', campo: 'mapa-grande-', pontes: 'pontes-' }[luta.modo] ?? ''}${luta.seed}${voz ? '-narrado' : ''}.mp4`; }
+function nomeDoArquivo(voz = comVoz()) { return `chromus-war-${luta.n ? `youtube-md${luta.n}-` : ''}${{ demonios: 'demonios-', masmorra: 'roguelike-', guerra: '100x100-', duplas: 'duplas-', magos: 'magos-', torres: 'torres-', campo: 'mapa-grande-', torneio: 'torneio-', pontes: 'pontes-' }[luta.modo] ?? ''}${luta.seed}${voz ? '-narrado' : ''}.mp4`; }
 async function salvar() {
   const modo = destino(), E = ENTREGA[modo], v = aSalvar(); if (!E) return salvarNoAparelho(v, nomeDoArquivo());
   estado('Conferindo onde salvar…'); try { const alvo = await E.pronto(), x = Object.assign(novoItem(), { nome: nomeDoArquivo(), blob: v, via: { modo, alvo } }); await despachar(x); if (x.fase === 'feito') entregue = v; else leva.splice(leva.indexOf(x), 1); mostrarLeva(); if (x.fase !== 'feito') estado(x.texto, true); botoes(); } catch (e) { estado(e.amigavel ?? 'Não consegui salvar o vídeo.', true); }

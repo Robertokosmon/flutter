@@ -77,6 +77,12 @@ export class Sim {
   lugares() { const L = [0, 1, 2, 3]; for (let i = 3; i > 0; i--) { const j = Math.floor(this.r() * (i + 1)); [L[i], L[j]] = [L[j], L[i]]; } return L; }
   aliado(a, b) { return a.team === b.team; } // no modo de duplas, os parceiros também são aliados
   dano(w, o, d) { return d; }
+  // ganchos do torneio: alcance de cada um, quem não cai com qualquer golpe, distância entre os corpos e há quanto tempo a luta se arrasta
+  alcance(w) { return w.big > 0 ? RULES.bigReach : RULES.reach; }
+  aguenta(o, crit) { return false; }
+  folga(a, b) { return 112; }
+  chance(q) { return RULES[q]; }
+  demora() { return Math.max(0, this.t - RULES.suddenDeath); }
   // sorteia quem enfrenta quem, sempre diferente das duplas de antes
   duplas() {
     const op = [[1, 0, 3, 2], [2, 3, 0, 1], [3, 2, 1, 0]].filter((p) => !this.rival || p[0] !== this.rival[0]);
@@ -118,7 +124,9 @@ export class Sim {
     for (let k = 0; k < 4; k++) this.squire(this.squires[(o0 + k * dir) % 4], dt);
     if (this.over === null && (this.trocaT -= dt) <= 0 && this.alive().length === 4) { this.duplas(); for (const w of this.warriors) w.troca = this.warriors[this.rival[w.team]]; }
     this.separate();
-    this.spawns(dt);
+    this.spawns(dt); this.marolas(dt);
+  }
+  marolas(dt) { // o chão de quem caiu muda de cor em onda
     for (const v of this.waves) {
       v.r += 1500 * dt;
       this.paint(v.x, v.y, v.r, v.to, (cx, cy) => {
@@ -147,7 +155,7 @@ export class Sim {
     w.st += dt; w.cd -= dt; w.chargeCd -= dt; w.retarget -= dt;
     w.hurt = Math.max(0, w.hurt - dt * 5);
     w.big = Math.max(0, w.big - dt); w.fury = Math.max(0, w.fury - dt);
-    const quick = w.fury > 0 ? 1.55 : 1;
+    const quick = (w.fury > 0 ? 1.55 : 1) * (w.ritmo ?? 1);
     if (this.over !== null) { w.vx *= 0.9; w.vy *= 0.9; w.state = 'win'; this.move(w, dt); return; }
     if (especial(this, w, dt, this.alive().filter((o) => !this.aliado(o, w)))) { this.paint(w.x, w.y, 62, w.team); return; }
     // troca de rival: larga o duelo e parte para cima do outro
@@ -156,7 +164,7 @@ export class Sim {
     if (!w.target || !w.target.alive || (w.retarget <= 0 && w.state === 'run')) this.pickTarget(w);
     const o = w.target; if (!o) return;
     const d = gap(w, o), a = conta.atan2(o.y - w.y, o.x - w.x);
-    const reach = w.big > 0 ? R.bigReach : R.reach;
+    const reach = this.alcance(w);
     if (w.state !== 'swing' && w.state !== 'recover' && w.state !== 'retreat') {
       w.aim = a;
       if (Math.abs(conta.cos(a)) > 0.15) w.face = conta.cos(a) > 0 ? 1 : -1;
@@ -193,7 +201,7 @@ export class Sim {
         if (w.state === 'swing' && w.st > R.swing) { this.setState(w, 'recover'); w.recoverFor = R.recover / quick; }
         break;
       case 'recover':
-        if (w.st > w.recoverFor) { this.setState(w, 'run'); w.cd = this.rand(...R.cooldown) / quick; if (this.r() < 0.4) w.strafe *= -1; if (this.r() < R.retreatChance) this.retreat(w); }
+        if (w.st > w.recoverFor) { this.setState(w, 'run'); w.cd = this.rand(...R.cooldown) / quick; if (this.r() < 0.4) w.strafe *= -1; if (this.r() < this.chance('retreatChance')) this.retreat(w); }
         break;
       case 'retreat': { // abre distância para investir de novo
         const dx = w.rx - w.x, dy = w.ry - w.y, k = conta.hypot(dx, dy) || 1; ax = dx / k; ay = dy / k; sp *= 1.35;
@@ -205,7 +213,7 @@ export class Sim {
         if (w.st > w.blockFor) this.setState(w, 'run');
         break;
       case 'stun':
-        if (w.st > w.stunFor) { this.setState(w, 'run'); if (this.r() < R.retreatChance * 0.6) this.retreat(w); }
+        if (w.st > w.stunFor) { this.setState(w, 'run'); if (this.r() < this.chance('retreatChance') * 0.6) this.retreat(w); }
         break;
     }
     if (w.state === 'run' && this.alive().length === 4) { // cada duelo procura o seu espaço
@@ -234,7 +242,7 @@ export class Sim {
     this.setState(w, 'windup'); w.charged = charged;
     for (const e of this.alive()) {
       if (this.aliado(e, w) || dist(e, w) > 260 || e.target !== w && e !== o) continue;
-      if (this.r() < RULES.blockChance) e.blockDelay = this.rand(0.03, 0.12);
+      if (this.r() < this.chance('blockChance')) e.blockDelay = this.rand(0.03, 0.12);
     }
   }
 
@@ -245,7 +253,7 @@ export class Sim {
       const d = gap(w, o), a = conta.atan2(o.y - w.y, o.x - w.x);
       if (d > reach + 25 || angDiff(a, w.aim) > 1.05) continue;
       const mx = w.x + conta.cos(a) * d * 0.6, my = w.y + conta.sin(a) * d * 0.6 - 30;
-      const push = (e, ang, f) => { e.vx += conta.cos(ang) * f; e.vy += conta.sin(ang) * f; };
+      const push = (e, ang, f) => { f /= e.massa ?? 1; e.vx += conta.cos(ang) * f; e.vy += conta.sin(ang) * f; };
       if (o.shield > 0) { // escudo reforçado: bloqueia de qualquer lado e arremessa quem bateu
         o.shield--; push(w, a + Math.PI, 1050); this.setState(w, 'stun'); w.stunFor = 0.5;
         this.setState(o, 'block'); o.blockFor = 0.15; o.cd = 0; o.target = w;
@@ -264,10 +272,10 @@ export class Sim {
       }
       const crit = this.r() < RULES.critChance || (w.charged && this.r() < 0.25);
       let dmg = this.rand(...RULES.damage) * (crit ? RULES.critMult : 1) * (w.big > 0 ? RULES.bigDamage : 1);
-      dmg *= 1 + Math.max(0, this.t - RULES.suddenDeath) * 0.05;
+      dmg *= 1 + this.demora() * 0.05;
       dmg = Math.round(this.dano(w, o, dmg));
       o.hp -= dmg; o.hurt = 1; push(o, a, crit || w.big > 0 ? 1000 : 680);
-      this.setState(o, 'stun'); o.stunFor = crit ? 0.36 : 0.24; o.blockDelay = 0;
+      if (!this.aguenta(o, crit)) { this.setState(o, 'stun'); o.stunFor = crit ? 0.36 : 0.24; o.blockDelay = 0; }
       if (this.r() < 0.6) { o.target = w; o.retarget = 2; }
       this.emit('hit', { x: mx, y: my, tx: o.x, ty: o.y, team: w.team, victim: o.team, dmg, crit, a });
       this.freeze = crit ? 6 : 3; acumula(this, w, 'bate'); acumula(this, o, 'apanha');
@@ -283,7 +291,7 @@ export class Sim {
   solta(w, E, alvos) { // o especial acerta todos em volta de uma vez
     for (const o of alvos) {
       if (o.state === 'especial' || !o.alive || this.over !== null) continue;
-      const a = conta.atan2(o.y - w.y, o.x - w.x), dmg = Math.round(this.dano(w, o, this.rand(...E.dano) * (1 + Math.max(0, this.t - RULES.suddenDeath) * 0.05))); o.hp -= dmg; o.hurt = 1; o.vx += conta.cos(a) * E.empurra; o.vy += conta.sin(a) * E.empurra;
+      const a = conta.atan2(o.y - w.y, o.x - w.x), dmg = Math.round(this.dano(w, o, this.rand(...E.dano) * (1 + this.demora() * 0.05))), f = E.empurra / (o.massa ?? 1); o.hp -= dmg; o.hurt = 1; o.vx += conta.cos(a) * f; o.vy += conta.sin(a) * f;
       this.setState(o, 'stun'); o.stunFor = E.tonto; o.blockDelay = 0; acumula(this, o, 'apanha'); this.emit('hit', { x: o.x, y: o.y - 40, tx: o.x, ty: o.y, team: w.team, victim: o.team, dmg, crit: true, a }); if (o.hp <= 0) this.kill(o, w);
     }
     for (const s of this.squires) if (!this.aliado(s, w) && s.alive && !(s.down > 0) && dist(w, s) < E.raio) this.knock(s, conta.atan2(s.y - w.y, s.x - w.x), 1.6, 900);
@@ -405,7 +413,7 @@ export class Sim {
   separate() {
     const L = this.alive();
     for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
-      const a = L[i], b = L[j], d = gap(a, b) || 1, min = 112;
+      const a = L[i], b = L[j], d = gap(a, b) || 1, min = this.folga(a, b);
       if (d < min) { const k = (min - d) / 2 / d, dx = (b.x - a.x) * k, dy = (b.y - a.y) * k; a.x -= dx; a.y -= dy; b.x += dx; b.y += dy; this.move(a, 0); this.move(b, 0); }
     }
     const S = this.squires.filter((s) => s.alive);

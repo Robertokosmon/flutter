@@ -70,7 +70,7 @@ export function compor(roteiro, fps, trilha = null, ef = trilha?.efeitos) {
       case 'bola': if (G) { if (cabe('b', t, 0.1)) put(fx, t, G.conjura, 0.6, x); break; } if (cabe('b', t, 0.1)) put(fx, t, b.charge, 0.22, x); break;
       case 'fogo': if (G) { if (cabe('g', t, 0.08)) put(fx, t, G.bola, 0.7, x); break; } if (cabe('g', t, 0.08)) { put(fx, t, b.knock, 0.5, x); put(fx, t, b.d2, 0.16, x); } break;
       case 'baixa': if (cabe('m', t, 0.09)) put(fx, t, pick('hit'), 0.42, x); break;
-      case 'heroi': put(fx, t, b.charge, 0.3, x); if (trilha) { const [voz, alt] = [['H1', 1], ['H2', 1], ['H1', 1.13], ['H2', 0.87]][e.lado]; trecho(fx, trilha.vozes, alt, voz, t + 0.12, ['arena', 'duplas', 'torres'].includes(roteiro.modo) ? 0.6 : 0.8); }; break;
+      case 'heroi': put(fx, t, b.charge, 0.3, x); if (trilha) { const [voz, alt] = [['H1', 1], ['H2', 1], ['H1', 1.13], ['H2', 0.87]][e.lado]; trecho(fx, trilha.vozes, alt, voz, t + 0.12, ['arena', 'duplas', 'torres', 'torneio'].includes(roteiro.modo) ? 0.6 : 0.8); }; break;
       case 'grito': put(fx, t, b.d1, 0.7); if (trilha) trecho(fx, trilha.vozes, 1, roteiro.modo === 'guerra' ? 'G' + (e.lado + 1) : 'G4', t, 1.5); else for (let i = 0; i < 14; i++) put(fx, t + r() * 0.12, pick('grito'), 0.3, 100 + 880 * r()); break;
       case 'marchar': if (trilha) trecho(fx, trilha.vozes, 1, 'G3', t, 1.1); put(fx, t, horn(146.8 * tom, 0.5), 0.5); put(fx, t + 0.42, horn(220 * tom, 1.1), 0.55); break;
       case 'centro': put(fx, t, horn(261.6 * tom, 0.9), 0.4, x); put(fx, t + 0.05, b.d1, 0.7, x); put(fx, t + 0.3, b.d1, 0.6, x); break;
@@ -100,8 +100,8 @@ export function compor(roteiro, fps, trilha = null, ef = trilha?.efeitos) {
       case 'cartas': cartas.push(t); for (let i = 0; i < 3; i++) put(fx, t + 0.12 + i * 0.1, b.grab, 0.3, 300 + 240 * i); break;
       case 'escolha': put(fx, t, b.buff, 0.7, x); put(fx, t, b.buff2, 0.35, x); break;
       case 'cheio': put(fx, t, b.buff, 0.45, x); break;
-      case 'especial': put(fx, t, b.carga, 1.05, x); if (trilha) trecho(fx, trilha.vozes, [1, 1.08, 1.18, 0.9][cor(e.team)], cor(e.team) % 2 ? 'H2' : 'H1', t + 0.1, 0.8); break;
-      case 'solta': if (G) { put(fx, t, b.especial[cor(e.team)], 1.15, x); put(fx, t, b.d1, 0.8, x); break; } put(fx, t, b.d1, 1.05, x); put(fx, t, b.d2, 0.5, x); put(fx, t, b.especial[cor(e.team)], 0.8, x); break;
+      case 'especial': put(fx, t, b.carga, 1.05, x); if (trilha) trecho(fx, trilha.vozes, [1, 1.08, 1.18, 0.9, 0.68][cor(e.team)], cor(e.team) % 2 ? 'H2' : 'H1', t + 0.1, 0.8); break;
+      case 'solta': if (cor(e.team) > 3) { put(fx, t, b.especial[3], 0.8, x); put(fx, t, b.d1, 1.1, x); put(fx, t, b.ronco, 0.9, x); break; } if (G) { put(fx, t, b.especial[cor(e.team)], 1.15, x); put(fx, t, b.d1, 0.8, x); break; } put(fx, t, b.d1, 1.05, x); put(fx, t, b.d2, 0.5, x); put(fx, t, b.especial[cor(e.team)], 0.8, x); break;
       case 'faltam': if (e.n > 5) put(fx, t, b.gongo, 0.5); else put(fx, t, b.bip, 0.9); break;
       case 'fala': put(fx, t, b.bolha, 0.16, x); break;
       case 'heroicaiu': if (G) { mortes.push(t); put(fx, t, G.morte, 1.1, x); put(fx, t, b.d1, 0.8); put(fx, t, b.gongo, 0.4); break; } mortes.push(t); put(fx, t, b.d1, 1.2); put(fx, t, b.d2, 0.5); put(fx, t, b.gongo, 0.5); break;
@@ -132,6 +132,13 @@ export function compor(roteiro, fps, trilha = null, ef = trilha?.efeitos) {
       case 'duelofim': if (G) { put(fx, t, G.fimduelo, 1.1, x); put(fx, t, b.especial[e.team], 0.5, x); put(fx, t, b.d1, 0.6); break; } put(fx, t, b.d1, 1.3); put(fx, t, b.d2, 0.6); put(fx, t, b.especial[e.team], 0.8, x); break;
       case 'faltamchao': put(fx, t, b.gongo, 0.5); break;
       case 'vinganca': put(fx, t + 0.35, b.ronco, 0.5, x); put(fx, t + 0.35, b.buff, 0.5, x); break;
+      // torneio
+      case 'confronto': put(fx, t, b.charge, 0.35, 200); put(fx, t, b.charge, 0.35, 880); put(fx, t + 0.3, pick('clash'), 0.55); put(fx, t + 0.3, b.d1, 0.5); break;
+      case 'lutem': put(fx, t, b.gongo, e.final ? 0.8 : 0.45); if (e.final) put(fx, t, b.d1, 0.9); break;
+      case 'derruba': mortes.push(t); put(fx, t, b.d1, 0.9); put(fx, t, b.crit, 0.5, x); if (G) { put(fx, t, G.morte, 0.6, x); put(fx, t + 0.15, G.torcida[0], 0.45); } else put(fx, t, b.d2, 0.4, x); break;
+      case 'classifica': for (let i = 0; i < 4; i++) put(fx, t + 0.15 + i * 0.32, b.knock, 0.6, i % 2 ? 760 : 320); put(fx, t + 1.55, b.flag, 0.8); put(fx, t + 1.55, b.d1, 0.7); if (G) put(fx, t + 1.6, G.torcida[0], 0.55); break;
+      case 'negro': put(fx, t, b.gongo, 0.8); put(fx, t, b.charge, 0.5, x); break;
+      case 'negrocai': put(fx, t, b.d1, 1.3); put(fx, t, b.d2, 0.7, x); put(fx, t + 0.25, b.ronco, 1.1, x); if (G) put(fx, t, G.cratera, 1.1, x); break;
       case 'win': win = t; if (G) put(fx, t + 0.15, G.torcida[1], 0.8); if (roteiro.modo !== 'arena' && roteiro.modo !== 'duplas' && !trilha) put(fx, t, b.gongo, 0.9); break;
     }
   }
@@ -174,7 +181,7 @@ export async function carregarTrilha(nome = 'sangue') {
   try { const [m, vozes, efeitos] = await Promise.all([baixar(nome), baixar('gritos'), baixar('efeitos').catch((e) => { console.warn(e); return null; })]); return { ...m, vozes, efeitos }; } catch (e) { console.warn(e); return null; }
 }
 
-const VALE = { arena: ['hit', 'block', 'clash', 'superblock'], demonios: ['dhit', 'dkill'], masmorra: ['dhit', 'dkill'], guerra: ['choque'], duplas: ['hit', 'block', 'clash', 'superblock'], magos: ['estouro', 'atinge', 'choquemagia', 'impacto'], torres: ['choque'], campo: ['choque'], pontes: ['choque'] };
+const VALE = { torneio: ['hit', 'block', 'clash', 'superblock'], arena: ['hit', 'block', 'clash', 'superblock'], demonios: ['dhit', 'dkill'], masmorra: ['dhit', 'dkill'], guerra: ['choque'], duplas: ['hit', 'block', 'clash', 'superblock'], magos: ['estouro', 'atinge', 'choquemagia', 'impacto'], torres: ['choque'], campo: ['choque'], pontes: ['choque'] };
 // A música explode no primeiro choque e o golpe final cai na vitória: conta quantos compassos cabem e ajusta a velocidade um tiquinho.
 export function planejar(roteiro, fps, bpm = 140) {
   const seg = (k) => k.frame / fps, win = seg(roteiro.eventos.find((e) => e.type === 'win') ?? { frame: roteiro.total }), choque = roteiro.eventos.find((e) => VALE[roteiro.modo].includes(e.type) && seg(e) > 1.6), bar = 240 / bpm;
