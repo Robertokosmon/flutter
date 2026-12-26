@@ -4,7 +4,7 @@ import { SimTorres, TORRE, TROPA } from './torres.js';
 
 const raiz = (x, y) => Math.sqrt(x * x + y * y), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const CAMPO = {
-  ...TORRE, hp: 1000, alto: 245, rx: 108, ry: 56, onda: 2700, ritmo: [1, 1], garra: [0, 1, 0],
+  ...TORRE, hp: 1000, rx: 108, ry: 56, onda: 2700, ritmo: [1, 1], garra: [0, 1, 0],
   tipos: ['espada', 'espada', 'escudo'], limite: 16, cada: 2.2, reforco: 0.9, // só quem luta de perto. limite: o máximo de cada cor em campo
   marcha: { primeiro: 0.8, cada: 4, menos: 4 }, // a tropa se junta na frente da torre e parte de uma vez para o círculo. menos: com menos gente que isso ninguém sai
   circulo: { precisa: 3, segura: 2.4, folga: 0.18 }, // domina a cor com mais gente dentro (pelo menos "precisa"): leva até "segura" segundos para encher, e é mais rápido quanto maior a folga sobre a segunda
@@ -13,17 +13,14 @@ export const CAMPO = {
 export const CENTRO = { x: 870, y: 1470, r: 262 }, CAMINHO = 104, CASA = 285, FUNDO = 0.85; // o círculo, meia largura da estrada e a clareira de cada torre. FUNDO: círculo e clareiras são mais largos que fundos
 
 export class SimCampo extends SimTorres {
-  constructor(seed) { noMundo(() => super(seed)); this.larg = 1740; this.grande = true; for (const h of this.torres) { h.parte = CAMPO.marcha.primeiro; h.e = 1.25; h.esc = 1; h.invasores = []; } this.dono = -1; this.conquista = [0, 0, 0, 0]; this.dentro = [0, 0, 0, 0]; this.pedras = []; this.mira = null; this.tiro = 0; }
+  constructor(seed) { noMundo(() => super(seed)); this.larg = 1740; this.grande = true; for (const h of this.torres) { h.parte = CAMPO.marcha.primeiro; h.e = 1.25; h.invasores = []; } this.dono = -1; this.conquista = [0, 0, 0, 0]; this.dentro = [0, 0, 0, 0]; this.pedras = []; this.mira = null; this.tiro = 0; }
   step() { noMundo(() => { super.step(); if (this.t <= 0 || this.over !== null || this.frame % 6) return; for (const h of this.torres) if (h.vivo) this.partir(h); this.disputa(); this.atirarPedra(); }); }
   get K() { return CAMPO; }
   get nome() { return 'campo'; }
   canto(l) { const { x, y, w, h } = ARENA; return [l % 2 ? x + w - 190 : x + 190, l < 2 ? y + 480 : y + h - 150]; }
   preparar(seed) { super.preparar(seed); for (const h of this.torres) for (let i = 0; i < 6; i++) { this.nascer(h, { classe: i % 3 === 2 ? 'escudo' : 'espada', rumo: null }); const s = this.soldados.at(-1); [s.x, s.y] = this.lugarEmCasa(s, h); s.vx = 0; s.sai = 0; } this.events = []; }
 
-  // ---- as torres só soltam gente: o herói não atira e ninguém precisa defender, porque ninguém ataca
-  torre(h, dt) { h.treme = Math.max(0, h.treme - dt * 5); h.st += dt; if (h.vivo && this.over === null) this.levas(h, dt); }
-  vigiar() {}
-  encher() {}
+  vigiar() {} // ninguém precisa defender a torre, porque ninguém vai até ela
   nascer(h, f) { super.nascer(h, f); const s = this.soldados.at(-1); s.desvio = this.rand(-1, 1); }
 
   lugarEmCasa(s, h) { const a = conta.atan2(CENTRO.y - h.ty, CENTRO.x - h.tx) + s.desvio * 0.42, d = 225 + (s.i % 3) * 34; return [h.tx + conta.cos(a) * d, h.ty + 10 + conta.sin(a) * d * 0.88]; } // na boca da estrada

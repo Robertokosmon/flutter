@@ -119,7 +119,7 @@ export class View {
         case 'vinganca': if (this.banner) Object.assign(this.banner, { sub: 'O parceiro quer vingança!', subC: GOLD, life: 1.9 }); this.text('Vingança!', e.x, e.y - 175, T.l, 62, { life: 1.2 }); this.burst(e.x, e.y - 40, 26, '#ff8a2a', 460, { s: 10, t: 0.8 }); this.rings.push({ x: e.x, y: e.y - 50, r: 220, v: -320, a: 1.2, c: T.c, w: 16 }); break;
         // 100 contra 100
         case 'heroi': this.shake = Math.max(this.shake, 5); break;
-        case 'grito': this.shake = 15; this.berro = { ...e, t: 0 }; if (sim.torres) { for (const h of sim.herois) this.rings.push({ x: h.x, y: h.y - 60, r: 30, v: 520, a: 1, c: this.T[h.team].c, w: 12 }); } else if (!sim.soldados) { for (const w of sim.warriors) if (w.alive) { this.burst(w.x, w.y, 9, '#cfc4b5', 170, { s: 18, t: 0.6, g: -50, kind: 'dust' }); this.rings.push({ x: w.x, y: w.y - 40, r: 30, v: 520, a: 1, c: this.T[w.team].c, w: 12 }); } } else for (let i = 0; i < 26; i++) this.burst(...(DEITADO ? [e.x + (e.lado ? -1 : 1) * 170 + (this.r() - 0.5) * 460, 360 + i * 25] : [110 + i * 34, e.y + (this.r() - 0.5) * 300 + 20]), 1, '#cfc4b5', 90, { s: 20, t: 0.7, g: -50, kind: 'dust' }); break;
+        case 'grito': this.shake = 15; this.berro = { ...e, t: 0 }; if (sim.torres) { for (const h of sim.pontes ? sim.herois : sim.torres) this.rings.push({ x: h.x, y: h.y - 60, r: 30, v: 520, a: 1, c: this.T[h.team].c, w: 12 }); } else if (!sim.soldados) { for (const w of sim.warriors) if (w.alive) { this.burst(w.x, w.y, 9, '#cfc4b5', 170, { s: 18, t: 0.6, g: -50, kind: 'dust' }); this.rings.push({ x: w.x, y: w.y - 40, r: 30, v: 520, a: 1, c: this.T[w.team].c, w: 12 }); } } else for (let i = 0; i < 26; i++) this.burst(...(DEITADO ? [e.x + (e.lado ? -1 : 1) * 170 + (this.r() - 0.5) * 460, 360 + i * 25] : [110 + i * 34, e.y + (this.r() - 0.5) * 300 + 20]), 1, '#cfc4b5', 90, { s: 20, t: 0.7, g: -50, kind: 'dust' }); break;
         case 'marchar': this.shake = 14; this.banner = { s: sim.pontes ? 'Às pontes!' : sim.torres ? 'Abram os portões!' : 'Avançar!', c: '#fff', t: 0, life: 0.9, y: DEITADO ? 660 : 922 }; break;
         case 'choque': this.shake = 26; this.burst(e.x, e.y - 20, 40, '#fff1b0', 900, { s: 7, t: 0.5 }); this.rings.push({ x: e.x, y: e.y, r: 20, v: 1100, a: 1, c: '#fff1b0', w: 14 }); break;
         case 'toque': this.burst(e.x, e.y, 3, T.l, 360, { a: e.a, s: 5, t: 0.25 }); break;
@@ -139,7 +139,7 @@ export class View {
       }
     }
     if (this.baloes) { for (const b of this.baloes) b.t += dt; this.baloes = this.baloes.filter((b) => b.t < b.dura && b.w.alive !== false && b.w.vivo !== false); }
-    for (const w of sim.herois ?? sim.warriors) {
+    for (const w of sim.torres && !sim.pontes ? sim.torres : sim.herois ?? sim.warriors) {
       this.hp[w.team] += (w.hp / (w.max ?? RULES.hp) - this.hp[w.team]) * 0.07;
       if (!w.alive) continue;
       if (w.state === 'charge' && this.f % 3 === 0) this.burst(w.x, w.y, 1, '#cfc4b5', 60, { s: 16, t: 0.5, g: -60, kind: 'dust' });
@@ -413,12 +413,12 @@ export class View {
     if (!b.tela) return; const g = this.g, m = g.getTransform(), z = 66, k = back(b.t / 0.16) * clamp((b.dura - b.t) * 8), X = (b.tela[0] - m.e) / m.a, y = (b.tela[1] - m.f) / m.d + 34; if (k <= 0.02) return; g.font = `${z}px "${FONT}"`; const l = g.measureText(b.s).width + z, h = z * 1.42, x = clamp(X, l / 2 + 24, W - l / 2 - 24), p = clamp(X - x, -l / 2 + 40, l / 2 - 40);
     const f = (g) => { g.roundRect(-l / 2, 18, l, h, h * 0.36); g.moveTo(p - 16, 21); g.lineTo(p, -4); g.lineTo(p + 16, 21); }; g.save(); g.translate(x + p, y); g.scale(k, k); g.translate(-p, 0); this.path('#fff', f, 9); this.path('#fff', f, 0); this.label(b.s, 0, 18 + h / 2 + 2, z, this.T[b.team].d, { lw: 0.01 }); g.restore();
   }
-  tropa(s, venceu) {
+  tropa(s, venceu) { // o soldado campeão cresce na festa das torres
     if (s.max) { this.heroi(s, this.sim); return; }
     const G = this.grita?.[s.lado] ?? -1, u = G - Math.hypot(s.x - (s.lado ? W : 0), 0) / 4500, urra = u > 0 && u < 0.95; // o grito corre pela tropa, a partir do herói
     if (urra) { const g = this.g, w = Math.abs(Math.sin(u * 9.9)); g.save(); g.translate(s.x, s.y - w * 17); g.scale(s.face * CAIXA.s, CAIXA.s); g.drawImage(this.poseSoldado(s.team, s.classe, 'ataque', s.classe === 'escudo' ? Math.round(w * 3) : s.classe === 'mago' ? 2 : s.classe === 'arco' ? 0 : w > 0.5 ? 0 : 1, false), -CAIXA.x, -CAIXA.y, CAIXA.w, CAIXA.h); g.restore(); return; }
-    const g = this.g, bate = s.state === 'ataque', k = bate ? Math.min(POSES.ataque - 1, Math.floor((s.st / 0.4) * POSES.ataque)) : Math.floor(((s.walk / TAU) % 1) * POSES.anda), hop = venceu ? (s.pulo = Math.abs(Math.sin(this.f * 0.14 + (s.i ?? 0))) * 20 * (1 - (s.calma ?? 0))) : bate ? 0 : Math.abs(Math.sin(s.walk)) * Math.min(1, Math.hypot(s.vx, s.vy) / 80) * 5;
-    g.save(); g.translate(s.x, s.y - hop); g.scale(s.face * CAIXA.s * this.gente, CAIXA.s * this.gente); g.drawImage(this.poseSoldado(s.team, s.classe, bate ? 'ataque' : 'anda', k, s.hurt > 0.7), -CAIXA.x, -CAIXA.y, CAIXA.w, CAIXA.h); g.restore();
+    const F = this.sim?.festa, z = this.gente * (F?.w === s && this.sim.torres ? 1 + 0.65 * clamp((this.f - this.winAt) / 70) : 1); const g = this.g, bate = s.state === 'ataque', k = bate ? Math.min(POSES.ataque - 1, Math.floor((s.st / 0.4) * POSES.ataque)) : Math.floor(((s.walk / TAU) % 1) * POSES.anda), hop = venceu ? (s.pulo = Math.abs(Math.sin(this.f * 0.14 + (s.i ?? 0))) * 20 * (1 - (s.calma ?? 0))) : bate ? 0 : Math.abs(Math.sin(s.walk)) * Math.min(1, Math.hypot(s.vx, s.vy) / 80) * 5;
+    g.save(); g.translate(s.x, s.y - hop); g.scale(s.face * CAIXA.s * z, CAIXA.s * z); g.drawImage(this.poseSoldado(s.team, s.classe, bate ? 'ataque' : 'anda', k, s.hurt > 0.7), -CAIXA.x, -CAIXA.y, CAIXA.w, CAIXA.h); g.restore();
   }
   sombras(L) { const g = this.g; g.fillStyle = 'rgba(0,0,0,.4)'; g.beginPath(); for (const s of L) { g.moveTo(s.x + 21, s.y); g.ellipse(s.x, s.y, 21, 7, 0, 0, TAU); } g.fill(); }
   queda(q) { if (q.classe === 'heroi') q = { ...q, classe: 'espada', gr: 1.8 }; const g = this.g, k = q.t / 0.45, a = Math.cos(q.a) >= 0 ? 1 : -1; g.save(); g.globalAlpha = clamp((1 - k) * 2.5); g.translate(q.x + a * 34 * ease(k), q.y - Math.sin(k * Math.PI) * 30); g.rotate(a * 1.6 * ease(k * 1.3)); g.scale(q.face * CAIXA.s * (q.gr ?? 1), CAIXA.s * (q.gr ?? 1)); g.drawImage(this.poseSoldado(q.team, q.classe, 'anda', 0, k < 0.2), -CAIXA.x, -CAIXA.y, CAIXA.w, CAIXA.h); g.restore(); }

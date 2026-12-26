@@ -47,7 +47,7 @@ export function torres(v, sim) { // [altura no chão, desenhar]
   const g = v.g, L = sim.torres.flatMap((h) => {
     const T = v.T[h.team], d = estrago(h), t = h.treme > 0 ? Math.sin(v.f * 2.3) * 4 * h.treme : 0, x = h.tx + t, y = h.ty; if (!h.vivo) return [noTamanho(g, h, [y - 20, () => { sombra(g, h.tx, y); cola(v, foto(v, 'r' + h.team, () => ruina(v, T)), h.tx, y); }])];
     const L = [[y, () => { sombra(g, h.tx, y); v.halo(h.tx, y - 90, 210, T.c, 0.35); cola(v, foto(v, 'c' + h.team + d, () => corpo(v, T, h.team, d)), x, y); bandeira(v, T, x, y); if (d) fumaca(v, h, d); }]], frente = () => { cola(v, foto(v, 'm' + h.team + d, () => muralha(v, T, d)), x, y); };
-    if (h.faixa >= 0) return [...L, [y + 0.1, () => vigia(v, h, x, y)], [y + 0.2, frente]].map((l) => noTamanho(g, h, l)); if (h.e) { const [a, b] = [noTamanho(g, h, L[0]), noTamanho(g, h, [y + 0.2, frente])]; return v.winAt && h.team === v.winner ? [a, b, [Math.max(h.y, y + 0.3), () => v.heroi(h, sim)]] : [a, [y + 0.1, () => v.heroi(h, sim)], b]; }
+    if (h.faixa >= 0) return [...L, [y + 0.1, () => vigia(v, h, x, y)], [y + 0.2, frente]].map((l) => noTamanho(g, h, l)); if (h.faixa === undefined) return [...L, [y + 0.2, frente]].map((l) => noTamanho(g, h, l)); // só exército: não tem ninguém em cima
     if (v.winAt && h.team === v.winner) return [...L, [y + 0.2, frente], [Math.max(h.y, y + 0.3), () => v.heroi(h, sim)]]; return [...L, [y + 0.1, () => v.heroi(h, sim)], [y + 0.2, frente]];
   }); return L;
 }
@@ -72,11 +72,11 @@ export function eventoTorre(v, e, sim) { // devolve true quando o aviso já foi 
     v.shake = 38; v.flash = 0.6; v.banner = { s: `Caiu a torre ${DELA[v.id(e.team)]}!`, c: T.c, sub: `${P.name} derrubou`, subC: P.c, t: 0, life: 1.8, y: 929, z: 92 };
   } else return false; return true;
 }
-export function hudTorres(v, sim) { // a vida de cada torre, quantos soldados estão em campo e o especial enchendo
+export function hudTorres(v, sim) { // a vida de cada torre, quantos soldados estão em campo
   const g = v.g, bw = 228, gap = 20, x0 = (W - bw * 4 - gap * 3) / 2, y = 208;
   sim.torres.forEach((h, i) => { const T = v.T[i], x = x0 + i * (bw + gap); g.save(); if (!h.vivo) g.globalAlpha = 0.4; v.label(T.name, x + 2, y + 2, 36, h.vivo ? T.c : '#8b8794', { align: 'left' });
     if (h.vivo) { g.save(); g.translate(x + bw - 60, y - 3); g.scale(0.32, 0.32); emblema(v, T, i, 'escudo'); g.restore(); const n = sim.dentro?.[i] ?? sim.vivos[i], topo = sim.dentro && n > 0 && n === Math.max(...sim.dentro); v.label(String(n), x + bw - 22, y - 1, topo ? 54 : 42, topo ? '#ffd35a' : '#fff'); } // no mapa grande conta só quem está dentro do círculo
     if (sim.dono === i && h.vivo) { const o = (k) => Math.sin(v.f * 0.14 + k * 3) * 2.5; g.save(); g.translate(x + bw / 2 - 26, y - 78 + Math.abs(Math.sin(v.f * 0.1)) * -5); v.path('#7a4a26', (g) => g.roundRect(-3, 0, 6, 50, 3), 6); g.translate(3, 3); v.path(T.c, (g) => { g.moveTo(0, 0); g.quadraticCurveTo(24, o(0.5), 54, 3 + o(1)); g.lineTo(43, 16); g.lineTo(54, 30 + o(1)); g.quadraticCurveTo(24, 27 + o(0.5), 0, 28); }, 6); g.restore(); } // quem está com a bandeira do centro
     v.path('#1d1924', (g) => g.roundRect(x, y + 28, bw, 26, 7), 8); if (v.hp[i] > 0.01) { g.fillStyle = '#fff'; g.fillRect(x + 3, y + 31, (bw - 6) * clamp(v.hp[i]), 20); } g.fillStyle = T.c; g.fillRect(x + 3, y + 31, (bw - 6) * clamp(h.hp / h.max), 20); g.restore();
-    if (h.vivo) { if (sim.dentro) { const k = sim.dono === i ? 1 : sim.conquista[i]; v.path('#1d1924', (g) => g.roundRect(x, y + 61, bw, 15, 5), 6); g.fillStyle = sim.dono === i ? '#ffd35a' : '#fff0ae'; g.fillRect(x + 3, y + 64, (bw - 6) * k, 9); } else barraPoder(v, i, x + 3, y + 64, bw - 6, 9, h.poder, '#fff0ae'); } else v.label('caiu', x + bw / 2, y + 42, 32, '#ff7a86'); });
+    if (h.vivo) { if (sim.dentro) { const k = sim.dono === i ? 1 : sim.conquista[i]; v.path('#1d1924', (g) => g.roundRect(x, y + 61, bw, 15, 5), 6); g.fillStyle = sim.dono === i ? '#ffd35a' : '#fff0ae'; g.fillRect(x + 3, y + 64, (bw - 6) * k, 9); } } else v.label('caiu', x + bw / 2, y + 42, 32, '#ff7a86'); });
 }
