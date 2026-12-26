@@ -72,7 +72,7 @@ export class SimTorneio extends Sim {
     if (k < 1) return; const w = Q.ganha, o = w === a ? b : a, ang = w === a ? 0 : Math.PI, f = 1500 / (o.massa ?? 1), dmg = Math.min(Math.round(this.dano(w, o, V.dano)), Math.floor(o.hp) - 30); this.trava = null; // nunca derruba: a luta acaba num golpe
     if (dmg > 0) { o.hp -= dmg; this.emit('hit', { x: o.x, y: o.y - 40, tx: o.x, ty: o.y, team: w.team, victim: o.team, dmg, crit: true, a: ang }); } o.hurt = 1; o.vx = Math.cos(ang) * f; o.vy = 0; this.setState(o, 'stun'); o.stunFor = 0.75; this.setState(w, 'run'); w.cd = 0.15; w.chargeCd = 0.35; w.target = o; this.freeze = 8; this.slow = 14; this.emit('travafim', { x: cx, y: Q.y, team: w.team, victim: o.team });
   }
-  emocao() { if (!this.decidiu && this.relogio > (this.final ? VILAO : TORNEIO).decide) { this.decidiu = true; this.emit('tudo', { x: W / 2, y: ARENA.y + 500 }); }
+  emocao() { if (this.over !== null) return; if (!this.decidiu && this.relogio > (this.final ? VILAO : TORNEIO).decide) { this.decidiu = true; this.emit('tudo', { x: W / 2, y: ARENA.y + 500 }); }
     // quem está quase caindo reage; na metade da vida do Cavaleiro Negro, os outros escudeiros entram
     for (const w of this.alive()) if (!w.porte && !w.sangue && w.hp > 0 && w.hp < w.max * TORNEIO.sangue) { w.sangue = true; w.fury = Math.max(w.fury, 3); w.poder = Math.min(99, w.poder + 25); this.emit('sangue', { x: w.x, y: w.y, team: w.team }); }
     if (this.final && this.furioso && !this.ajuda && this.etapaT - this.raivaT > 1.6 && this.over === null) { this.ajuda = true; for (const s of this.squires) if (s.team !== this.campeao) { s.livre = true; s.entra = 1.1; } this.emit('reforco', { x: W / 2, y: this.cerca, team: this.campeao }); }
