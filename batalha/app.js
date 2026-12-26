@@ -3,6 +3,7 @@ import { W, H, FPS, formato } from './sim.js';
 import { sortear } from './luta.js';
 import { usarChao } from './draw.js';
 import { Filme, avulsa, montar, sortearSerie, DE_DOIS } from './serie.js';
+import { abrirSaga, FilmeSaga } from './saga/saga.js';
 import { NARRADOS } from './narra.js';
 import { orcar, gerar, dublar, trocarSom, temPronta } from './narrador.js';
 import { amostra, compor, mixar, comporSerie, carregarTrilha, MUSICAS, SR } from './som.js';
@@ -19,8 +20,9 @@ const historico = []; let pedido = 0; // só o último toque no play vale
 const downloads = window.claude?.use ? window.claude.use('downloads').catch(() => null) : Promise.resolve(undefined);
 
 const quadro = () => Math.min(luta.total, base + (tocando ? Math.max(0, Math.floor((ac.currentTime - inicio) * FPS)) : 0));
+const novoFilme = (g, k) => (luta.saga ? new FilmeSaga(luta, g, k) : new Filme(luta, g, k));
 function irPara(n) {
-  filme ??= new Filme(luta, ctx, K); filme.ir(n); filme.draw();
+  filme ??= novoFilme(ctx, K); filme.ir(n); filme.draw();
 }
 const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 function mostrarTempo(n) { const p = $('tempo'); p.value = n; p.style.setProperty('--p', (n / luta.total) * 100 + '%'); p.setAttribute('aria-valuetext', mmss(n / FPS)); $('relogio').textContent = `${mmss(n / FPS)} / ${mmss(luta.total / FPS)}`; }
@@ -34,8 +36,8 @@ function botoes() {
 
 const escolhida = () => document.querySelector('input[name=musica]:checked').value; // '' varia, 'nenhuma' desliga
 let saco = []; // as seis tocam antes de alguma repetir
-function proxima() { const e = escolhida(); if (MUSICAS[e]) return e; if (!saco.length) { saco = Object.keys(MUSICAS); for (let i = 5; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [saco[i], saco[j]] = [saco[j], saco[i]]; } if (saco.at(-1) === luta?.musicas?.at(-1)) saco.unshift(saco.pop()); } return saco.pop(); }
-function legenda() { const m = luta.musicas; $('numero').textContent = `${luta.n ? `Melhor de ${luta.n} nº ${luta.seed}` : `Luta nº ${luta.seed}`}${escolhida() === 'nenhuma' ? '' : ' · ' + (new Set(m).size > 1 ? 'uma música por round' : MUSICAS[m[0]])}`; }
+function proxima() { const e = escolhida(); if (MUSICAS[e]) return e; if (tipo() === 'saga') return 'esperanca'; if (!saco.length) { saco = Object.keys(MUSICAS); for (let i = 5; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [saco[i], saco[j]] = [saco[j], saco[i]]; } if (saco.at(-1) === luta?.musicas?.at(-1)) saco.unshift(saco.pop()); } return saco.pop(); }
+function legenda() { const m = luta.musicas; $('numero').textContent = `${luta.n ? `Melhor de ${luta.n} nº ${luta.seed}` : luta.saga ? luta.titulo : `Luta nº ${luta.seed}`}${escolhida() === 'nenhuma' ? '' : ' · ' + (new Set(m).size > 1 ? 'uma música por round' : MUSICAS[m[0]])}`; }
 const musicas = (n) => { const e = proxima(); return Array.from({ length: n }, (_, i) => (i && !MUSICAS[escolhida()] ? proxima() : e)); };
 async function preparaSom() { // só compõe quando precisa. Devolve false se a pessoa trocou de luta no meio
   const l = luta, M = l.musicas, comMusica = escolhida() !== 'nenhuma'; if (l.n) { // a série é montada round a round, direto no som final, para caber na memória do celular
@@ -63,13 +65,14 @@ function vestir(n) { // a página acompanha o formato: tela deitada e só os mod
   formato(!!n); document.body.classList.toggle('deitado', !!n); if (tela.width !== W * K) { tela.width = W * K; tela.height = H * K; } for (const e of document.querySelectorAll('input[name=tipo]')) e.parentElement.hidden = !!n && !DE_DOIS.includes(e.value);
 }
 function abrir(receita) { // { seed, modo, musicas } ou uma série: { modo, n, par, seeds, fala, musicas }
-  const { modo, n = 0 } = receita; pausar(); vestir(n); $('f-' + n).checked = true; luta = n ? montar(receita) : avulsa(receita.seed, modo); luta.musicas = receita.musicas; luta.receita = receita; $('t-' + modo).checked = true; filme = null; som = mix = buffer = null; semVideo(); base = 0; $('tempo').max = luta.total; $(fluido[n ? 1 : 0] ? 'q-60' : 'q-30').checked = true; tamanhos(); irPara(0); mostrarTempo(0); guarda.gravar({ seed: luta.seed, modo, toca: luta.musicas[0], serie: n ? receita : null }); legenda(); carregarTrilha(luta.musicas[0]);
+  const { modo, n = 0 } = receita; pausar(); vestir(n); $('f-' + n).checked = true; luta = n ? montar(receita) : modo === 'saga' ? abrirSaga(receita.seed) : avulsa(receita.seed, modo); document.body.classList.toggle('saga', modo === 'saga'); luta.musicas = receita.musicas; luta.receita = receita; $('t-' + modo).checked = true; filme = null; som = mix = buffer = null; semVideo(); base = 0; $('tempo').max = luta.total; $(fluido[n ? 1 : 0] ? 'q-60' : 'q-30').checked = true; tamanhos(); irPara(0); mostrarTempo(0); guarda.gravar({ seed: luta.seed, modo, toca: luta.musicas[0], serie: n ? receita : null }); legenda(); carregarTrilha(luta.musicas[0]);
 }
 async function nova() {
-  if (ocupado) return; pausar(); ocupado = 'sorteio'; botoes(); const n = rodadas(); if (n && !DE_DOIS.includes(tipo())) $('t-duplas').checked = true;
+  if (ocupado) return; pausar(); if (tipo() === 'saga' && !rodadas()) { if (luta.saga) return; const antes = luta.receita; abrir({ modo: 'saga', seed: 1, musicas: musicas(1) }); historico.push(antes); botoes(); return estado('Casa 1 pronta. Aperte play.'); }
+  ocupado = 'sorteio'; botoes(); const n = rodadas(); if (n && !DE_DOIS.includes(tipo())) $('t-duplas').checked = true;
   estado(n ? `Sorteando uma melhor de ${n} com as mesmas duas cores…` : 'Sorteando uma luta boa…'); await pausa(30);
   const v = document.querySelector('input[name=vence]:checked').value, vence = v === '' ? null : +v, antes = luta, modo = tipo(); let pronto = false;
-  try { formato(!!n); const s = n ? await sortearSerie(vence, modo, n, antes) : { modo, seed: await sortear(vence, modo, antes.n ? null : antes) }; abrir({ ...s, musicas: musicas(s.seeds?.length ?? 1) }); historico.push(antes.receita); pronto = true; estado(n ? `Série nova pronta: melhor de ${n}, acaba em ${luta.rounds.length} rounds, ${mmss(luta.total / FPS)}. Aperte play.` : 'Luta nova pronta. Aperte play.'); } finally { if (!pronto) abrir(antes.receita); ocupado = false; botoes(); }
+  try { formato(!!n); const s = n ? await sortearSerie(vence, modo, n, antes) : { modo, seed: await sortear(vence, modo, antes.n || antes.saga ? null : antes) }; abrir({ ...s, musicas: musicas(s.seeds?.length ?? 1) }); historico.push(antes.receita); pronto = true; estado(n ? `Série nova pronta: melhor de ${n}, acaba em ${luta.rounds.length} rounds, ${mmss(luta.total / FPS)}. Aperte play.` : 'Luta nova pronta. Aperte play.'); } finally { if (!pronto) abrir(antes.receita); ocupado = false; botoes(); }
 }
 
 const script = (src) => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error('não carregou ' + src)); document.head.append(s); });
@@ -104,7 +107,7 @@ async function gravar() {
     if (!(await preparaSom())) throw new Error('som');
     const fps = +document.querySelector('input[name=quadros]:checked').value, passo = FPS / fps, n = Math.floor(luta.total / passo), cv = new OffscreenCanvas(W, H), g = cv.getContext('2d', { alpha: false });
     for (let vez = 0, ajuste = 1; !video; vez++) { // quase sempre uma vez só
-      const f = new Filme(luta, g), pedacos = luta.n ? new Pedacos() : null; let bytes = 0, passou = 0;
+      const f = novoFilme(g, 1), pedacos = luta.n ? new Pedacos() : null; let bytes = 0, passou = 0;
       saida = new M.Output(pedacos ? { format: new M.Mp4OutputFormat({ fastStart: false }), target: new M.StreamTarget(pedacos.fluxo(), { chunked: true, chunkSize: 8 << 20 }) } : { format: new M.Mp4OutputFormat({ fastStart: 'in-memory' }), target: new M.BufferTarget() });
       const faixaV = new M.CanvasSource(cv, { codec: 'avc', bitrate: Math.floor(taxa(fps) * ajuste), keyFrameInterval: 2, onEncodedPacket: (p) => { bytes += p.byteLength; } }), faixaA = new M.AudioBufferSource({ codec: 'aac', bitrate: SOM });
       saida.addVideoTrack(faixaV, { frameRate: fps }); saida.addAudioTrack(faixaA); await saida.start();
@@ -144,7 +147,7 @@ async function narrarVideo() { // o primeiro toque mostra o preço; o segundo ge
 }
 async function salvar() {
   const arquivo = comVoz() ? narrado : video;
-  const filename = `chromus-war-${luta.n ? `youtube-md${luta.n}-` : ''}${{ demonios: 'demonios-', masmorra: 'roguelike-', guerra: '100x100-', duplas: 'duplas-', magos: 'magos-', torres: 'torres-', campo: 'mapa-grande-', pontes: 'pontes-' }[luta.modo] ?? ''}${luta.seed}${comVoz() ? '-narrado' : ''}.mp4`, d = await downloads;
+  const filename = `chromus-war-${luta.n ? `youtube-md${luta.n}-` : ''}${{ demonios: 'demonios-', masmorra: 'roguelike-', guerra: '100x100-', duplas: 'duplas-', magos: 'magos-', torres: 'torres-', campo: 'mapa-grande-', pontes: 'pontes-', saga: 'saga-casa-' }[luta.modo] ?? ''}${luta.seed}${comVoz() ? '-narrado' : ''}.mp4`, d = await downloads;
   if (d === undefined) { const a = document.createElement('a'); a.href = URL.createObjectURL(arquivo); a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); estado('Vídeo enviado para os downloads.'); return; }
   if (!d) { estado('Não dá para salvar por aqui. Abra esta página no Chrome, com a sua conta do Claude.', true); return; }
   try { await d.save({ filename, data: arquivo }); estado('Vídeo salvo. No celular, abra a Galeria e procure o álbum Download.'); }

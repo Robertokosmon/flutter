@@ -119,6 +119,18 @@ export function compor(roteiro, fps, trilha = null, ef = trilha?.efeitos) {
       case 'flag': put(fx, t, b.flag, 0.75, x); break;
       case 'buff': put(fx, t, b.buff, 0.6, x); put(fx, t, b.buff2, 0.3, x); break;
       case 'death': if (G) { mortes.push(t); put(fx, t, G.morte, 1.2, x); put(fx, t, b.d1, 0.9); put(fx, t, b.d3, 0.25); break; } mortes.push(t); put(fx, t, b.d1, 1.3); put(fx, t, b.d2, 0.6); put(fx, t, b.d3, 0.4); break;
+      // saga
+      case 'petalas': { const d = e.dura; put(fx, t, env(noise(d, 500, 5200), (q) => Math.sin((Math.PI * q) / d) ** 0.7 * (0.55 + 0.45 * Math.sin(q * 11)) * 0.6), 0.32, x); for (let q = 0.2; q < d - 0.3; q += 0.21) put(fx, t + q, pick('swing'), 0.16, 200 + 680 * r()); break; }
+      case 'surge': put(fx, t - 0.1, G ? G.salto : b.charge, 0.6, x); put(fx, t, bell([880, 1318, 1760], 0.5, 0.04), 0.22, x); break;
+      case 'carrega': put(fx, t, b.carga, 0.9, x); break;
+      case 'cipo': for (const q of [0, 0.18, 0.34, 0.5, 0.68]) put(fx, t + q, pick('claw'), 0.22, x); break;
+      case 'queima': put(fx, t, env(noise(1.6, 200, 3400), (q) => Math.exp(-q * 2) * (0.6 + 0.4 * Math.sin(q * 83) * Math.sin(q * 31))), 0.4, x); break;
+      case 'coracao': put(fx, t, drum(46, 0.4, 9), 1.1); put(fx, t + 0.2, drum(40, 0.4, 10), 0.75); break;
+      case 'porta': put(fx, t, b.d1, 1); put(fx, t, b.knock, 0.9); put(fx, t, b.d2, 0.4); break;
+      case 'range': put(fx, t, env(noise(0.7, 90, 700), (q) => Math.sin((Math.PI * q) / 0.7) * (0.5 + 0.5 * Math.sin(q * 90))), 0.45); break;
+      case 'passo': put(fx, t, b.knock, 0.35, x); put(fx, t + 0.17, b.knock, 0.22, x); break;
+      case 'desce': put(fx, t, whoosh(2.2, 150, 1800), 0.5); break;
+      case 'acende': put(fx, t, b.especial[0], 0.7, x); put(fx, t, b.flag, 0.7, x); if (G) put(fx, t + 0.2, G.torcida[1], 0.7); break;
       // magos
       case 'esfera': if (G) { if (cabe('e', t, 0.05)) put(fx, t, G.conjura, 0.8, x); break; } if (cabe('e', t, 0.05)) put(fx, t, b.charge, 0.34, x); break;
       case 'estouro': if (G) { if (cabe('o', t, 0.07)) put(fx, t, G.estouro, 0.8, x); break; } if (cabe('o', t, 0.07)) { put(fx, t, b.knock, 0.62, x); put(fx, t, b.d2, 0.22, x); } break;
@@ -132,14 +144,14 @@ export function compor(roteiro, fps, trilha = null, ef = trilha?.efeitos) {
       case 'duelofim': if (G) { put(fx, t, G.fimduelo, 1.1, x); put(fx, t, b.especial[e.team], 0.5, x); put(fx, t, b.d1, 0.6); break; } put(fx, t, b.d1, 1.3); put(fx, t, b.d2, 0.6); put(fx, t, b.especial[e.team], 0.8, x); break;
       case 'faltamchao': put(fx, t, b.gongo, 0.5); break;
       case 'vinganca': put(fx, t + 0.35, b.ronco, 0.5, x); put(fx, t + 0.35, b.buff, 0.5, x); break;
-      case 'win': win = t; if (G) put(fx, t + 0.15, G.torcida[1], 0.8); if (roteiro.modo !== 'arena' && roteiro.modo !== 'duplas' && !trilha) put(fx, t, b.gongo, 0.9); break;
+      case 'win': win = t; if (G && !roteiro.saga) put(fx, t + 0.15, G.torcida[1], 0.8); if (roteiro.modo !== 'arena' && roteiro.modo !== 'duplas' && !trilha) put(fx, t, b.gongo, 0.9); break;
     }
   }
   function campo(t) { // o barulho da batalha ao fundo, do choque das tropas até a vitória
     const fim = ev.find((e) => e.type === 'win'), ate = fim ? fim.frame / fps : dur, s = G.campo[0], a = Math.floor(t * SR), z = Math.min(N, Math.floor((ate + 0.5) * SR));
     for (let i = a, j = 0; i < z; i++, j++) { const g = Math.min(1, j / (0.4 * SR), (z - i) / (0.6 * SR)); fx[0][i] += s[j % s.length] * g; fx[1][i] += s[(j + (s.length >> 1)) % s.length] * g; }
   }
-  if (trilha) { orquestra(mu, trilha, plano); for (const c of cartas) abafar(mu, c, Math.min(win, c + 3)); } else tambores();
+  if (trilha) { orquestra(mu, trilha, plano, roteiro.saga ? { dur } : null); for (const a of roteiro.abafa ?? []) abafar(mu, a.de, a.ate, a.g); for (const c of cartas) abafar(mu, c, Math.min(win, c + 3)); } else tambores();
   return { fx, mu };
 
   function tambores() { // reserva, se o arquivo da orquestra não carregar: tambores de guerra que aceleram a cada morte
@@ -174,11 +186,11 @@ export async function carregarTrilha(nome = 'sangue') {
   try { const [m, vozes, efeitos] = await Promise.all([baixar(nome), baixar('gritos'), baixar('efeitos').catch((e) => { console.warn(e); return null; })]); return { ...m, vozes, efeitos }; } catch (e) { console.warn(e); return null; }
 }
 
-const VALE = { arena: ['hit', 'block', 'clash', 'superblock'], demonios: ['dhit', 'dkill'], masmorra: ['dhit', 'dkill'], guerra: ['choque'], duplas: ['hit', 'block', 'clash', 'superblock'], magos: ['estouro', 'atinge', 'choquemagia', 'impacto'], torres: ['choque'], campo: ['choque'], pontes: ['choque'] };
+const VALE = { arena: ['hit', 'block', 'clash', 'superblock'], demonios: ['dhit', 'dkill'], masmorra: ['dhit', 'dkill'], guerra: ['choque'], duplas: ['hit', 'block', 'clash', 'superblock'], magos: ['estouro', 'atinge', 'choquemagia', 'impacto'], torres: ['choque'], campo: ['choque'], pontes: ['choque'], saga: ['clash'] };
 // A música explode no primeiro choque e o golpe final cai na vitória: conta quantos compassos cabem e ajusta a velocidade um tiquinho.
 export function planejar(roteiro, fps, bpm = 140) {
   const seg = (k) => k.frame / fps, win = seg(roteiro.eventos.find((e) => e.type === 'win') ?? { frame: roteiro.total }), choque = roteiro.eventos.find((e) => VALE[roteiro.modo].includes(e.type) && seg(e) > 1.6), bar = 240 / bpm;
-  let entra = Math.min(choque ? seg(choque) : 3, 8.5, win - bar * 4), n = Math.max(4, Math.round((win - entra) / bar)); const vel = Math.max(0.95, Math.min(1.05, (n * bar) / (win - entra))); entra = win - (n * bar) / vel;
+  let entra = Math.min(choque ? seg(choque) : 3, roteiro.entra ?? 8.5, win - bar * 4), n = Math.max(4, Math.round((win - entra) / bar)); const vel = Math.max(0.95, Math.min(1.05, (n * bar) / (win - entra))); entra = win - (n * bar) / vel;
   const q = n >> 2, L = { 1: 'X', 2: 'C1 X', 3: 'B1 C1 X', 4: 'B1 B2 C1 X', 5: 'A2 B1 B2 C1 X', 6: 'A1 B1 B2 C1 C2 X', 7: 'A1 A2 B1 B2 C1 C2 X', 8: 'A1 A2 B1 B2 K C1 C2 X', 9: 'A1 A2 B1 A2 B2 K C1 C2 X', 10: 'A1 A2 B1 A2 B1 B2 K C1 C2 X' };
   const meio = L[q] ?? 'A1 A2 B1 ' + 'A1 A2 B1 '.repeat(Math.floor((q - 10) / 3)) + ['', 'A2 ', 'A1 A2 '][(q - 10) % 3] + 'A2 B1 B2 K C1 C2 X';
   return { win, entra, vel, compasso: bar / vel, resto: n % 4, trechos: meio.split(' ') };
@@ -187,20 +199,20 @@ function trecho(o, T, vel, nome, t, g = 1, de = 0, liga = 0.004) { // toca o tre
   const [ini, dur] = T.trechos[nome], fim = T.zero + Math.floor((ini + dur) * SR) - 3, x0 = T.zero + (ini + T.antes + de) * SR, a = Math.max(0, Math.ceil((de ? t - 0.02 : t - T.antes / vel) * SR)), N = o[0].length;
   for (let k = 0; k < 2; k++) { const s = T.c[k], d = o[k]; for (let i = a; i < N; i++) { const q = x0 + (i - t * SR) * vel, j = Math.floor(q); if (j >= fim) break; if (j < 1) continue; const f = q - j, y0 = s[j - 1], y1 = s[j], y2 = s[j + 1], y3 = s[j + 2], e = Math.min(1, (i - a) / (liga * SR)); d[i] += g * e * (y1 + 0.5 * f * (y2 - y0 + f * (2 * y0 - 5 * y1 + 4 * y2 - y3 + f * (3 * (y1 - y2) + y3 - y0)))); } }
 }
-function orquestra(o, T, p) {
+function orquestra(o, T, p, saga) { // na saga, a música conta a história inteira: baixinha na conversa, cresce até o choque e volta em festa depois da vitória
   const poe = (...a) => trecho(o, T, p.vel, ...a);
-  const c = p.compasso, C = (240 / T.bpm); poe('E', 0.03, 0.55); poe('I', 0, 1, Math.max(0.001, 5 * C - p.entra * p.vel), 0.4); poe('E', p.entra, 0.8);
+  const c = p.compasso, C = (240 / T.bpm); poe('E', 0.03, saga ? 1.1 : 0.55); if (saga) { const ini = p.entra - 5 * c, L = ['A1', 'A2', 'A1', 'B1']; for (let t = ini - 4 * c, i = 0; t > -4 * c; t -= 4 * c, i++) poe(L[i % 4], Math.max(t, 0.6), 0.7, t < 0.6 ? (0.6 - t) * p.vel : 0, t < 0.6 ? 1.5 : 0.004); abafar(o, 0, ini - 0.4, 1.7); poe('I', ini, 1); } else poe('I', 0, 1, Math.max(0.001, 5 * C - p.entra * p.vel), 0.4); poe('E', p.entra, 0.8);
   let t = p.entra; if (p.resto) { poe('P', t, 1, (4 - p.resto) * C); t += p.resto * c; }
   for (const n of p.trechos) { poe(n, t); t += 4 * c; }
   for (const d of o) for (let i = Math.floor((p.win - 0.27) * SR), f = Math.floor(p.win * SR); i < f; i++) d[i] *= 1 - 0.9 * Math.min(1, (i / SR - p.win + 0.27) / 0.07); // o vácuo antes do golpe final
-  poe('V', p.win);
+  poe('V', p.win); if (saga) { let t = p.win + 4 * c; for (const n of ['C1', 'C2', 'C1']) if (t < saga.dur) { poe(n, t, 0.85); t += 4 * c; } for (const d of o) for (let i = Math.floor((saga.dur - 1.6) * SR), N = d.length; i < N; i++) d[i] *= Math.max(0, (saga.dur - i / SR) / 1.6); }
 }
 export function amostra(T) { // a música sozinha, para a pessoa ouvir antes de escolher: entrada, tema, refrão e final
   const c = 240 / T.bpm, L = 'P A1 A2 B1 K C1 C2 X V'.split(' '), N = Math.ceil((0.3 + L.length * 4 * c) * SR), o = [new Float32Array(N), new Float32Array(N)]; L.forEach((n, i) => trecho(o, T, 1, n, 0.25 + i * 4 * c));
   for (const d of o) for (let i = 0; i < N; i++) d[i] = 0.8 * Math.tanh(d[i]) * Math.min(1, (N - i) / (0.4 * SR)); return o;
 }
-function abafar(o, de, ate) { // enquanto escolhem cartas, a música parece vir de outra sala
-  const a = Math.floor((de - 0.1) * SR), b = Math.min(o[0].length, Math.floor((ate + 0.25) * SR)); for (const x of o) { let y1 = 0, y2 = 0; for (let i = Math.max(0, a); i < b; i++) { const t = i / SR, m = Math.max(0, Math.min(1, (t - de + 0.1) / 0.25, (ate + 0.25 - t) / 0.3)); y1 += 0.055 * (x[i] - y1); y2 += 0.055 * (y1 - y2); x[i] = x[i] * (1 - m) + y2 * 0.85 * m; } }
+function abafar(o, de, ate, g = 0.85) { // enquanto escolhem cartas, a música parece vir de outra sala
+  const a = Math.floor((de - 0.1) * SR), b = Math.min(o[0].length, Math.floor((ate + 0.25) * SR)); for (const x of o) { let y1 = 0, y2 = 0; for (let i = Math.max(0, a); i < b; i++) { const t = i / SR, m = Math.max(0, Math.min(1, (t - de + 0.1) / 0.25, (ate + 0.25 - t) / 0.3)); y1 += 0.055 * (x[i] - y1); y2 += 0.055 * (y1 - y2); x[i] = x[i] * (1 - m) + y2 * g * m; } }
 }
 // Série de rounds: o cartão de cada round (escudos que se chocam, gongo) e depois a luta, num som só, do tamanho do vídeo.
 export async function comporSerie(luta, fps, musica, trilhaDe, saida, aviso = () => {}) { // saida: os dois canais já do tamanho certo
