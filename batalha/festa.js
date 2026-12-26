@@ -1,4 +1,5 @@
 // Fim da luta: chove ouro, um baú cai ao lado do campeão e a princesa vem dar um beijo nele.
+import { temArte, peca } from './arte.js';
 import { ARENA, rng, W, DEITADO } from './sim.js';
 const TAU = Math.PI * 2, INK = '#0c0a10', GOLD = '#ffd35a', PELE = '#f7cda6', CABELO = '#7a3f1d', clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t;
 const ease = (t) => 1 - Math.pow(1 - clamp(t), 3), suave = (t) => { t = clamp(t); return t * t * (3 - 2 * t); }, back = (t) => { t = clamp(t) - 1; return 1 + 2.7 * t * t * t + 1.7 * t * t; };
@@ -14,7 +15,7 @@ export function festejar(sim, fps) {
     const esc = w.esc ?? (sim.soldados ? 0.5 : 1), lado = w.x < W / 2 ? 1 : -1, [x0, x1, y0, yf] = AREA(), y1 = sim.pontes && !DEITADO ? 1165 : sim.grande ? yf - 230 : yf; sim.festa = { w, lado, esc, x0: w.x, y0: w.y, x: clamp(w.x, x0, x1) + (Math.abs(w.x - W / 2) < 60 ? -lado * 30 : 0), y: clamp(w.y, sim.grande ? y0 + 370 : y0, y1) }; // ela vem do lado com mais espaço; a festa é em (x, y), longe das paredes
     const F = sim.festa, V = sim.cores ? sim.alive().sort((a, b) => a.x - b.x) : []; if (V.length === 2) { F.lado = 0; F.x = W / 2; F.x0 = (V[0].x + V[1].x) / 2; F.y0 = (V[0].y + V[1].y) / 2; F.y = clamp(F.y0, AREA()[2], AREA()[3]); F.pares = V.map((w, i) => ({ w, esc: 1, lado: i ? 1 : -1, x0: w.x, y0: w.y, x: W / 2 + (i ? 165 : -165), y: F.y, atraso: i * FESTA.atraso })); } // um de cada lado do baú
   }
-  const { lado, esc } = sim.festa, F = sim.festa, P = pares(F), anda = suave((n / fps - 0.3) / 1.6); for (const p of P) { const { w } = p; w.x = lerp(p.x0, p.x, anda); w.y = lerp(p.y0, p.y, anda); w.vx = w.vy = 0; if (sim.torres) w.y -= Math.sin(Math.PI * anda) * 150; } const rx = (F.pares ? 440 : 330) * Math.sqrt(esc), ry = 180 * Math.sqrt(esc);
+  const { lado, esc } = sim.festa, F = sim.festa, P = pares(F), anda = suave((n / fps - 0.3) / 1.6); for (const p of P) { const { w } = p; w.x = lerp(p.x0, p.x, anda); w.y = lerp(p.y0, p.y, anda); w.vx = w.vy = 0; if (n / fps > FESTA.entra) w.face = p.lado; /* de frente para a princesa */ if (sim.torres) w.y -= Math.sin(Math.PI * anda) * 150; } const rx = (F.pares ? 440 : 330) * Math.sqrt(esc), ry = 180 * Math.sqrt(esc);
   for (const o of sim.soldados ?? [...sim.warriors, ...sim.squires]) {
     if (P.some((p) => p.w === o) || o.alive === false) continue; const dx = (o.x - F.x) / rx, dy = (o.y - F.y - 10) / ry, d = Math.hypot(dx, dy) || 0.01; if (d >= 1) continue;
     const p = Math.min(6, (1 - d) * 60); o.x = clamp(o.x + (dx / d || lado) * p, ARENA.x + 40, ARENA.x + ARENA.w - 40); o.y = clamp(o.y + (dy / d) * p * 0.6, ARENA.y + 80, ARENA.y + ARENA.h - 10);
@@ -49,6 +50,7 @@ function rosa(v, cor) { // desenhada uma vez só, deitada, com a flor para a dir
 }
 function moeda(v, face) { // oito posições do giro, desenhadas uma vez só
   const C = (v.ouro ??= []); if (C[face]) return C[face]; const e = v.k * 1.7, c = new OffscreenCanvas(Math.ceil(48 * e), Math.ceil(48 * e)), g = v.g, cg = c.getContext('2d'); cg.scale(e, e); cg.translate(24, 24); v.g = cg; const q = Math.abs(Math.cos((face / 8) * Math.PI)) * 0.86 + 0.14;
+  if (temArte('moeda')) { v.path('#a8690c', (g) => g.ellipse(q < 0.9 ? 2.5 : 0, 1, 18.5 * q, 18.5, 0, 0, TAU), 5); cg.scale(q, 1); peca(cg, 'moeda'); v.g = g; return (C[face] = c); }
   v.path('#c98a12', (g) => g.ellipse(q < 0.9 ? 2.5 : 0, 1.5, 19 * q, 19, 0, 0, TAU), 5); v.path(GOLD, (g) => g.ellipse(0, 0, 19 * q, 19, 0, 0, TAU), 0); v.path('#ffe99a', (g) => g.ellipse(-1.5 * q, -1.5, 13 * q, 13, 0, 0, TAU), 0); v.path('#d99a1c', (g) => g.ellipse(0, 0, 5 * q, 8, 0, 0, TAU), 0); v.g = g; return (C[face] = c);
 }
 export function objetos(v, sim, t) { // [altura no chão, desenhar]: entram na mesma ordem dos bonecos
@@ -72,6 +74,9 @@ function labios(v, k) { v.path('#e0163f', (g) => { g.moveTo(-13 * k, 0); g.quadr
 function bau(v, x, y, k, u) {
   const g = v.g, alto = u < 0.28 ? 900 * (1 - (u / 0.28) ** 2) : Math.abs(Math.sin((u - 0.28) * 12)) * 26 * clamp(1 - (u - 0.28) * 3), abre = back((u - 0.5) / 0.25); g.fillStyle = 'rgba(0,0,0,.45)'; g.beginPath(); g.ellipse(x, y, 78 * k, 18 * k, 0, 0, TAU); g.fill();
   g.save(); g.translate(x, y - alto * k); g.scale(k, k); if (abre > 0) v.halo(0, -80, 190 * abre, '#ffcf4a', 0.8);
+  if (temArte('bau')) { // a tampa cresce a partir da borda da caixa
+    const parte = (y0, y1, s) => { g.save(); g.translate(0, -74); g.scale(1, s); g.translate(0, 74); g.beginPath(); g.rect(-120, y0, 240, y1 - y0); g.clip(); peca(g, 'bau'); g.restore(); }; parte(-220, -72, 0.3 + 0.7 * Math.max(0, abre)); parte(-74, 30, 1); g.restore(); return;
+  }
   if (abre > 0) v.path('#5a3216', (g) => { g.moveTo(-68, -62); g.lineTo(-62, -62 - 62 * abre); g.quadraticCurveTo(0, -62 - 84 * abre, 62, -62 - 62 * abre); g.lineTo(68, -62); }); // tampa por dentro
   if (abre > 0) for (let i = 0; i < 17; i++) { const c = i < 8 ? [-56 + i * 16, -64] : i < 14 ? [-42 + (i - 8) * 17, -76] : [-20 + (i - 14) * 20, -88]; g.drawImage(moeda(v, i % 3), c[0] - 17, c[1] - 17 * abre, 34, 34); }
   v.path('#8a4e22', (g) => g.roundRect(-70, -64, 140, 64, 8)); g.fillStyle = '#6d3a17'; g.fillRect(-66, -36, 132, 5); g.fillStyle = GOLD; for (const c of [-60, 44]) g.fillRect(c, -62, 16, 59); if (abre <= 0) v.path('#9c5a29', (g) => { g.moveTo(-72, -62); g.quadraticCurveTo(-66, -108, 0, -108); g.quadraticCurveTo(66, -108, 72, -62); });
@@ -82,6 +87,7 @@ function princesa(v, x, y, esc, face, t, qual = 0) { // face: para onde ela olha
   const [CABELO, saia, frente, corpo, manga] = ROUPA[qual], g = v.g, anda = clamp((FESTA.chega - t) * 6), passo = Math.sin(t * 15) * anda, beija = clamp(Math.min((t - FESTA.beijo + 0.3) / 0.25, (FESTA.solta - t) / 0.2)), feliz = t > FESTA.solta + 0.15 ? Math.abs(Math.sin((t - FESTA.solta) * 8)) * 16 : 0;
   g.fillStyle = 'rgba(0,0,0,.4)'; g.beginPath(); g.ellipse(x, y, 52 * esc, 14 * esc, 0, 0, TAU); g.fill(); v.halo(x, y - 80 * esc, 165 * esc, '#ff9ad2', 0.4);
   g.save(); g.translate(x, y - (Math.abs(passo) * 7 + feliz) * esc); g.scale(face * esc, esc); g.rotate(beija * 0.2 + passo * 0.03); if (beija) g.translate(6 * beija, -3 * beija);
+  if (temArte('princesa-' + qual)) { peca(g, 'princesa-' + qual); g.restore(); return; }
   v.path(CABELO, (g) => { g.moveTo(16, -150); g.bezierCurveTo(-44, -166, -52, -112, -46, -84); g.quadraticCurveTo(-58, -58, -46, -36); g.quadraticCurveTo(-22, -44, -10, -78); }); // cabelo comprido
   v.path(saia, (g) => { g.moveTo(-17, -80); g.quadraticCurveTo(-30, -44, -60 - passo * 4, -6); g.quadraticCurveTo(-32, 5, 0, 0); g.quadraticCurveTo(32, 5, 60 - passo * 4, -6); g.quadraticCurveTo(30, -44, 17, -80); }); // vestido
   v.path(frente, (g) => { g.moveTo(-3, -74); g.quadraticCurveTo(-6, -34, -20, -3); g.quadraticCurveTo(8, 3, 36, -2); g.quadraticCurveTo(20, -36, 13, -74); }, 0);

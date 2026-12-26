@@ -2,6 +2,7 @@
 import { W, ARENA, FPS } from './sim.js';
 import { TORNEIO, NEGRO } from './torneio.js';
 import { barraPoder } from './brasoes.js';
+import { temArte, guerreiro } from './arte.js';
 const TAU = Math.PI * 2, OURO = '#ffd35a', FUNDO = '#1d1924', PEDRA = '#4c4657';
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t, ease = (t) => 1 - Math.pow(1 - clamp(t), 3), back = (t) => { t = clamp(t) - 1; return 1 + 2.7 * t * t * t + 1.7 * t * t; };
 const escudo = (v, t, x, y, s, gira = 0) => { const g = v.g; g.save(); g.translate(x, y); g.rotate(gira); g.scale(s, s); v.shield(v.T[t], false); g.restore(); };
@@ -50,7 +51,7 @@ export function forcas(v, sim) { // as armas travadas: faíscas e o cabo de guer
 }
 export function ameaca(v, sim) { // logo na abertura, a sombra de quem espera o campeão
   if (sim.etapa !== 'abre' || !sim.avisou) return; const t = sim.etapaT, D = TORNEIO.ameaca, a = clamp(t * 6) * clamp((D - t) * 4), g = v.g, { x, y, w, h } = ARENA; if (a <= 0) return; g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.globalAlpha = 0.93 * a; g.fillStyle = '#07040e'; g.fillRect(x, y, w, h); g.globalAlpha = a;
-  v.halo(W / 2, y + 620, 620, '#7a2fff', 0.55); g.save(); g.translate(W / 2, y + 1130 - 40 * clamp(t / D)); const s = 4.3 + 0.5 * (t / D); g.scale(s, s); corpoNegro(v, v.T[NEGRO], Math.sin(t * 2) * 0.2); g.restore();
+  v.halo(W / 2, y + 620, 620, '#7a2fff', 0.55); g.save(); g.translate(W / 2, y + 1130 - 40 * clamp(t / D)); const s = 4.3 + 0.5 * (t / D); g.scale(s, s); if (temArte('corpo-5')) guerreiro(g, 5, 0); else corpoNegro(v, v.T[NEGRO], Math.sin(t * 2) * 0.2); g.restore();
   const G = g.createLinearGradient(0, y + 620, 0, y + h); G.addColorStop(0, 'rgba(7,4,14,0)'); G.addColorStop(0.75, 'rgba(7,4,14,.96)'); g.fillStyle = G; g.fillRect(x, y, w, h); if (t > 0.35) { const k = back((t - 0.35) / 0.3); g.translate(W / 2, y + 985); g.scale(k, k); v.label('O campeão enfrenta', 0, -36, 84, '#fff'); v.label('o Cavaleiro Negro', 0, 62, 112, v.T[NEGRO].c); } g.restore();
 }
 

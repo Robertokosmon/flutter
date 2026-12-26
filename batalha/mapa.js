@@ -1,4 +1,5 @@
 // Desenho do mapa grande: a câmera, as estradas, a mata, a catapulta e as setas que mostram para onde cada exército marcha.
+import { temArte, peca } from './arte.js';
 import { ARENA, rng } from './sim.js';
 import { CAMPO, CENTRO, CAMINHO, CASA, FUNDO, naTrilha } from './campo.js';
 const TAU = Math.PI * 2, INK = '#0c0a10', clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t;
@@ -53,6 +54,9 @@ function mastro(v, sim) { // no meio da praça: a catapulta, com a bandeira de q
   const solta = q < 0.14 ? q / 0.14 : clamp(1 - (q - 0.5) / 1.4), ang = lerp(-0.62, 0.95, sim.dono < 0 ? 0.3 : q < 9 ? solta : 0), pau = '#8a5a30', esc = '#5f3b1d';
   g.fillStyle = 'rgba(0,0,0,.42)'; g.beginPath(); g.ellipse(x, y + 4, 84, 30, 0, 0, TAU); g.fill();
   g.save(); g.translate(x - lado * 8, y - 40); v.path('#7a4a26', (g) => g.roundRect(-6, -168, 12, 172, 5), 7); v.path('#ffd35a', (g) => g.arc(0, -172, 10, 0, TAU), 6); g.translate(6, -158); v.path(T.c, (g) => { g.moveTo(0, 0); g.quadraticCurveTo(42, o(0.5), 98, 7 + o(1)); g.lineTo(77, 37 + o(0.8)); g.lineTo(98, 70 + o(1)); g.quadraticCurveTo(42, 60 + o(0.5), 0, 67); }, 7); g.restore();
+  if (temArte('cat-base')) { // o braço gira por trás da armação; a pedra some da concha quando voa
+    g.save(); g.translate(x, y + 12); g.scale(lado * 1.08, 1.08); g.save(); g.translate(9, -80.7); g.rotate(ang * 0.82 + 0.2); peca(g, 'cat-braco'); if (sim.dono >= 0 && (q > 1.1 || !foi)) { g.translate(-68.7, -50.9); peca(g, 'cat-pedra'); } g.restore(); peca(g, 'cat-base'); g.restore(); return;
+  }
   g.save(); g.translate(x, y); g.scale(lado, 1); const roda = (a, b) => { v.path(esc, (g) => g.arc(a, b, 20, 0, TAU), 7); v.path('#b9b4c6', (g) => g.arc(a, b, 7, 0, TAU), 5); };
   v.path(esc, (g) => g.roundRect(-64, -40, 124, 15, 5), 7); roda(-46, -26); roda(44, -26); // o lado de trás
   g.save(); g.translate(4, -52); g.rotate(ang); v.path(pau, (g) => g.roundRect(-92, -8, 118, 16, 7), 7); v.path(T.d ?? T.c, (g) => { g.moveTo(-118, -16); g.lineTo(-84, -16); g.quadraticCurveTo(-86, 14, -101, 14); g.quadraticCurveTo(-116, 14, -118, -16); }, 7); if (sim.dono >= 0 && (q > 1.1 || !foi)) { v.path('#6f6980', (g) => g.arc(-101, -20, 17, 0, TAU), 6); } g.restore(); // o braço e a pedra na concha
@@ -63,7 +67,7 @@ export function pedras(v, sim) { // as pedras de fogo no ar: fazem um arco do ce
   const g = v.g; for (const p of sim.pedras) { const K = CAMPO.catapulta, k = clamp((sim.t - p.sai) / K.voo), T = v.T[p.team], em = (k) => [lerp(CENTRO.x, p.h.tx, k), lerp(CENTRO.y - 120, p.h.ty - 110, k) - Math.sin(Math.PI * k) * 330]; const [x, y] = em(k);
     g.fillStyle = `rgba(0,0,0,${0.15 + 0.2 * Math.abs(k - 0.5)})`; g.beginPath(); g.ellipse(lerp(CENTRO.x, p.h.tx, k), lerp(CENTRO.y, p.h.ty, k), 30, 13, 0, 0, TAU); g.fill();
     for (let i = 9; i > 0; i--) { const [a, b] = em(Math.max(0, k - i * 0.016)); g.globalAlpha = 0.75 * (1 - i / 10); g.fillStyle = i % 2 ? T.c : '#ffb13b'; g.beginPath(); g.arc(a + Math.sin(v.f + i * 2) * 4, b, 31 - i * 2.4, 0, TAU); g.fill(); } g.globalAlpha = 1;
-    g.fillStyle = T.c; g.beginPath(); g.arc(x, y, 36, 0, TAU); g.fill(); g.fillStyle = '#ffe08a'; g.beginPath(); g.arc(x, y, 30, 0, TAU); g.fill(); g.save(); g.translate(x, y); g.rotate(v.f * 0.2); v.path('#6f6980', (g) => { for (let i = 0; i < 7; i++) { const a = (i / 7) * TAU, r = 22 + (i % 3) * 3; g[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); } g.closePath(); }, 6); g.fillStyle = '#9a94ab'; g.beginPath(); g.arc(-6, -7, 6, 0, TAU); g.fill(); g.restore(); }
+    g.fillStyle = T.c; g.beginPath(); g.arc(x, y, 36, 0, TAU); g.fill(); g.fillStyle = '#ffe08a'; g.beginPath(); g.arc(x, y, 30, 0, TAU); g.fill(); g.save(); g.translate(x, y); g.rotate(v.f * 0.2); if (temArte('cat-pedra')) peca(g, 'cat-pedra', 1.75); else { v.path('#6f6980', (g) => { for (let i = 0; i < 7; i++) { const a = (i / 7) * TAU, r = 22 + (i % 3) * 3; g[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); } g.closePath(); }, 6); g.fillStyle = '#9a94ab'; g.beginPath(); g.arc(-6, -7, 6, 0, TAU); g.fill(); } g.restore(); }
 }
 export function setas(v) { for (const s of v.setas ?? []) { // o caminho que o exército vai fazer
   const g = v.g, T = v.T[s.team], P = s.P, D = [0]; for (let i = 1; i < P.length; i++) D.push(D[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])); const total = D.at(-1), n = Math.round(total / 130);

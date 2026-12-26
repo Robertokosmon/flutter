@@ -2,12 +2,13 @@
 import { W } from './sim.js';
 import { simbolo, barraPoder } from './brasoes.js';
 import { emblema } from './exercito.js';
+import { temArte, peca, faixa } from './arte.js';
 const TAU = Math.PI * 2, INK = '#0c0a10', clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const DELA = ['vermelha', 'azul', 'verde', 'amarela'], PEDRA = '#8f8a9e', CLARA = '#aaa5b8', ESCURA = '#625d72', CAIXA = { x: 150, y: 330, w: 300, h: 400 }; // origem = meio da base
 
 function pedras(g, L, c) { g.fillStyle = c; for (const [x, y, l, h] of L) { g.beginPath(); g.roundRect(x, y, l, h, 5); g.fill(); } }
 function corpo(v, T, team, dano) { // dano: 0 inteira, 1 a 3 cada vez mais rachada
-  const g = v.g;
+  const g = v.g; if (temArte('torre-' + dano)) { torre(v, T, dano); g.save(); g.translate(dano > 2 ? -28 : 0, -96); g.scale(0.5, 0.5); simbolo(v, team, 5); g.restore(); return; }
   v.path(ESCURA, (g) => { g.moveTo(-92, 4); g.lineTo(-80, -34); g.lineTo(80, -34); g.lineTo(92, 4); g.quadraticCurveTo(0, 22, -92, 4); }); // alicerce
   v.path(PEDRA, (g) => { g.moveTo(-74, -28); g.lineTo(-64, -168); g.lineTo(64, -168); g.lineTo(74, -28); g.quadraticCurveTo(0, -14, -74, -28); });
   g.save(); g.beginPath(); g.moveTo(-72, -28); g.lineTo(-62, -168); g.lineTo(62, -168); g.lineTo(72, -28); g.closePath(); g.clip(); g.fillStyle = 'rgba(12,10,16,.26)'; g.fillRect(26, -170, 60, 150); g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(-80, -170, 34, 150);
@@ -19,16 +20,21 @@ function corpo(v, T, team, dano) { // dano: 0 inteira, 1 a 3 cada vez mais racha
     for (const L of dano > 1 ? [...R, ...S] : R) for (const [c, l, d] of [['rgba(255,255,255,.35)', 5, 2.5], [INK, dano > 1 ? 7 : 5, 0]]) { g.strokeStyle = c; g.lineWidth = l; g.beginPath(); L.forEach(([x, y], i) => (i ? g.lineTo(x + d, y + d) : g.moveTo(x + d, y + d))); g.stroke(); } if (dano > 2) for (const [x, y, s] of [[-58, -36, 17], [54, -146, 14]]) v.path('#1d1924', (g) => { g.moveTo(x - s, y); g.lineTo(x - s * 0.3, y - s); g.lineTo(x + s, y - s * 0.5); g.lineTo(x + s * 0.6, y + s * 0.7); }, 4); }
   v.path(ESCURA, (g) => g.ellipse(0, -196, 84, 25, 0, 0, TAU)); // o piso, lá em cima
 }
+function torre(v, T, dano) { const g = v.g; g.save(); g.scale(1.18, 1); peca(g, 'torre-' + dano); faixa(g, 'faixa-' + dano, T.c); g.restore(); }
 function muralha(v, T, dano) { // as ameias da frente, que cobrem os pés do herói
+  if (temArte('torre-' + dano)) { const g = v.g; g.save(); g.beginPath(); g.rect(-150, -330, 300, 142); g.clip(); torre(v, T, dano); g.restore(); return; }
   v.path(PEDRA, (g) => { g.moveTo(-88, -198); g.quadraticCurveTo(0, -152, 88, -198); g.lineTo(76, -160); g.quadraticCurveTo(0, -132, -76, -160); });
   v.g.fillStyle = T.c; v.g.beginPath(); v.g.moveTo(-81, -181); v.g.quadraticCurveTo(0, -138, 81, -181); v.g.lineTo(79, -172); v.g.quadraticCurveTo(0, -129, -79, -172); v.g.fill();
   for (const [x, y, i] of [[-76, -208, 0], [-41, -194, 1], [0, -188, 2], [41, -194, 3], [76, -208, 4]]) { if ((dano > 1 && i === 1) || (dano > 2 && i === 4)) continue; v.path(i % 2 ? CLARA : PEDRA, (g) => g.roundRect(x - 13, y - 14, 26, 30, 4), 6); }
 }
 function ruina(v, T) {
+  if (temArte('ruina')) { const g = v.g; g.save(); g.scale(1.12, 1.12); peca(g, 'ruina'); g.restore(); } else pedregulhos(v);
+  const g = v.g; g.save(); g.translate(14, -62); g.rotate(0.5); v.path('#7a4a26', (g) => g.roundRect(-5, -52, 10, 78, 4), 6); v.path(T.d, (g) => { g.moveTo(5, -50); g.lineTo(52, -40); g.lineTo(38, -28); g.lineTo(50, -12); g.lineTo(5, -18); }, 6); g.restore(); // a bandeira caída
+}
+function pedregulhos(v) {
   const P = (x, y, s, c, r = 0) => { const g = v.g; g.save(); g.translate(x, y); g.rotate(r); v.path(c, (g) => { g.moveTo(-s, s * 0.6); g.lineTo(-s * 0.8, -s * 0.5); g.lineTo(s * 0.1, -s * 0.8); g.lineTo(s, -s * 0.2); g.lineTo(s * 0.8, s * 0.7); }, 6); g.restore(); };
   P(-56, -40, 28, ESCURA); P(48, -44, 30, ESCURA, 0.4); v.path(PEDRA, (g) => { g.moveTo(-70, -8); g.lineTo(-62, -74); g.lineTo(-44, -62); g.lineTo(-30, -92); g.lineTo(-14, -58); g.lineTo(6, -66); g.lineTo(20, -34); g.lineTo(58, -44); g.lineTo(72, -6); g.quadraticCurveTo(0, 12, -70, -8); });
   P(-72, -8, 21, CLARA, 0.2); P(-22, 2, 25, PEDRA, -0.3); P(30, 0, 22, CLARA, 0.5); P(74, -6, 19, PEDRA, -0.2); P(4, -24, 18, CLARA, 0.8);
-  const g = v.g; g.save(); g.translate(14, -62); g.rotate(0.5); v.path('#7a4a26', (g) => g.roundRect(-5, -52, 10, 78, 4), 6); v.path(T.d, (g) => { g.moveTo(5, -50); g.lineTo(52, -40); g.lineTo(38, -28); g.lineTo(50, -12); g.lineTo(5, -18); }, 6); g.restore(); // a bandeira caída
 }
 function foto(v, nome, desenha) { const C = (v.torres ??= {}); if (C[nome]) return C[nome]; const e = v.k * 1.2, c = new OffscreenCanvas(Math.ceil(CAIXA.w * e), Math.ceil(CAIXA.h * e)), cg = c.getContext('2d'), g = v.g; cg.scale(e, e); cg.translate(CAIXA.x, CAIXA.y); v.g = cg; desenha(); v.g = g; return (C[nome] = c); } // cada desenho é feito uma vez só
 const cola = (v, c, x, y) => v.g.drawImage(c, x - CAIXA.x, y - CAIXA.y, CAIXA.w, CAIXA.h);
