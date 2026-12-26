@@ -11,7 +11,7 @@ import { SimCampo } from './campo.js';
 import { SimPontes, PONTES } from './pontes.js';
 import { FRASES, provocar } from './provoca.js';
 import { FESTA, festejar } from './festa.js';
-import { tagarelar } from './papo.js';
+import { coroar, tagarelar } from './papo.js';
 export const CORES = ['vermelho', 'azul', 'verde', 'amarelo'];
 export const FINAL = FESTA.fim; // segundos de festa depois da vitória
 export const RESULTADO = 3.6; // segundos entre a vitória e o round seguinte, numa série
@@ -20,7 +20,7 @@ export const MODOS = { arena: Sim, demonios: SimDemonios, masmorra: SimMasmorra,
 export const corDe = (s, i = s.over) => s.cores?.[i] ?? i; // no modo de duplas os guerreiros são numerados à parte
 export const criar = (modo, seed, serie = null) => { // serie: { par, vez, final, ... } quando a luta é um dos rounds de um vídeo deitado
   const s = new MODOS[modo](seed, serie?.par), passo = s.step.bind(s); s.seed = seed; s.serie = serie; if (serie || (FRASES[modo] && !s.abre)) provocar(s, modo, serie ? serie.fala : seed, serie?.vez); // a guerra já provoca sozinha
-  const f = () => { passo(); tagarelar(s, FPS); if (!serie || serie.final) festejar(s, FPS); }; s.step = s.grande ? () => noMundo(f) : f; return s; // só o último round tem festa
+  const f = () => { passo(); tagarelar(s, FPS); if (!serie || serie.final) festejar(s, FPS); coroar(s, FPS); }; s.step = s.grande ? () => noMundo(f) : f; return s; // só o último round tem festa
 };
 const KEYS = ['solta', 'flag', 'weapon', 'shield', 'fury', 'block', 'clash', 'superblock', 'hit'];
 

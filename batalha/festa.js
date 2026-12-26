@@ -2,7 +2,7 @@
 import { ARENA, rng, W, DEITADO } from './sim.js';
 const TAU = Math.PI * 2, INK = '#0c0a10', GOLD = '#ffd35a', PELE = '#f7cda6', CABELO = '#7a3f1d', clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t;
 const ease = (t) => 1 - Math.pow(1 - clamp(t), 3), suave = (t) => { t = clamp(t); return t * t * (3 - 2 * t); }, back = (t) => { t = clamp(t) - 1; return 1 + 2.7 * t * t * t + 1.7 * t * t; };
-export const FESTA = { moedas: 0.35, bau: 0.75, entra: 1.1, chega: 2.5, beijo: 3, solta: 3.75, fim: 6.8, atraso: 0.45, premio: 10000 }; // segundos depois da vitória
+export const FESTA = { moedas: 0.35, bau: 0.75, entra: 1.1, chega: 2.5, beijo: 3, solta: 3.75, fim: 6.8, atraso: 0.45, premio: 10000, rosas: 2.95 }; // segundos depois da vitória
 
 // Parte da simulação: escolhe o campeão, abre espaço em volta dele e avisa cada momento (o som usa os mesmos avisos).
 const AREA = () => (DEITADO ? [600, W - 600, ARENA.y + 330, ARENA.y + ARENA.h - 200] : [ARENA.x + 375, ARENA.x + ARENA.w - 375, ARENA.y + 330, ARENA.y + ARENA.h - 270]);
@@ -34,6 +34,19 @@ export function comecar(v, sim) { // sorteia de uma vez onde cada moeda vai cair
     if (x > ARENA.x + 24 && x < ARENA.x + ARENA.w - 24 && y > ARENA.y + 40 && y < ARENA.y + ARENA.h - 8) v.moedas.push({ x, y, k, de: r() * 2.9, giro: r() * 8, dx: (r() - 0.5) * 60, tam: 0.8 + r() * 0.45 });
   }
 }
+function jogar(v, sim) { // as rosas que a plateia joga dos dois lados, a partir do beijo; cada uma vem do lado em que cai, para não passar na frente dos dois
+  const r = rng(sim.seed * 3 + 11), F = sim.festa, k = Math.sqrt(F.esc), L = []; for (let n = 0; L.length < 34 && n < 900; n++) {
+    const x = F.x + (r() + r() - 1) * 470 * k, y = F.y + (r() * 300 - 70) * k, b = (y - F.y - 8) / (50 * k), perto = pares(F).some((p) => { const a = (x - p.x - p.lado * 45 * F.esc) / (165 * k); return a * a + b * b < 1; }); if (perto || Math.abs(x - ondeBau(F)) < 90 * k && y < F.y + 34 * k || L.some((o) => Math.hypot(o.x - x, (o.y - y) * 1.6) < 62 * k)) continue;
+    if (x > ARENA.x + 40 && x < ARENA.x + ARENA.w - 40 && y > ARENA.y + 60 && y < ARENA.y + ARENA.h - 14) L.push({ x, y, k, de: L.length < 9 ? r() * 0.35 : r() * 2.6, voa: 0.75 + r() * 0.3, vem: (x < F.x ? -1 : 1) * (420 + r() * 260) * k, gira: (r() < 0.5 ? -1 : 1) * (5 + r() * 5), a: r() * TAU, tam: 0.85 + r() * 0.3, cor: r() < 0.72 ? 0 : 1 });
+  } return L;
+}
+const PETALAS = [['#e0163f', '#ff5570', '#8c0a2a'], ['#ff7ab8', '#ffb7d8', '#c43a80']]; // vermelha e cor-de-rosa
+function rosa(v, cor) { // desenhada uma vez só, deitada, com a flor para a direita
+  const C = (v.flores ??= []); if (C[cor]) return C[cor]; const e = v.k * 1.7, c = new OffscreenCanvas(Math.ceil(110 * e), Math.ceil(56 * e)), g = v.g, cg = c.getContext('2d'), [p, luz, funda] = PETALAS[cor]; cg.scale(e, e); cg.translate(55, 28); v.g = cg; cg.lineCap = 'round';
+  for (const [s, l] of [[INK, 12], ['#2f9e4a', 6]]) { cg.strokeStyle = s; cg.lineWidth = l; cg.beginPath(); cg.moveTo(-44, 6); cg.quadraticCurveTo(-14, 7, 18, 0); cg.stroke(); } for (const [x, y, a] of [[-20, -3, -0.5], [-6, 13, 0.6]]) v.path('#3fc263', (g) => g.ellipse(x, y, 12, 6, a, 0, TAU), 4);
+  v.path('#2f9e4a', (g) => { g.moveTo(6, -13); g.lineTo(20, -2); g.lineTo(6, 13); g.lineTo(26, 12); g.lineTo(26, -12); }, 4); v.path(p, (g) => { g.moveTo(10, 0); g.bezierCurveTo(8, -22, 34, -26, 46, -14); g.quadraticCurveTo(39, 0, 46, 14); g.bezierCurveTo(34, 26, 8, 22, 10, 0); }, 5); v.path(luz, (g) => g.ellipse(33, -6, 9, 8, 0.4, 0, TAU), 0);
+  cg.strokeStyle = funda; cg.lineWidth = 3; cg.beginPath(); cg.arc(30, 1, 9, -1.9, 1.9); cg.stroke(); cg.beginPath(); cg.arc(33, 1, 4, 1.4, 4.9); cg.stroke(); v.g = g; return (C[cor] = c);
+}
 function moeda(v, face) { // oito posições do giro, desenhadas uma vez só
   const C = (v.ouro ??= []); if (C[face]) return C[face]; const e = v.k * 1.7, c = new OffscreenCanvas(Math.ceil(48 * e), Math.ceil(48 * e)), g = v.g, cg = c.getContext('2d'); cg.scale(e, e); cg.translate(24, 24); v.g = cg; const q = Math.abs(Math.cos((face / 8) * Math.PI)) * 0.86 + 0.14;
   v.path('#c98a12', (g) => g.ellipse(q < 0.9 ? 2.5 : 0, 1.5, 19 * q, 19, 0, 0, TAU), 5); v.path(GOLD, (g) => g.ellipse(0, 0, 19 * q, 19, 0, 0, TAU), 0); v.path('#ffe99a', (g) => g.ellipse(-1.5 * q, -1.5, 13 * q, 13, 0, 0, TAU), 0); v.path('#d99a1c', (g) => g.ellipse(0, 0, 5 * q, 8, 0, 0, TAU), 0); v.g = g; return (C[face] = c);
@@ -44,6 +57,10 @@ export function objetos(v, sim, t) { // [altura no chão, desenhar]: entram na m
     const u = t - FESTA.moedas - m.de, cai = 0.62; if (u < 0) continue; const f = u - cai; let alto = 0, deita = 1;
     if (f < 0) alto = 1150 * (1 - (u / cai) ** 2); else if (f < 0.3) alto = Math.sin((f / 0.3) * Math.PI) * 54; else if (f < 0.46) alto = Math.sin(((f - 0.3) / 0.16) * Math.PI) * 14; if (f > 0.46) deita = 0.52; // quica duas vezes e deita
     const x = m.x + m.dx * clamp(f / 0.46) - m.dx, s = 40 * m.tam * m.k; L.push([m.y - (deita < 1 ? 14 : 0), () => { g.drawImage(moeda(v, deita < 1 ? 0 : Math.floor(m.giro + u * 22) % 8), x - s / 2, m.y - alto * m.k - s * deita, s, s * deita); if (deita < 1 && (v.f + Math.floor(m.giro * 40)) % 90 < 7) brilho(v, x, m.y - s * 0.3, 13 * m.k); }]);
+  }
+  if (t > FESTA.rosas) for (const m of (v.rosas ??= jogar(v, sim))) { // vem de fora em arco, girando, e deita no ouro
+    const u = t - FESTA.rosas - m.de; if (u < 0) continue; const q = clamp(u / m.voa), quica = u > m.voa ? Math.sin(clamp((u - m.voa) / 0.22) * Math.PI) * 16 : 0, x = m.x + m.vem * (1 - q), alto = Math.sin((0.28 + 0.72 * q) * Math.PI) * 330 * m.k + quica * m.k, s = m.tam * m.k * 1.15;
+    L.push([m.y, () => { g.save(); g.translate(x, m.y - 8 * m.k - alto); g.scale(s, s * lerp(1, 0.78, clamp((q - 0.9) * 10))); g.rotate(m.a + m.gira * (1 - q)); g.drawImage(rosa(v, m.cor), -55, -28, 110, 56); g.restore(); }]);
   }
   if (t > FESTA.bau) L.push([F.y - 6, () => bau(v, ondeBau(F), F.y - 6, k, t - FESTA.bau)]);
   for (const p of pares(F)) { const u = t - (p.atraso ?? 0), { w, lado } = p; if (u > FESTA.entra) L.push([p.y + 1, () => { princesa(v, xis(p, u), p.y, esc, -lado, u, p.atraso ? 1 : 0); if (u > FESTA.beijo + 0.1) marca(v, w.x + lado * 33 * esc, w.y - 108 * esc - (w.pulo ?? 0), esc * 0.95); }]); }

@@ -22,8 +22,8 @@ Para rodar no computador, sirva a pasta (`npx serve .`) e abra no Chrome. Abrir 
 - `provoca.js`: antes da luta, os heróis se provocam nos cantos e gritam. Tempos em `ABERTURA`, frases em `FRASES`. A luta fica parada nesse tempo, então o resultado não muda.
 - `som.js`: efeitos a partir dos eventos (os gravados de `musica/efeitos`; se o arquivo não carregar, os sintetizados), e a trilha montada do tamanho exato de cada luta (o primeiro choque e a vitória caem no compasso).
 - `especial.js` e `brasoes.js`: o golpe especial (quanto cada ação enche a barra e a força do golpe ficam em `ESPECIAL`) e os símbolos de cada cor, no escudo e no golpe.
-- `papo.js`: os balõezinhos durante a luta (frases em `FALAS` e `PARES`; tamanho em `BALAO`, no `draw.js`); não mudam o resultado.
-- `festa.js`: o fim da luta, com as moedas, o baú e o beijo da princesa, uma para cada campeão vivo nas duplas (tempos em `FESTA`).
+- `papo.js`: os balõezinhos durante a luta (frases em `FALAS` e `PARES`; tamanho em `BALAO`, no `draw.js`); não mudam o resultado. As frases do campeão no fim ("Já era para você!", "Eu ganhei!") ficam em `RECADO` e `GLORIA`, com os tempos em `CORADO`.
+- `festa.js`: o fim da luta, com as moedas, o baú e o beijo da princesa, uma para cada campeão vivo nas duplas (tempos em `FESTA`). A plateia joga rosas a partir do beijo (`jogar`).
 - Tocar numa música na página escolhe e já toca uma amostra dela (`amostra`, em `som.js`); tocar de novo para.
 - `musica/`: as seis músicas, os gritos e os efeitos. `efeitos.py` corta, equaliza e junta num arquivo só os sons gerados no ElevenLabs. `compor.py` tem os instrumentos, a mesa de som e a primeira; `temas.py` tem as outras cinco e grava tudo. Para somar uma, é só descrever em `TEMAS` e pôr o nome em `MUSICAS` (`som.js`). Origem e licenças em `musica/LICENCAS.md`.
 - O nome do jogo aparece na plaquinha do muro de baixo, no cartão do primeiro round (deitado) e na tela do campeão (`marca` e `placa`, em `draw.js`).

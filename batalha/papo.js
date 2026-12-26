@@ -12,6 +12,7 @@ export const FALAS = { // {r}: a cor do rival. Máximo de 24 letras.
   circulo: ['Todos pro círculo!', 'Ninguém sai do círculo!', 'Quero mais gente aí!', 'A catapulta é nossa!', 'Encham o círculo!', 'Empurra o {r}!'], pedra: ['Fogo nessa torre!', 'Carrega outra pedra!', 'Olha a pedra, {r}!', 'Mira no {r}!', 'Solta essa pedra!'], rachada: ['Minha torre não!', 'Rachou, mas não caiu!', 'Parem essa catapulta!', 'Tomem a catapulta!'],
   ponte: ['Fechem as pontes!', 'Todos para a ponte!', 'Protejam a torre!', 'Derrubem a guarda!', 'A torre do {r} cai!', 'Daqui eu não saio!'], defende: ['Volta pra sua margem!', 'Aqui não, {r}!', 'Protege a torre!', 'Invasor!', 'Daqui não passa!'], avanca: ['Pela ponte!', 'Por aqui, rápido!', 'Vamos passar!', 'Mira na torre!', 'Segue comigo!'],
   heroi: ['Comigo, tropa!', 'Ninguém recua!', 'Vem me pegar, {r}!', 'Abram caminho!'], duelo: ['Só eu e você, {r}!', 'Vem, herói de lata!', 'Cansou, {r}?'], poucos: ['Ainda dá!', 'Até o último!', 'Sem recuar!'], ganhando: ['Estamos ganhando!', 'Eles vão cair!'],
+  fim: ['Seu fim chegou!', 'Já era para você!', 'É o seu fim, {r}!', 'Diga adeus, {r}!', 'Acabou pra você!'], // com o rival quase caindo
   escudo: ['Daqui não passa!', 'Segura a linha!', 'Bate mais forte!', 'Muralha!'], espada: ['É hoje, {r}!', 'Cai fora, {r}!', 'Pra cima deles!', 'Vem cá, {r}!'], arco: ['Na mosca!', 'Lá vai flecha!', 'Parado aí, {r}!', 'Olha pra cima!'], mago: ['Vai esquentar!', 'Queima, {r}!', 'Fogo neles!', 'Abracadabra!'],
 };
 export const PARES = { // provocação e resposta
@@ -23,6 +24,15 @@ export const PARES = { // provocação e resposta
   masmorra: [['Sai da frente, {r}!', 'Sai você!'], ['Esse era meu!', 'Chegou tarde!'], ['Cansou, {r}?', 'Nem comecei!'], ['Está perdido, {r}?', 'Perdido está você!'], ['Olha e aprende!', 'Com você? Nunca!']],
 };
 
+// Depois da vitória: primeiro um recado para quem perdeu, depois do beijo a comemoração. As frases repetidas saem mais vezes
+const RECADO = ['Já era para você!', 'Já era para você!', 'Seu fim chegou!', 'Seu fim chegou!', 'Fim da linha!', 'Acabou pra você!', 'Eu avisei!'], RECADOS = ['Já era para vocês!', 'Já era para vocês!', 'Eu avisei!', 'Acabou pra vocês!', 'Podem chorar!'], GLORIA = ['Eu ganhei!', 'Eu ganhei!', 'Eu ganhei!', 'Ganhei! Ganhei!', 'O campeão sou eu!', 'Quem manda sou eu!', 'Eu sou o melhor!'], DUPLA = ['Nós ganhamos!', 'Ninguém nos segura!', 'Somos campeões!'];
+export const CORADO = { recado: 1.55, cedo: 0.25, gloria: 4.35 }; // segundos depois da vitória
+export function coroar(sim, fps) {
+  if (sim.over === null || sim.over > 3) return; const n = sim.overFrames, quando = (t) => n === Math.round(t * fps), k = quando(sim.festa ? CORADO.recado : CORADO.cedo) ? 0 : quando(CORADO.gloria) && sim.festa ? 1 : -1; if (k < 0) return;
+  const P = sim.festa?.pares, w = P ? P[k].w : sim.festa?.w ?? sim.herois?.find((h) => h.team === sim.over && h.vivo) ?? sim.soldados?.find((s) => s.vivo && s.team === sim.over) ?? sim.warriors[sim.over]; if (!w || w.alive === false || w.vivo === false) return;
+  const r = rng(sim.seed * 13 + 5 + k + (sim.serie?.vez ?? 0) * 7), ditas = (sim.papo?.ditas ?? []).slice(-6), T = k ? (P ? DUPLA : GLORIA) : ['duplas', 'demonios'].includes(sim.modo) ? RECADOS : RECADO, L = T.filter((s) => !ditas.includes(s));
+  sim.emit('fala', { x: w.x, y: w.y, team: w.team, i: w.i, s: L[Math.floor(r() * L.length)], fim: true, dura: k ? 2 : 1.5 });
+}
 export function tagarelar(sim, fps) {
   const P = (sim.papo ??= { r: rng(sim.seed * 7 + 3), livre: 0, fila: [], ditas: [], ate: {} }), { modo } = sim, agora = sim.frame / fps, torres = modo === 'torres' || modo === 'campo', pontes = modo === 'pontes', guerra = modo === 'guerra' || torres || pontes;
   if (sim.over !== null || (guerra ? !sim.contato : sim.t < 0.6) || sim.ofertas || (sim.herois ?? sim.warriors).some((w) => w.alive && w.state === 'especial') || sim.duelo) { P.livre = Math.max(P.livre, agora + 0.5); P.fila = []; P.rec = []; return; }
@@ -33,24 +43,25 @@ export function tagarelar(sim, fps) {
   const alive = guerra ? [] : sim.warriors.filter((w) => w.alive); if (!guerra) P.rec = [...(P.rec ?? []).filter((e) => e.frame > sim.frame - 30), ...sim.events.filter((e) => e.type !== 'fala')];
   if (P.fila.length || agora < P.livre) return;
   if (pontes) { // o herói comanda da principal; quem defende e quem ataca fala coisas diferentes
-    const caiu = sim.torres.find((o) => !o.vivo && sim.t - o.caiu < 2), h = caiu ? sim.herois[1 - caiu.casa] : um(sim.herois); let w = (caiu || P.r() < 0.35) && pode(h) ? h : null;
+    const caiu = sim.torres.find((o) => !o.vivo && sim.t - o.caiu < 2), morre = !P.fim && sim.herois.find((h) => h.hp < h.max * 0.25 && sim.herois[1 - h.casa].hp > h.hp), h = caiu ? sim.herois[1 - caiu.casa] : morre ? sim.herois[1 - morre.casa] : um(sim.herois); let w = (caiu || morre || P.r() < 0.35) && pode(h) ? h : null;
     for (let k = 0; !w && k < 12; k++) { const s = um(sim.soldados); if (s && pode(s) && s.vivo && !(P.xy && conta.hypot(s.x - P.xy.x, s.y - P.xy.y) < 280)) w = s; } if (!w) return; const r = sim.dupla[1 - w.casa];
-    const s = nova(w === h ? (caiu ? 'derrubou' : h.hp < h.max * 0.5 && P.r() < 0.6 ? 'ferida' : 'ponte') : P.r() < 0.45 ? (w.defende ? 'defende' : 'avanca') : w.classe, r); if (s) { P.xy = { x: w.x, y: w.y }; diz(w, s, r); } return;
+    const s = nova(w === h ? (caiu ? 'derrubou' : morre && (P.fim = true) ? 'fim' : h.hp < h.max * 0.5 && P.r() < 0.6 ? 'ferida' : 'ponte') : P.r() < 0.45 ? (w.defende ? 'defende' : 'avanca') : w.classe, r); if (s) { P.xy = { x: w.x, y: w.y }; diz(w, s, r); } return;
   }
   if (torres) { // o herói fala lá de cima; os soldados, no meio da briga
-    const V = sim.torres.filter((h) => h.vivo), h = um(V), caiu = sim.torres.find((o) => !o.vivo && sim.t - o.caiu < 2), campo = modo === 'campo', manda = campo && sim.dono === h.team && sim.mira, r = caiu ?? (manda || um(V.filter((o) => o !== h))); let w = (caiu || P.r() < 0.4) && pode(h) ? h : null;
+    const V = sim.torres.filter((h) => h.vivo), h = um(V), caiu = sim.torres.find((o) => !o.vivo && sim.t - o.caiu < 2), campo = modo === 'campo', manda = campo && sim.dono === h.team && sim.mira, morre = !P.fim && !caiu && V.length === 2 && V.find((o) => o !== h && o.hp < o.max * 0.25 && h.hp > o.hp && (!campo || manda === o)), r = caiu ?? (manda || um(V.filter((o) => o !== h))); let w = (caiu || morre || P.r() < 0.4) && pode(h) ? h : null;
     for (let k = 0; !w && k < 12; k++) { const s = um(sim.soldados); if (s && pode(s) && s.vivo && s.team !== r.team && !(P.xy && conta.hypot(s.x - P.xy.x, s.y - P.xy.y) < 280)) w = s; } if (!w) return;
-    const s = nova(w === h ? (caiu ? 'derrubou' : h.hp < h.max * 0.4 && !manda && P.r() < 0.6 ? (campo ? 'rachada' : 'ferida') : manda ? 'pedra' : campo ? 'circulo' : 'torre') : w.classe, r.team); if (s) { P.xy = { x: w.x, y: w.y }; diz(w, s, r.team); } return;
+    const s = nova(w === h ? (caiu ? 'derrubou' : morre && (P.fim = true) ? 'fim' : h.hp < h.max * 0.4 && !manda && P.r() < 0.6 ? (campo ? 'rachada' : 'ferida') : manda ? 'pedra' : campo ? 'circulo' : 'torre') : w.classe, r.team); if (s) { P.xy = { x: w.x, y: w.y }; diz(w, s, r.team); } return;
   }
   if (guerra) { // um soldado qualquer, longe de quem falou por último; o herói fala mais
     const lado = P.r() < 0.5 ? 0 : 1, E = sim.exercitos[lado], h = sim.herois[lado], r = sim.dupla[1 - lado], outro = sim.herois[1 - lado], n = sim.vivos; let w = P.r() < 0.28 && pode(h) ? h : null;
     for (let k = 0; !w && k < 12; k++) { const s = um(E); if (pode(s) && s !== h && !(P.xy && conta.hypot(s.x - P.xy.x, s.y - P.xy.y) < 280)) w = s; } if (!w) return;
-    const s = nova(w === h ? (outro.vivo && conta.hypot(h.x - outro.x, h.y - outro.y) < 170 ? 'duelo' : 'heroi') : n[lado] <= 12 && P.r() < 0.6 ? 'poucos' : n[lado] - n[1 - lado] >= 12 && P.r() < 0.4 ? 'ganhando' : w.classe, r); if (s) { P.xy = { x: w.x, y: w.y }; diz(w, s, r); } return;
+    const s = nova(w === h ? (outro.vivo && conta.hypot(h.x - outro.x, h.y - outro.y) < 170 ? 'duelo' : !P.fim && n[1 - lado] <= 10 && n[lado] > n[1 - lado] * 2 && (P.fim = true) ? 'fim' : 'heroi') : n[lado] <= 12 && P.r() < 0.6 ? 'poucos' : n[lado] - n[1 - lado] >= 12 && P.r() < 0.4 ? 'ganhando' : w.classe, r); if (s) { P.xy = { x: w.x, y: w.y }; diz(w, s, r); } return;
   }
   const vivos = alive, rival = (w) => (w.target?.alive && w.target.team !== undefined && !sim.aliado(w, w.target) && sim.warriors[w.target.team] === w.target ? w.target : um(vivos.filter((o) => !sim.aliado(o, w)))) ?? w, L = [];
   for (const e of P.rec) { // reage ao que acabou de acontecer
     const w = sim.warriors[e.team], v = sim.warriors[e.victim]; if (e.type === 'hit') { if (e.crit) L.push([w, 'bateu', v]); L.push([v, 'levou', w]); } if (e.type === 'atinge') L.push([w, 'magia', v], [v, 'tonto', w]); if (e.type === 'duelofim') L.push([w, 'duelou', v], [w, 'duelou', v]); if (e.type === 'impacto') L.push([w, 'pinta', rival(w)]); if (e.type === 'vinganca') { const s = nova('sozinho', rival(w).team); if (s && pode(w)) { diz(w, s, rival(w).team); return; } } if (e.type === 'block' && (modo === 'arena' || modo === 'duplas')) L.push([w, 'defendeu', rival(w)]); if (e.type === 'dkill') L.push([w, 'matou', w]); if (e.type === 'flag' || e.type === 'buff') L.push([w, 'pegou', w]); if (e.type === 'death' && (modo === 'arena' || modo === 'duplas')) { const o = um(vivos.filter((o) => !sim.aliado(o, w))); if (o) L.push([o, 'caiu', w]); }
   }
+  if ((modo === 'arena' || modo === 'duplas') && !P.fim && vivos.length === 2 && !sim.aliado(vivos[0], vivos[1])) { const [w, r] = [...vivos].sort((a, b) => b.hp - a.hp), s = r.hp < (r.max ?? RULES.hp) * 0.25 && r.hp < w.hp && pode(w) && nova('fim', r.team); if (s) { P.fim = true; diz(w, s, r.team); return; } } // a última ameaça
   const K = L.filter(([w]) => pode(w)); if (K.length && P.r() < 0.6) { const [w, k, r] = um(K), s = nova(k, r.team); if (s) { diz(w, s, r.team); return; } }
   if (agora < P.livre + 0.2 || vivos.length < 2) return; const w = um(vivos), r = rival(w); if (!pode(w) || r === w) return; const sorte = P.r();
   if (w.hp < (w.max ?? RULES.hp) * 0.25 && modo !== 'masmorra' && sorte < 0.5) { const s = nova('fraco', r.team); if (s) diz(w, s, r.team); return; }
