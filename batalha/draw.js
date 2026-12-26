@@ -10,7 +10,7 @@ import { soldado, emblema, CAIXA, POSES } from './exercito.js';
 import { mago, chaoMagico, noAr, dueloDeRaios, eventoMagico, hudMagos } from './magia.js';
 import { torres, eventoTorre, hudTorres, vidaTorres } from './castelo.js';
 import { caminhos, rio, eventoPonte, passarSetas, vidaPontes, hudPontes } from './travessia.js';
-import { chaoDaFila, cerca, pulo, queda, escurece, eventoTorneio, hudTorneio, cartaz, classificacao, corpoNegro, espadaNegra, fimDoTorneio } from './justa.js';
+import { chaoDaFila, cerca, pulo, queda, escurece, camera, comCamera, tensao, forcas, ameaca, eventoTorneio, hudTorneio, cartaz, classificacao, corpoNegro, espadaNegra, fimDoTorneio } from './justa.js';
 import { rounds, resultado, sombraDoTexto } from './placar.js';
 import { FESTA, comecar, objetos, coracoes, contador, calmo } from './festa.js';
 let chao = null, pintado = {}; const CLARO = 1.6; // o chão desenhado (cenario/pedra.webp): a pedra comum vale 1/CLARO, para dar para clarear e escurecer
@@ -54,7 +54,7 @@ export class View {
       this.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - (o.up || 0), life: 1, d: 1 / (o.t ?? 0.5) / (0.6 + this.r() * 0.8), s: (o.s ?? 6) * (0.5 + this.r()), color, g: o.g ?? 500, kind: o.kind || 'spark', rot: this.r() * 6 });
     }
   }
-  text(s, x, y, color, size, o = {}) { this.texts.push({ s, x, y, color, size, t: 0, life: o.life ?? 0.9, vx: (this.r() - 0.5) * 60 }); }
+  text(s, x, y, color, size, o = {}) { this.texts.push({ s, x, y, color, size, t: 0, life: o.life ?? 0.9, m: o.m, vx: (this.r() - 0.5) * 60 }); }
 
   update(sim) { if (sim.grande) noMundo(() => { this.gente = 1.2; this.efeitos(sim); filmar(this, sim, 1 / FPS); }); else this.efeitos(sim); }
   efeitos(sim) { // efeitos visuais a partir dos eventos; roda uma vez por frame
@@ -156,7 +156,7 @@ export class View {
     passar(this, dt); for (const c of this.claws) c.t += dt; this.claws = this.claws.filter((c) => c.t < 0.28); this.pop = this.pop.map((p) => p * 0.88);
     this.gain.forEach((n, i) => { if (n && (n.t += dt) > 1.8) this.gain[i] = null; });
     if (this.banner && (this.banner.t += dt) > this.banner.life) this.banner = null;
-    this.shake *= 0.88; this.flash *= 0.86;
+    if (sim.negro) camera(this, sim); this.shake *= 0.88; this.flash *= 0.86;
   }
 
   path(fill, fn, lw = 7) { const g = this.g; g.beginPath(); fn(g); g.closePath(); g.lineJoin = 'round'; if (lw) { g.lineWidth = lw; g.strokeStyle = INK; g.stroke(); } g.fillStyle = fill; g.fill(); }
@@ -262,7 +262,7 @@ export class View {
       case 'windup': return lerp(-1.0, -2.25, ease(w.st / (RULES.windup * (w.charged ? 0.6 : 1) / q)));
       case 'swing': return lerp(-2.25, 1.25, ease(w.st / (RULES.swing * 0.75)));
       case 'recover': return lerp(1.25, -1.0, clamp((w.st - 0.08) / 0.3));
-      case 'charge': return -1.75; case 'block': return -1.9; case 'stun': return -0.2;
+      case 'trava': return -0.72 + Math.sin(this.f * 1.7 + w.team) * 0.05; case 'charge': return -1.75; case 'block': return -1.9; case 'stun': return -0.2;
       default: return -1.0 + Math.sin(w.walk) * 0.12;
     }
   }
@@ -277,7 +277,7 @@ export class View {
     if (w.big > 0) this.halo(w.x, w.y - 60, 155, '#ffd35a', 0.55);
     const F = w.face, loc = F > 0 ? w.aim : Math.PI - w.aim; // mira no espaço espelhado do boneco
     const aim = Math.atan2(Math.sin(loc), Math.cos(loc)), up = Math.sin(aim) < -0.55;
-    const lean = { charge: 0.24, windup: -0.16, swing: 0.24, stun: -0.28, block: -0.05 }[w.state] ?? Math.min(0.3, sp / 2600);
+    const lean = { trava: 0.2 + Math.sin(this.f * 1.3 + w.team * 2) * 0.03, charge: 0.24, windup: -0.16, swing: 0.24, stun: -0.28, block: -0.05 }[w.state] ?? Math.min(0.3, sp / 2600);
     g.save(); g.translate(w.x, w.y - hop); g.scale(F * S, S); if (w.deita > 0.02) { g.translate(62 * w.deita, -26 * w.deita); g.rotate(-1.5 * w.deita); } else g.rotate(lean);
     const wa = w.state === 'especial' ? -Math.PI / 2 + Math.sin(this.f * 0.9) * 0.08 : w.state === 'win' ? -Math.PI / 2 + Math.sin(this.f * 0.2) * 0.3 : aim + this.weaponAngle(w), ws = w.big > 0 ? 1.62 : 1.06;
     const ext = w.state === 'swing' ? 24 : 0, hx = -16 + Math.cos(aim) * ext + Math.cos(wa) * 24, hy = -62 + Math.sin(aim) * ext + Math.sin(wa) * 20;
@@ -399,7 +399,7 @@ export class View {
     const w = { ...s, state, st, big: 0, fury: 0, shield: 0 }; if (s.face * Math.cos(s.aim) < 0) w.face = -s.face; g.save(); g.translate(s.x, s.y); g.scale(s.esc, s.esc); g.translate(-s.x, -s.y); this.halo(s.x, s.y - 60, 190, this.T[s.team].c, 0.75); this.fighter(w, sim); g.restore(); s.pulo = (w.pulo ?? 0) * s.esc;
   }
   balao(b, sim) { // balãozinho preso em cima de quem fala
-    const g = this.g, w = b.w, peq = sim.soldados && !w.max, z = (peq ? BALAO.soldado : BALAO.letra) * this.lente, topo = w.y - (peq ? 88 : sim.magos ? 262 : w.max && w.esc ? 212 : 224 * (w.porte ?? 1)), k = back(b.t / 0.16) * clamp((BALAO.vida - b.t) * 8); if (k <= 0.02) return; g.font = `${z}px "${FONT}"`; const l = g.measureText(b.s).width + z * 0.9, h = z * 1.42, x = clamp(w.tx ? w.x + w.dir * (l / 2 + 74) : w.x, (sim.grande ? this.cam.topo.x - this.cam.topo.w / 2 : ARENA.x) + l / 2 + 6, (sim.grande ? this.cam.topo.x + this.cam.topo.w / 2 : ARENA.x + ARENA.w) - l / 2 - 6), px = clamp(w.x - x, -l / 2 + 24, l / 2 - 24), alvo = w.tx ? w.y - 78 : Math.max(topo, ARENA.y + (sim.dupla || sim.kills || sim.negro ? 140 : 90)); let sobe = 0; for (const o of this.postos) if (Math.abs(o.x - x) < (o.l + l) / 2 + 8 && Math.abs(o.y - alvo) < h + 14) sobe = alvo - o.y + h + 18; if (alvo - sobe < ARENA.y + 90) sobe = 0; b.sobe = b.sobe === undefined ? sobe : lerp(b.sobe, sobe, 0.15); let y = alvo - b.sobe; if (sim.grande) { const q = this.cam.topo; if (peq && !aVista(this, w.x, w.y, 60)) return; y = clamp(y, q.y + h + 30, q.y + q.h - 46 * this.lente); } /* herói fora da tela: a voz dele vem da beirada */ if (this.banner && y < ARENA.y + 320) return; // o aviso grande tem preferência this.postos.push({ x, y, l }); // dois balões juntos: um sobe
+    const g = this.g, w = b.w, peq = sim.soldados && !w.max, z = (peq ? BALAO.soldado : BALAO.letra) * this.lente, topo = w.y - (peq ? 88 : sim.magos ? 262 : w.max && w.esc ? 212 : 224 * (w.porte ?? 1)), k = back(b.t / 0.16) * clamp((BALAO.vida - b.t) * 8); if (k <= 0.02) return; g.font = `${z}px "${FONT}"`; const l = g.measureText(b.s).width + z * 0.9, h = z * 1.42, x = clamp(w.tx ? w.x + w.dir * (l / 2 + 74) : w.x, (sim.grande ? this.cam.topo.x - this.cam.topo.w / 2 : this.vista?.[0] ?? ARENA.x) + l / 2 + 6, (sim.grande ? this.cam.topo.x + this.cam.topo.w / 2 : this.vista?.[1] ?? ARENA.x + ARENA.w) - l / 2 - 6), px = clamp(w.x - x, -l / 2 + 24, l / 2 - 24), alvo = w.tx ? w.y - 78 : Math.max(topo, (this.vista?.[2] ?? ARENA.y) + (sim.dupla || sim.kills || sim.negro ? 140 : 90)); let sobe = 0; for (const o of this.postos) if (Math.abs(o.x - x) < (o.l + l) / 2 + 8 && Math.abs(o.y - alvo) < h + 14) sobe = alvo - o.y + h + 18; if (alvo - sobe < ARENA.y + 90) sobe = 0; b.sobe = b.sobe === undefined ? sobe : lerp(b.sobe, sobe, 0.15); let y = alvo - b.sobe; if (sim.grande) { const q = this.cam.topo; if (peq && !aVista(this, w.x, w.y, 60)) return; y = clamp(y, q.y + h + 30, q.y + q.h - 46 * this.lente); } /* herói fora da tela: a voz dele vem da beirada */ if (this.banner && y < ARENA.y + 320) return; // o aviso grande tem preferência this.postos.push({ x, y, l }); // dois balões juntos: um sobe
     const f = (g) => { g.roundRect(-l / 2, -h - 16, l, h, h * 0.36); g.moveTo(px - 13, -19); g.lineTo(px, 2); g.lineTo(px + 13, -19); }; g.save(); g.translate(x, y); g.translate(px, 0); g.scale(k, k); g.translate(-px, 0); this.path('#fff', f, 9); this.path('#fff', f, 0); this.label(b.s, 0, -h / 2 - 14, z, this.T[b.team].d, { lw: 0.01 }); g.restore();
   }
   balaoFinal(b) { // a frase do campeão: embaixo dele, longe do letreiro
@@ -524,30 +524,30 @@ export class View {
     const g = this.g; g.setTransform(this.k, 0, 0, this.k, 0, 0); g.globalAlpha = 1; g.fillStyle = '#0a080e'; g.fillRect(0, 0, W, H);
     g.save(); const q = this.f * 2.1; g.translate(Math.sin(q) * this.shake, Math.cos(q * 1.3) * this.shake);
     this.sim = sim; const T = (this.f - this.winAt) / FPS; let z = 0; if (sim.grande) { const tela = ARENA, F = sim.festa; if (this.winAt) { z = ease((this.f - this.winAt - 25) / 60); if (F) { F.w.calma = calmo(T); if (F.w.calma) F.w.face = F.lado; } } g.save(); g.beginPath(); g.rect(lerp(tela.x, 0, z), lerp(tela.y, 0, z), lerp(tela.w, W, z), lerp(tela.h, H - tela.y, z)); g.clip(); this.gente = 1.2; noMundo(() => { enquadrar(this, tela, z, F); this.cena(sim, T, z); }); g.restore(); if (z < 1) { g.globalAlpha = 1 - z; this.walls(); this.placa(); g.globalAlpha = 1; } } else if (this.winAt) { const F = sim.festa, w = F?.w ?? (DEITADO ? sim.final ?? sim.warriors[sim.over] : sim.negro ? sim.warriors[sim.over] : { x: W / 2, y: 900 }); z = ease((this.f - this.winAt - 25) / 60); const s = 1 + z * (F ? 0.5 / Math.sqrt(F.esc) : 0.32), foco = F ? lerp(F.x0, F.x + F.lado * 30 * F.esc, z) : w.x, cx = clamp(foco, W / 2 / s, W - W / 2 / s), cy = (F ? lerp(F.y0, F.y, z) : w.y) - 60 * (F?.esc ?? 1); if (DEITADO) { g.translate(lerp(foco, Math.max(W * (F?.pares ? 0.73 : 0.69), W - 160 - (ARENA.x + ARENA.w - foco) * s), z), lerp(cy, Math.min(780, ARENA.y + 120 + (cy - ARENA.y) * s), z)); g.scale(s, s); g.translate(-foco, -cy); } else { g.translate(cx, lerp(cy, F ? 1080 : 1010, z)); g.scale(s, s); g.translate(-cx, -cy); } for (const p of F ? F.pares ?? [F] : []) { p.w.calma = calmo(T - (p.atraso ?? 0)); if (p.w.calma) p.w.face = p.lado; } } // a câmera chega perto do campeão
-    if (!sim.grande) this.cena(sim, T, z); g.restore(); this.frente(sim, z);
+    if (sim.negro && !this.winAt) comCamera(this, sim, () => this.cena(sim, T, z)); else if (!sim.grande) this.cena(sim, T, z); g.restore(); this.frente(sim, z);
   }
   cena(sim, T, z) { // tudo o que está dentro da arena
     const g = this.g; this.floor(sim); if (sim.grande) estradas(this, sim); if (sim.sala) { g.globalAlpha = 0.17; g.fillStyle = ['', '#1f6f96', '#2f8a3a', '#7a2fb0', '#c01a1a'][sim.sala]; g.fillRect(ARENA.x, ARENA.y, ARENA.w, ARENA.h); g.globalAlpha = 1; } // cada sala tem a sua luz
     if (sim.pontes) caminhos(this, sim); if (sim.negro) chaoDaFila(this, sim);
     for (const m of this.marks) { const T = this.T[m.team], k = back(m.t / 0.4); g.save(); g.globalAlpha = 0.85; g.translate(m.x, m.y); g.scale(k, k); g.fillStyle = 'rgba(0,0,0,.4)'; g.beginPath(); g.ellipse(0, 0, 40, 12, 0, 0, TAU); g.fill(); g.rotate(0.12); g.translate(0, -78); g.rotate(Math.PI / 2); g.scale(0.72, 0.72); this.weapon(TEAMS.indexOf(T)); g.restore(); }
     if (this.restos) g.drawImage(this.restos, ARENA.x, ARENA.y, ARENA.w, ARENA.h); if (sim.pontes) rio(this, sim); if (sim.soldados) this.sombras(sim.soldados);
-    if (sim.grande) setas(this); else this.walls(); if (z < 1 && !sim.grande) { g.globalAlpha = 1 - z; this.placa(); g.globalAlpha = 1; }
+    if (sim.grande) setas(this); else if (!this.vista) this.walls(); if (z < 1 && !sim.grande && !this.vista) { g.globalAlpha = 1 - z; this.placa(); g.globalAlpha = 1; }
     const urra = this.berro && !sim.soldados && sim.frame <= sim.abre.dura * FPS, pula = (x) => Math.abs(Math.sin(this.berro.t * 11 + x)) * 22; // guerreiros e escudeiros gritam de arma erguida
     if (sim.magos) chaoMagico(this, sim); if (sim.torres) { g.save(); g.beginPath(); g.rect(ARENA.x, ARENA.y, ARENA.w, ARENA.h); g.clip(); noChao(this); g.restore(); } else noChao(this); const list = [...(sim.torres ? torres(this, sim) : []), ...(sim.grande ? bosques(this, sim) : []), ...(sim.negro ? [[sim.cerca, () => cerca(this, sim)], ...(sim.etapa === 'chega' && !sim.negro.alive ? [[sim.negro.y, () => queda(this, sim)]] : [])] : []), ...sim.warriors.filter((w) => w.alive).map((w) => [w.y, () => this.boneco(urra ? { ...w, state: 'win' } : w, sim)]), ...sim.squires.map((s) => [s.y, () => this.squireDraw(urra ? { ...s, y: s.y - pula(s.x) } : s)]), ...(sim.demons ?? []).map((d) => [d.y, () => this.demon(d)]), ...(sim.soldados ?? []).map((s) => [s.y, () => this.tropa(s, this.winAt)]), ...(this.quedas ?? []).map((q) => [q.y, () => this.queda(q)]), ...(this.winAt ? objetos(this, sim, T) : []), [sim.flag?.y, () => this.ground(sim.flag)], [sim.item?.y, () => this.ground(sim.item)]];
     if (sim.soldados) this.grita = sim.frame < sim.abre.some * FPS ? (sim.torres ? [0, 1, 2, 3] : sim.abre.grito).map((x) => sim.frame / FPS - (sim.torres ? sim.abre.grito[0] : x)) : null;
     list.sort((a, b) => (a[0] || 0) - (b[0] || 0)); for (const l of list) l[1](); if (sim.pontes) vidaPontes(this, sim); else if (sim.torres) vidaTorres(this, sim); if (sim.pedras) pedras(this, sim); for (const f of sim.tiros ?? []) this.tiro(f); if (sim.magos) { noAr(this, sim); dueloDeRaios(this, sim); }
     for (const p of this.parts) { const s = p.s * (p.kind === 'dust' ? 1.6 - p.life * 0.6 : p.life); g.globalAlpha = clamp(p.life * (p.kind === 'dust' ? 0.4 : 1.6)); g.fillStyle = p.color; if (p.kind === 'spark') { g.strokeStyle = p.color; g.lineWidth = s; g.lineCap = 'round'; g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(p.x - p.vx * 0.03, p.y - p.vy * 0.03); g.stroke(); } else if (p.kind === 'paper') { g.save(); g.translate(p.x, p.y); g.rotate(p.rot); g.fillRect(-9, -6 * Math.cos(p.rot * 2), 18, 12 * Math.cos(p.rot * 2)); g.restore(); } else { g.beginPath(); g.arc(p.x, p.y, s, 0, TAU); g.fill(); } } g.globalAlpha = 1;
     for (const r of this.rings) { g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = clamp(r.a); g.strokeStyle = r.c; g.lineWidth = r.w * clamp(r.a); g.beginPath(); g.arc(r.x, r.y, r.r, 0, TAU); g.stroke(); g.restore(); }
-    for (const c of this.claws) this.clawMark(c); for (const b of this.bolts) this.bolt(b); carregando(this, sim, ARENA); if (sim.negro) escurece(this, sim);
+    for (const c of this.claws) this.clawMark(c); for (const b of this.bolts) this.bolt(b); carregando(this, sim, ARENA); if (sim.negro) { forcas(this, sim); tensao(this, sim); escurece(this, sim); }
     if (sim.dupla) { for (const w of sim.warriors) if (w.alive && w.state === 'stun') for (let i = 0; i < 3; i++) { const a = this.f * 0.16 + (i * TAU) / 3, X = w.x + Math.cos(a) * 48, Y = w.y - 182 + Math.sin(a) * 13; this.path(GOLD, (g) => { for (let n = 0; n < 10; n++) { const q = (n / 10) * TAU - TAU / 4, r = n % 2 ? 6 : 15; g.lineTo(X + Math.cos(q) * r, Y + Math.sin(q) * r); } }, 5); } } // estrelas de tontura
     else if (!this.winAt) for (const w of sim.negro ? (sim.etapa === 'luta' ? sim.alive() : []) : sim.warriors) if (w.alive) { // vida em cima do boneco
       const T = this.T[w.team], y = w.y - 205 * (w.porte ?? 1), r = clamp(w.hp / (w.max ?? RULES.hp)), low = r < 0.25 && this.f % 20 < 10; this.path('#1d1924', (g) => g.roundRect(w.x - 56, y, 112, 15, 5), 6); g.fillStyle = '#fff'; g.fillRect(w.x - 54, y + 2, 108 * clamp(this.hp[w.team]), 11); g.fillStyle = low ? '#fff' : T.c; g.fillRect(w.x - 54, y + 2, 108 * r, 11); if (sim.cores) this.label(String((w.team % 2) + 1), w.x - 76, y + 8, 40, T.c); }
     if (!sim.soldados && !this.winAt) for (const w of sim.negro ? (sim.etapa === 'luta' ? sim.alive() : []) : sim.warriors) if (w.alive) barraPoder(this, w.team, w.x - 53, w.y - 205 * (w.porte ?? 1) + 20, 106, 6, w.poder, '#fff0ae');
-    for (const t of this.texts) { if (this.sim?.grande && !aVista(this, t.x, t.y, 70)) continue; const k = t.t / t.life, s = back(t.t / 0.16); g.save(); g.globalAlpha = clamp((1 - k) * 3); const m = 150 * this.lente, [xa, xb] = this.sim?.grande ? [this.cam.topo.x - this.cam.topo.w / 2, this.cam.topo.x + this.cam.topo.w / 2] : [0, W]; g.translate(clamp(t.x + t.vx * t.t, xa + m, xb - m), Math.max(ARENA.y + 35, t.y - ease(k) * 70)); g.scale(s * this.lente, s * this.lente); this.label(t.s, 0, 0, t.size, t.color); g.restore(); }
+    for (const t of this.texts) { if (this.sim?.grande && !aVista(this, t.x, t.y, 70)) continue; const k = t.t / t.life, s = back(t.t / 0.16); g.save(); g.globalAlpha = clamp((1 - k) * 3); const m = (t.m ?? 150) * this.lente, [xa, xb] = this.sim?.grande ? [this.cam.topo.x - this.cam.topo.w / 2, this.cam.topo.x + this.cam.topo.w / 2] : this.vista ?? [0, W]; g.translate(clamp(t.x + t.vx * t.t, xa + m, xb - m), Math.max(ARENA.y + 35, t.y - ease(k) * 70)); g.scale(s * this.lente, s * this.lente); this.label(t.s, 0, 0, t.size, t.color); g.restore(); }
     if (sim.marchou && !sim.torres && !this.winAt) for (const h of sim.herois) if (h.vivo) { const y = h.y - 176, r = clamp(h.hp / h.max); this.path('#1d1924', (g) => g.roundRect(h.x - 46, y, 92, 13, 5), 6); g.fillStyle = '#fff'; g.fillRect(h.x - 44, y + 2, 88 * clamp(this.hp[h.team]), 9); g.fillStyle = this.T[h.team].c; g.fillRect(h.x - 44, y + 2, 88 * r, 9); barraPoder(this, h.team, h.x - 43, y + 18, 86, 5, h.poder, '#fff0ae'); }
     this.postos = []; if (!(sim.grande && this.banner)) for (const b of this.baloes ?? []) if (b.fim) { const m = this.g.getTransform(); b.tela = [m.a * b.w.x + m.e, m.d * b.w.y + m.f]; } else this.balao(b, sim); // no mapa grande o letreiro não divide a tela com os balões
     if (this.winAt) coracoes(this, sim, T);
-    if (sim.negro && !this.winAt) { cartaz(this, sim); classificacao(this, sim); }
+    if (sim.negro && !this.winAt) { ameaca(this, sim); cartaz(this, sim); classificacao(this, sim); }
     if (sim.ofertas) { this.cartas(sim); this.placa(); }
   }
   frente(sim, z) { // o que fica na tela: placar, avisos e resultado

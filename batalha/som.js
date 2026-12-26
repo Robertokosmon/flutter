@@ -137,6 +137,12 @@ export function compor(roteiro, fps, trilha = null, ef = trilha?.efeitos) {
       case 'lutem': put(fx, t, b.gongo, e.final ? 0.8 : 0.45); if (e.final) put(fx, t, b.d1, 0.9); break;
       case 'derruba': mortes.push(t); put(fx, t, b.d1, 0.9); put(fx, t, b.crit, 0.5, x); if (G) { put(fx, t, G.morte, 0.6, x); put(fx, t + 0.15, G.torcida[0], 0.45); } else put(fx, t, b.d2, 0.4, x); break;
       case 'classifica': for (let i = 0; i < 4; i++) put(fx, t + 0.15 + i * 0.32, b.knock, 0.6, i % 2 ? 760 : 320); put(fx, t + 1.55, b.flag, 0.8); put(fx, t + 1.55, b.d1, 0.7); if (G) put(fx, t + 1.6, G.torcida[0], 0.55); break;
+      case 'ameaca': put(fx, t, b.d1, 1); put(fx, t + 0.1, b.ronco, 1.1); put(fx, t + 0.35, b.gongo, 0.5); break;
+      case 'salvou': put(fx, t, b.sblock, 0.8, x); put(fx, t, pick('hit'), 0.9, x); put(fx, t, b.sdrum, 0.7, x); if (G) put(fx, t + 0.12, G.torcida[1], 0.75); break;
+      case 'sangue': for (let i = 0; i < 6; i++) { put(fx, t + 0.15 + i * 0.8, b.sdrum, 1.05 - i * 0.08); put(fx, t + 0.38 + i * 0.8, b.sdrum, 0.7 - i * 0.05); } put(fx, t, b.buff, 0.4, x); break; // o coração
+      case 'trava': put(fx, t, pick('clash'), 0.8, x); for (let q = 0.1; q < e.dura; q += 0.13) put(fx, t + q, pick(r() < 0.5 ? 'block' : 'clash'), 0.12 + 0.2 * (q / e.dura), x + 60 * (r() - 0.5)); put(fx, t + e.dura - 0.6, b.carga, 0.9, x); if (G) put(fx, t + 0.2, G.torcida[0], 0.4); break;
+      case 'travafim': put(fx, t, b.crit, 1, x); put(fx, t, b.d1, 0.9); put(fx, t, pick('clash'), 0.8, x); if (G) put(fx, t + 0.1, G.torcida[1], 0.5); break;
+      case 'reforco': put(fx, t, horn(196 * tom, 0.5), 0.5); put(fx, t + 0.4, horn(293.7 * tom, 1.1), 0.55); put(fx, t, b.d1, 0.7); if (G) put(fx, t + 0.2, G.torcida[1], 0.8); break;
       case 'negro': put(fx, t, b.gongo, 0.8); put(fx, t, b.charge, 0.5, x); break;
       case 'negrocai': put(fx, t, b.d1, 1.3); put(fx, t, b.d2, 0.7, x); put(fx, t + 0.25, b.ronco, 1.1, x); if (G) put(fx, t, G.cratera, 1.1, x); break;
       case 'win': win = t; if (G) put(fx, t + 0.15, G.torcida[1], 0.8); if (roteiro.modo !== 'arena' && roteiro.modo !== 'duplas' && !trilha) put(fx, t, b.gongo, 0.9); break;
@@ -146,7 +152,7 @@ export function compor(roteiro, fps, trilha = null, ef = trilha?.efeitos) {
     const fim = ev.find((e) => e.type === 'win'), ate = fim ? fim.frame / fps : dur, s = G.campo[0], a = Math.floor(t * SR), z = Math.min(N, Math.floor((ate + 0.5) * SR));
     for (let i = a, j = 0; i < z; i++, j++) { const g = Math.min(1, j / (0.4 * SR), (z - i) / (0.6 * SR)); fx[0][i] += s[j % s.length] * g; fx[1][i] += s[(j + (s.length >> 1)) % s.length] * g; }
   }
-  if (trilha) { orquestra(mu, trilha, plano); for (const c of cartas) abafar(mu, c, Math.min(win, c + 3)); } else tambores();
+  if (trilha) { orquestra(mu, trilha, plano); for (const c of cartas) abafar(mu, c, Math.min(win, c + 3)); const tabela = ev.find((e) => e.type === 'classifica'), chega = ev.find((e) => e.type === 'negrocai'); if (tabela && chega) abafar(mu, tabela.frame / fps, chega.frame / fps); } else tambores();
   return { fx, mu };
 
   function tambores() { // reserva, se o arquivo da orquestra não carregar: tambores de guerra que aceleram a cada morte

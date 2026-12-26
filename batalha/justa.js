@@ -10,7 +10,7 @@ const pontos = (v, t, x, y, n, r, novo = 1) => { for (let i = 0; i < 3; i++) { c
 
 // ---- na arena ----
 export function chaoDaFila(v, sim) { // a faixa de baixo, onde os outros assistem
-  const g = v.g, y = sim.cerca; g.fillStyle = 'rgba(10,7,16,.55)'; g.fillRect(ARENA.x, y, ARENA.w, ARENA.y + ARENA.h - y); if (sim.final) { g.fillStyle = 'rgba(58,20,110,.2)'; g.fillRect(ARENA.x, ARENA.y, ARENA.w, y - ARENA.y); }
+  const g = v.g, y = sim.cerca; g.fillStyle = 'rgba(10,7,16,.55)'; g.fillRect(ARENA.x, y, ARENA.w, ARENA.y + ARENA.h - y); if (sim.trava) { g.fillStyle = `rgba(7,4,14,${0.6 * clamp(sim.trava.t * 5)})`; g.fillRect(ARENA.x, ARENA.y, ARENA.w, y - ARENA.y); } if (sim.final) { g.fillStyle = 'rgba(58,20,110,.2)'; g.fillRect(ARENA.x, ARENA.y, ARENA.w, y - ARENA.y); }
 }
 export function cerca(v, sim) { // estacas com bandeirinhas das quatro cores
   const g = v.g, y = sim.cerca, n = 9, passo = ARENA.w / n; g.fillStyle = 'rgba(0,0,0,.4)'; g.fillRect(ARENA.x, y - 3, ARENA.w, 9);
@@ -26,14 +26,49 @@ export function escurece(v, sim) { // a chegada dele apaga a arena
   if (sim.etapa !== 'chega') return; const g = v.g, t = sim.etapaT, a = 0.62 * clamp(t * 5) * clamp((TORNEIO.chega - t) * 2.5); if (a <= 0) return; g.globalAlpha = a; g.fillStyle = '#07040e'; g.fillRect(ARENA.x, ARENA.y, ARENA.w, ARENA.h); g.globalAlpha = 1; if (sim.negro.alive) { v.halo(sim.negro.x, sim.negro.y - 120, 420, '#7a2fff', a); v.boneco(sim.negro, sim); }
 }
 
+// ---- câmera e tensão ----
+const livre = (y) => (y < ARENA.y + 470 ? ARENA.y + 760 : ARENA.y + 150); // o letreiro sai de cima de quem luta no alto
+const chega = (v, x, y, s, dura) => { v.foco = { x, y, s, t: dura }; }; // a câmera se aproxima por um instante
+export function camera(v, sim) { // roda uma vez por quadro: perto quando os dois estão perto, mais perto nos grandes momentos
+  const C = (v.lente2 ??= { x: W / 2, y: 900, s: 1 }), L = sim.etapa === 'luta' || sim.etapa === 'vence' ? sim.confronto.map((t) => sim.warriors[t]).filter((w) => w.alive) : [], Q = sim.trava; let s = 1, x = W / 2, y = ARENA.y + ARENA.h / 2, k = 0.05;
+  if (L.length === 2) { x = (L[0].x + L[1].x) / 2; y = (L[0].y + L[1].y) / 2 - 60; s = Math.hypot(L[0].x - L[1].x, L[0].y - L[1].y) < 330 ? 1.1 : 1; } if (Q) { s = 1.2 + 0.2 * clamp(Q.t / TORNEIO.trava.dura); k = 0.1; }
+  if (v.foco && (v.foco.t -= 1 / FPS) > 0 && L.length) { ({ x, y, s } = v.foco); y -= 60; k = 0.16; } if (!L.length || sim.etapaT < 0.2) k = 0.14;
+  C.s = lerp(C.s, s, k); C.x = lerp(C.x, x, k); C.y = lerp(C.y, y, k); if (C.s < 1.004 && s === 1) C.s = 1;
+}
+export function comCamera(v, sim, cena) { // mostra só a arena, aproximada; o muro e o nome ficam parados por cima
+  const C = v.lente2, g = v.g; v.vista = null; if (!C || C.s === 1) return cena(); const { x, y, w, h } = ARENA, cx = clamp(C.x, x + w / 2 / C.s, x + w - w / 2 / C.s), cy = clamp(C.y, y + h / 2 / C.s, y + h - h / 2 / C.s);
+  v.vista = [cx - w / 2 / C.s, cx + w / 2 / C.s, cy - h / 2 / C.s]; g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.translate(x + w / 2, y + h / 2); g.scale(C.s, C.s); g.translate(-cx, -cy); cena(); g.restore(); v.vista = null; v.walls(); v.placa();
+}
+export function tensao(v, sim) { // batida do coração nas bordas quando alguém está por um fio
+  const g = v.g, { x, y, w, h } = ARENA, perto = sim.over === null && sim.etapa === 'luta' && sim.alive().some((o) => o.sangue && o.hp < o.max * 0.35); v.medo = lerp(v.medo ?? 0, perto ? 1 : 0, 0.06); if (v.medo < 0.02) return;
+  const b = (v.f % 48) / 48, p = Math.max(Math.exp(-b * 9), 0.7 * Math.exp(-Math.abs(b - 0.28) * 16)), G = g.createRadialGradient(x + w / 2, y + h / 2, h * 0.36, x + w / 2, y + h / 2, h * 0.76); G.addColorStop(0, 'rgba(255,20,40,0)'); G.addColorStop(1, `rgba(255,20,40,${(0.2 + 0.4 * p) * v.medo})`); g.fillStyle = G; g.fillRect(x, y, w, h);
+}
+export function forcas(v, sim) { // as armas travadas: faíscas e o cabo de guerra das cores
+  const Q = sim.trava; if (!Q) return; const g = v.g, A = v.T[Q.a.team], B = v.T[Q.b.team], X = Q.x + Q.f * 62, alto = Q.a.porte || Q.b.porte ? 1.2 : 1, Y = Q.y - 88 * alto, k = clamp(Q.t / TORNEIO.trava.dura); v.halo(X, Y, 150 + 90 * k, '#fff1b0', 0.6 + 0.4 * Math.sin(v.f * 1.1));
+  if (v.f % 2 === 0) v.burst(X, Y, 3 + Math.floor(k * 5), v.f % 4 ? '#fff1b0' : '#ffffff', 620 + 400 * k, { s: 4 + 3 * k, t: 0.35 }); v.shake = Math.max(v.shake, 3 + 9 * k);
+  const L = 400, x = clamp(X, ARENA.x + 270, ARENA.x + ARENA.w - 270) - L / 2, y = Q.y + 46, m = L * (0.5 + clamp(Q.f, -1, 1) * 0.5); v.path(FUNDO, (g) => g.roundRect(x - 6, y - 6, L + 12, 44, 14), 8); g.fillStyle = A.c; g.fillRect(x, y, m, 32); g.fillStyle = B.c; g.fillRect(x + m, y, L - m, 32); v.path('#fff', (g) => g.roundRect(x + m - 7, y - 12, 14, 56, 6), 5);
+}
+export function ameaca(v, sim) { // logo na abertura, a sombra de quem espera o campeão
+  if (sim.etapa !== 'abre' || !sim.avisou) return; const t = sim.etapaT, D = TORNEIO.ameaca, a = clamp(t * 6) * clamp((D - t) * 4), g = v.g, { x, y, w, h } = ARENA; if (a <= 0) return; g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.globalAlpha = 0.93 * a; g.fillStyle = '#07040e'; g.fillRect(x, y, w, h); g.globalAlpha = a;
+  v.halo(W / 2, y + 620, 620, '#7a2fff', 0.55); g.save(); g.translate(W / 2, y + 1130 - 40 * clamp(t / D)); const s = 4.3 + 0.5 * (t / D); g.scale(s, s); corpoNegro(v, v.T[NEGRO], Math.sin(t * 2) * 0.2); g.restore();
+  const G = g.createLinearGradient(0, y + 620, 0, y + h); G.addColorStop(0, 'rgba(7,4,14,0)'); G.addColorStop(0.75, 'rgba(7,4,14,.96)'); g.fillStyle = G; g.fillRect(x, y, w, h); if (t > 0.35) { const k = back((t - 0.35) / 0.3); g.translate(W / 2, y + 985); g.scale(k, k); v.label('O campeão enfrenta', 0, -36, 84, '#fff'); v.label('o Cavaleiro Negro', 0, 62, 112, v.T[NEGRO].c); } g.restore();
+}
+
 // ---- acontecimentos ----
 export function eventoTorneio(v, e, sim) { // devolve true se já cuidou de tudo
+  if (['salvou', 'sangue', 'trava', 'reforco'].includes(e.type)) v.baloes = []; // nos grandes momentos, ninguém fala por cima
   const T = v.T[e.team];
   if (e.type === 'derruba') {
-    const w = v.T[e.by]; v.burst(e.x, e.y - 40, 46, T.c, 820, { s: 11, t: 0.8 }); v.burst(e.x, e.y, 14, '#cfc4b5', 260, { s: 22, t: 0.7, g: -50, kind: 'dust' }); v.rings.push({ x: e.x, y: e.y, r: 20, v: 1000, a: 1.2, c: w.c, w: 20 }); v.shake = 24; v.flash = 0.35; v.pop[e.by] = 1; v.ganhou = v.f;
-    v.banner = { s: `${w.name} venceu!`, c: w.c, sub: e.v > 1 ? `${e.v} vitórias` : 'Primeira vitória', subC: '#fff', t: 0, life: TORNEIO.vence + 0.25 }; return true;
+    chega(v, e.x, e.y, 1.3, 1); const w = v.T[e.by]; v.burst(e.x, e.y - 40, 46, T.c, 820, { s: 11, t: 0.8 }); v.burst(e.x, e.y, 14, '#cfc4b5', 260, { s: 22, t: 0.7, g: -50, kind: 'dust' }); v.rings.push({ x: e.x, y: e.y, r: 20, v: 1000, a: 1.2, c: w.c, w: 20 }); v.shake = 24; v.flash = 0.35; v.pop[e.by] = 1; v.ganhou = v.f;
+    v.banner = { s: `${w.name} venceu!`, c: w.c, sub: e.v > 1 ? `${e.v} vitórias` : 'Primeira vitória', subC: '#fff', t: 0, life: TORNEIO.vence + 0.25, y: livre(e.y) }; return true;
   }
   if (e.type === 'lutem') { v.rings.push({ x: e.x, y: e.y, r: 20, v: 900, a: 0.9, c: '#fff1b0', w: 10 }); v.shake = Math.max(v.shake, 6); if (e.final) v.banner = { s: 'Luta final!', c: '#fff', t: 0, life: 0.9 }; return true; }
+  if (e.type === 'salvou') { v.burst(e.x, e.y - 40, 40, T.c, 900, { s: 10, t: 0.7 }); v.burst(e.x, e.y - 40, 16, '#ffffff', 700, { s: 6, t: 0.4 }); v.burst(e.x, e.y, 12, '#cfc4b5', 260, { s: 20, t: 0.6, g: -50, kind: 'dust' }); v.rings.push({ x: e.x, y: e.y - 30, r: 20, v: 1100, a: 1.3, c: '#ffffff', w: 20 }); v.shake = 26; v.flash = 0.45; chega(v, e.x, e.y, 1.34, 1.1); v.banner = { s: 'O escudeiro salvou!', c: v.T[e.by].c, sub: 'Ele se jogou na frente', subC: '#fff', t: 0, life: 1.35, z: 112, y: livre(e.y) }; return true; }
+  if (e.type === 'sangue') { v.text('Sangue nos olhos!', e.x, e.y - 255, '#ff4354', 62, { life: 1.3, m: 235 }); v.rings.push({ x: e.x, y: e.y - 50, r: 30, v: 560, a: 1.1, c: '#ff2020', w: 16 }); v.shake = Math.max(v.shake, 10); chega(v, e.x, e.y, 1.16, 0.7); return true; }
+  if (e.type === 'trava') { v.banner = { s: 'Medindo forças!', c: '#fff', t: 0, life: 1.3, z: 118 }; v.burst(e.x, e.y - 30, 30, '#fff1b0', 900, { s: 5, t: 0.5 }); v.shake = 14; v.flash = 0.25; return true; }
+  if (e.type === 'travafim') { v.burst(e.x, e.y - 60, 50, '#fff1b0', 1100, { s: 6, t: 0.6 }); v.burst(e.x, e.y - 60, 34, T.c, 900, { s: 11, t: 0.8 }); v.rings.push({ x: e.x, y: e.y - 50, r: 20, v: 1200, a: 1.3, c: T.c, w: 24 }); v.shake = 32; v.flash = 0.45; return true; }
+  if (e.type === 'reforco') { v.banner = { s: 'Todos contra ele!', c: '#fff', sub: 'Os escudeiros entraram', subC: OURO, t: 0, life: 1.7, z: 118 }; v.shake = 16; for (const s of sim.squires) if (s.team !== e.team) v.rings.push({ x: s.x, y: s.y - 30, r: 16, v: 520, a: 1, c: v.T[s.team].c, w: 12 }); return true; }
+  if (e.type === 'ameaca') { v.shake = 26; return true; }
   if (e.type === 'confronto') { v.marks = []; v.banner = null; return true; }
   if (e.type === 'classifica') { v.banner = null; return true; }
   if (e.type === 'negro') { v.banner = { s: 'Cavaleiro Negro', c: T.c, sub: 'Agora é com o campeão', subC: '#fff', t: 0, life: TORNEIO.chega - 0.15, z: 124 }; return true; }
@@ -47,7 +82,7 @@ export function hudTorneio(v, sim) {
   if (luta) { // os dois da vez, frente a frente
     [a, b].forEach((t, i) => {
       const w = sim.warriors[t], T = v.T[t], L = 452, x = i ? M + 42 : M - 42 - L, r = clamp(w.hp / w.max), q = clamp(v.hp[t]), y = 164; v.label(T.name, i ? x + L : x, 132, 52, T.c, { align: i ? 'right' : 'left' }); v.path(FUNDO, (g) => g.roundRect(x, y, L, 32, 8), 8);
-      g.fillStyle = '#fff'; g.fillRect(i ? x + 3 : x + L - 3 - (L - 6) * q, y + 3, (L - 6) * q, 26); g.fillStyle = r < 0.25 && v.f % 20 < 10 ? '#fff' : T.c; g.fillRect(i ? x + 3 : x + L - 3 - (L - 6) * r, y + 3, (L - 6) * r, 26); barraPoder(v, t, x + 3, y + 41, L - 6, 8, w.poder, '#fff0ae');
+      g.fillStyle = '#fff'; g.fillRect(i ? x + 3 : x + L - 3 - (L - 6) * q, y + 3, (L - 6) * q, 26); g.fillStyle = r < 0.25 && v.f % 20 < 10 ? '#fff' : T.c; g.fillRect(i ? x + 3 : x + L - 3 - (L - 6) * r, y + 3, (L - 6) * r, 26); barraPoder(v, t, x + 3, y + 41, L - 6, 8, w.poder, '#fff0ae'); if (!w.porte && sim.etapa === 'luta') { g.save(); g.translate(0, -34); v.gains(sim, w, i ? M + 172 : M - 172); g.restore(); }
     }); v.label('x', M, 172, 62, '#fff');
   } else v.label(sim.etapa === 'abre' ? '6 duelos, 1 vaga na final' : sim.etapa === 'tabela' ? 'Quem vai para a final?' : 'Luta final', M, 164, 72, '#fff');
   const lw = 236, vao = 15, x0 = M - (lw * 4 + vao * 3) / 2, y = 226, m = Math.max(...sim.tabela.map((q) => q.v)), primeiro = sim.final ? sim.campeao : -1;

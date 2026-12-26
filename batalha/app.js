@@ -83,7 +83,8 @@ async function sortearNova(usadas = null) { // usadas: as lutas que já saíram 
 const script = (src) => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error('não carregou ' + src)); document.head.append(s); });
 const TETO = 160e6, LIMITE = 195e6; // bytes: o aplicativo do Claude no Android não salva arquivos com mais de 200 MB. Mira no TETO; se o aparelho exagerar e for passar do LIMITE, recomeça mais leve
 const leve = () => destino() === 'drive', SOM = 160e3, somVai = () => (leve() ? LEVE.som : SOM), segundos = () => luta.total / FPS, taxa = (fps) => Math.min(luta.n ? (fps === 60 ? 7.5e6 : 5e6) : fps === 60 ? 8e6 : 6e6, ((leve() ? LEVE.teto : TETO) * 8) / segundos() - somVai()); // bits por segundo
-function tamanhos() { for (const q of [30, 60]) $('mb-' + q).textContent = leve() ? (q === 60 ? 'não cabe no Drive' : 'cerca de 6 MB, até 720p') : `cerca de ${Math.round(((taxa(q) + SOM) * segundos()) / 8e6)} MB`; }
+const longo = () => luta.n || segundos() > 125; // em 7 MB, um vídeo desses sairia borrado
+function tamanhos() { for (const q of [30, 60]) $('mb-' + q).textContent = leve() ? (q === 60 || longo() ? 'não cabe no Drive' : 'cerca de 6 MB, até 720p') : `cerca de ${Math.round(((taxa(q) + SOM) * segundos()) / 8e6)} MB`; }
 class Pedacos { // guarda o vídeo longo em blocos, para não precisar dele inteiro na memória duas vezes
   constructor() { this.lista = []; }
   fluxo() { return new WritableStream({ write: ({ data, position }) => this.por(new Blob([data]), position) }); }
@@ -158,7 +159,7 @@ async function gravar() {
   if (ocupado) return;
   if (!('VideoEncoder' in window)) { estado('Este navegador não grava vídeo. Abra esta página no Chrome atualizado.', true); return; }
   const total = quantos(), modo = destino(), E = ENTREGA[modo];
-  if (modo === 'drive' && luta.n) { estado('O vídeo deitado é longo demais para ir direto ao Drive. Em Onde salvar, escolha a pasta do computador ou este aparelho.', true); return; }
+  if (modo === 'drive' && longo()) { estado((luta.n ? 'O vídeo deitado' : 'O torneio') + ' é longo demais para ir direto ao Drive. Em Onde salvar, escolha a pasta do computador ou este aparelho.', true); return; }
   pausar(); ocupado = 'video'; cancelar = false; botoes(); estado(E ? 'Conferindo onde salvar…' : 'Preparando a gravação…'); $('barra').hidden = false; $('barra').value = 0;
   let trava, x = null, volta = base; const usadas = new Set(), desta = [];
   try {

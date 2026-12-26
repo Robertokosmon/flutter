@@ -9,7 +9,7 @@ import { SimMagos } from './magos.js';
 import { SimTorres, TORRE } from './torres.js';
 import { SimCampo } from './campo.js';
 import { SimPontes, PONTES } from './pontes.js';
-import { SimTorneio, NEGRO } from './torneio.js';
+import { SimTorneio, NEGRO, TORNEIO } from './torneio.js';
 import { FRASES, provocar } from './provoca.js';
 import { FESTA, festejar } from './festa.js';
 import { coroar, tagarelar } from './papo.js';
@@ -109,15 +109,15 @@ function avaliarPontes(seed, par) {
     dur: +dur.toFixed(1), vence: CORES[s.over], dupla: s.dupla.map((t) => CORES[t]).join(' x '), lado: v, fim: +fim.toFixed(2), queda1: quedas[0][0], caidas: quedas.length, dele, cerco: +cerco.toFixed(1), trocas, ultima: +ultima.toFixed(1), solta };
 }
 function avaliarTorneio(seed, quer = null) { // bom torneio: a vaga só se decide no último duelo, ninguém dispara e a final é apertada
-  const s = new SimTorneio(seed), c = { solta: 0, flag: 0, buff: 0, crit: 0 }, D = []; let ini = 0, aberta = false, menor = 1, igual = false, final0 = 0;
+  const s = new SimTorneio(seed), c = { solta: 0, flag: 0, buff: 0, crit: 0, salvou: 0, trava: 0, virada: 0 }, D = [], salvos = new Set(); let ini = 0, aberta = false, menor = 1, igual = false, final0 = 0;
   while (s.over === null && s.frame < FPS * MAXIMO) {
     s.step(); for (const e of s.events) {
-      if (e.type in c) c[e.type]++; if (e.type === 'lutem') { ini = s.t; if (e.final) final0 = s.t; if (s.n === 5) aberta = s.jogos[5].some((t, i) => { const T = s.tabela, o = s.jogos[5][1 - i], fora = T.filter((x) => x.team !== t && x.team !== o); return T[t].v + 1 >= Math.max(...fora.map((x) => x.v)) && T[t].v <= Math.max(T[o].v, ...fora.map((x) => x.v)); }); }
-      if (e.type === 'derruba') { D.push(s.t - ini); if (quer !== null && D.at(-1) > 12) return null; } if (e.type === 'classifica') { const [a, b] = s.classificacao(); igual = a.v === b.v; if ((igual && Math.round(a.vida / 3) === Math.round(b.vida / 3)) || (quer !== null && ((quer !== NEGRO && a.team !== quer) || s.frame > 66 * FPS))) return null; }
+      if (e.type in c) c[e.type]++; if (e.type === 'salvou') salvos.add(e.team); if ((e.type === 'derruba' && salvos.has(e.by)) || (e.type === 'win' && salvos.has(e.team))) c.virada++; if (e.type === 'lutem') { salvos.clear(); ini = s.t; if (e.final) final0 = s.t; if (s.n === 5) aberta = s.jogos[5].some((t, i) => { const T = s.tabela, o = s.jogos[5][1 - i], fora = T.filter((x) => x.team !== t && x.team !== o); return T[t].v + 1 >= Math.max(...fora.map((x) => x.v)) && T[t].v <= Math.max(T[o].v, ...fora.map((x) => x.v)); }); }
+      if (e.type === 'derruba') { D.push(s.t - ini); if (quer !== null && D.at(-1) > 30) return null; } if (e.type === 'classifica') { const [a, b] = s.classificacao(); igual = a.v === b.v; if ((igual && Math.round(a.vida / 3) === Math.round(b.vida / 3)) || (quer !== null && ((quer !== NEGRO && a.team !== quer) || s.frame > 138 * FPS))) return null; }
     } if (final0 && s.negro.alive) menor = Math.min(menor, s.negro.hp / s.negro.max);
   }
   if (s.over === null) return null; const dur = s.frame / FPS, fim = s.t - final0, w = s.warriors[s.over], resta = w.hp / w.max, curto = Math.min(...D), longo = Math.max(...D), negro = s.over === NEGRO;
-  return { seed, nota: +((aberta ? 4 : 0) + (igual ? 0 : 1.5) + (1 - resta) * 5 + (negro ? (1 - menor) * 3 : 0) + (fim > 11 && fim < 22 ? 2 : 0) + (dur < 85 ? 1.5 : 0) + Math.min(c.solta, 4) * 0.4 + Math.min(c.flag + c.buff, 3) * 0.3).toFixed(2), valida: curto > 2.2 && longo < 12 && fim > 9 && fim < 27 && dur < 95 && resta < 0.75,
+  return { seed, nota: +((aberta ? 4 : 0) + (igual ? 0 : 1.5) + (1 - resta) * 5 + (negro ? (1 - menor) * 3 : 0) + (fim > 18 && fim < 34 ? 2 : 0) + Math.min(c.virada, 3) * 1.6 + Math.min(c.salvou, 4) * 0.5 + Math.min(c.trava, 6) * 0.25 + Math.min(c.solta, 8) * 0.15).toFixed(2), valida: curto > 7 && longo < 30 && fim > 15 && fim < 42 && dur > 130 && dur < TORNEIO.maximo && resta < 0.75 && c.salvou > 0,
     dur: +dur.toFixed(1), vence: negro ? 'negro' : CORES[s.over], vaga: CORES[s.campeao], aberta: +aberta, igual: +igual, curto: +curto.toFixed(1), longo: +longo.toFixed(1), duelo: +(D.reduce((a, b) => a + b) / 6).toFixed(1), final: +fim.toFixed(1), resta: +resta.toFixed(2), ...c };
 }
 export const avaliar = (seed, modo, par = null) => ({ torneio: avaliarTorneio, pontes: avaliarPontes, torres: avaliarTorres, campo: avaliarCampo, magos: avaliarMagos, duplas: (n, p) => avaliarArena(n, p, SimDuplas), arena: avaliarArena, demonios: avaliarDemonios, masmorra: avaliarMasmorra, guerra: avaliarGuerra })[modo](seed, par);
@@ -140,7 +140,7 @@ export function aberturaNova(seed, modo, antes) {
 }
 
 // Sorteia lutas por ~1 segundo e devolve a melhor. vencedor: 0 a 3, ou null para surpresa. antes: roteiro da luta anterior.
-export async function sortear(vencedor = null, modo = 'arena', antes = null, ms = modo === 'torneio' ? 2500 : modo === 'torres' || modo === 'pontes' ? 3500 : modo === 'guerra' ? 2500 : 1000) {
+export async function sortear(vencedor = null, modo = 'arena', antes = null, ms = modo === 'torneio' ? 3500 : modo === 'torres' || modo === 'pontes' ? 3500 : modo === 'guerra' ? 2500 : 1000) {
   if (PRONTAS[modo]) { // lutas longas demais para simular na hora: a lista já vem conferida (node prontas.mjs)
     const L = PRONTAS[modo].flatMap((q, c) => (vencedor === null || c === vencedor ? q : [])); for (let k = 0; k < 400; k++) { const seed = L[Math.floor(Math.random() * L.length)]; if (seed !== antes?.seed && aberturaNova(seed, modo, antes)) return seed; }
   }

@@ -82,6 +82,9 @@ export class Sim {
   aguenta(o, crit) { return false; }
   folga(a, b) { return 112; }
   chance(q) { return RULES[q]; }
+  senhor(s) { return this.warriors[s.team]; } // para quem o escudeiro leva o que pega
+  cruza(w, o, x, y) { return false; } // arma contra arma pode virar medição de forças
+  salva(o, w, dmg) { return false; } // o escudeiro pode se jogar na frente do golpe fatal
   demora() { return Math.max(0, this.t - RULES.suddenDeath); }
   // sorteia quem enfrenta quem, sempre diferente das duplas de antes
   duplas() {
@@ -261,6 +264,7 @@ export class Sim {
       }
       const facing = angDiff(o.aim, a + Math.PI) < 1.3;
       if (facing && (o.state === 'swing' || (o.state === 'windup' && o.st > 0.12)) && o.target === w) {
+        if (this.cruza(w, o, mx, my)) return;
         push(w, a + Math.PI, 620); push(o, a, 620); // arma contra arma
         for (const e of [w, o]) { this.setState(e, 'recover'); e.recoverFor = 0.3; e.didHit = true; }
         this.emit('clash', { x: mx, y: my, team: w.team }); this.freeze = 4; continue;
@@ -274,6 +278,7 @@ export class Sim {
       let dmg = this.rand(...RULES.damage) * (crit ? RULES.critMult : 1) * (w.big > 0 ? RULES.bigDamage : 1);
       dmg *= 1 + this.demora() * 0.05;
       dmg = Math.round(this.dano(w, o, dmg));
+      if (dmg >= o.hp && this.salva(o, w, dmg)) continue;
       o.hp -= dmg; o.hurt = 1; push(o, a, crit || w.big > 0 ? 1000 : 680);
       if (!this.aguenta(o, crit)) { this.setState(o, 'stun'); o.stunFor = crit ? 0.36 : 0.24; o.blockDelay = 0; }
       if (this.r() < 0.6) { o.target = w; o.retarget = 2; }
@@ -324,7 +329,7 @@ export class Sim {
   }
 
   squire(s, dt) {
-    const lord = this.warriors[s.team], R = RULES;
+    const lord = this.senhor(s), R = RULES;
     s.safe -= dt;
     if (!s.alive) { // o guerreiro caiu: o escudeiro foge da arena
       const ex = s.x < W / 2 ? -1 : 1; s.face = ex; s.vx = ex * 480; s.vy *= 0.9;
