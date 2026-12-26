@@ -49,7 +49,7 @@ function avaliarDemonios(seed, par) {
   }
   if (s.over === null) return null;
   const dur = s.frame / FPS, vivos = s.alive(), dem = s.over === 4, k = vivos.map((w) => s.kills[w.team]).sort((a, b) => b - a), dif = k.length > 1 ? k[0] - k[1] : 9;
-  const nota = [0, 3, 5][vivos.length] + (dif === 0 ? -2 : Math.max(0, 4 - dif)) + Math.min(trocas, 8) * 0.4 + Object.values(c).filter(Boolean).length * 0.6 + (mortes[0] > 14 ? 1.5 : 0) + Math.max(0, 5 - decide * 0.7) - (dur > 56 ? 4 : 0);
+  const nota = 5 * vivos.length + (dif === 0 ? -2 : dif <= 8 ? 3 : 0) + Math.min(trocas, 8) * 0.4 + Object.values(c).filter(Boolean).length * 0.6 + (mortes[0] > 14 ? 1.5 : 0) + (vivos.length > 1 ? Math.max(0, 3 - decide * 0.15) : 2) - (dur > 56 ? 4 : 0);
   // se os dois morrem não há cor vencedora: essas lutas ficam fora do sorteio
   return { seed, nota: +nota.toFixed(2), valida: !dem, dur: +dur.toFixed(1), vence: dem ? 'demonios' : CORES[s.over], dupla: s.dupla.map((t) => CORES[t]).join(' x '), lado: s.dupla.indexOf(s.over), vivos: vivos.length, mortos: s.kills.join('/'), dif, decide, trocas, morte1: +(mortes[0] ?? 0).toFixed(1), ...c };
 }
@@ -144,10 +144,11 @@ export async function sortear(vencedor = null, modo = 'arena', antes = null, ms 
   if (PRONTAS[modo]) { // lutas longas demais para simular na hora: a lista já vem conferida (node prontas.mjs)
     const L = PRONTAS[modo].flatMap((q, c) => (vencedor === null || c === vencedor ? q : [])); for (let k = 0; k < 400; k++) { const seed = L[Math.floor(Math.random() * L.length)]; if (seed !== antes?.seed && aberturaNova(seed, modo, antes)) return seed; }
   }
-  const t0 = performance.now(), negro = modo === 'torneio' && vencedor === null && Math.random() < SORTE; let best = null, n = 0; // no torneio surpresa, às vezes quem ganha é o Cavaleiro Negro
+  const t0 = performance.now(), negro = modo === 'torneio' && vencedor === null && Math.random() < SORTE; const depe = 1 + Math.floor(Math.random() * 2); let best = null, n = 0; // no torneio surpresa, às vezes quem ganha é o Cavaleiro Negro
   while (n < 5000 && (!best || performance.now() - t0 < ms)) {
     const seed = 1 + Math.floor(Math.random() * 1e9); if (!aberturaNova(seed, modo, antes)) continue; if (vencedor !== null && !['arena', 'torres', 'campo', 'torneio'].includes(modo)) { const s = criar(modo, seed); if (!(s.dupla ?? s.par).includes(vencedor)) continue; } // sem a cor pedida nem vale simular
     const l = avaliar(seed, modo, modo === 'torneio' ? (negro ? NEGRO : vencedor) : null); n++; // no torneio, larga logo a luta que não serve
+    if (modo === 'demonios' && l?.vivos !== depe) continue; // metade das lutas acaba com um só de pé, metade com os dois até o fim
     if (l && l.valida !== false && (modo === 'torneio' && vencedor === null ? (l.vence === 'negro') === negro : vencedor === null || l.vence === CORES[vencedor]) && (!best || l.nota > best.nota)) best = l;
     if (['guerra', 'torres', 'campo', 'pontes'].includes(modo) || n % 3 === 0) await cede();
   }
