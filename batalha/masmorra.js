@@ -105,4 +105,12 @@ export class SimMasmorra extends SimDemonios {
   levar(w, d, a) {
     const m = this.melhorias[w.team]; super.levar(w, d, a, 0.5 ** (m.armadura ?? 0)); if (m.espinhos) this.ferir(w, d, PODER.espinhos * m.espinhos, Math.atan2(d.y - w.y, d.x - w.x));
   }
+  ferir(w, d, dano, a, crit) { if (d.hp > 0 && !(d.surge > 0)) w.dano = (w.dano ?? 0) + Math.min(d.hp, dano); super.ferir(w, d, dano, a, crit); }
+
+  fim() { // empate: quem causou mais dano
+    const [v, p] = this.dupla.map((t) => this.warriors[t]).sort((a, b) => this.kills[b.team] - this.kills[a.team] || b.dano - a.dano), A = this.kills[v.team], B = this.kills[p.team];
+    this.over = v.team; this.slow = 40; this.freeze = 6; this.resumo = A === B ? `Empate em ${A}, mais dano` : `${A} a ${B}`;
+    for (const d of this.demons) this.emit('poof', { x: d.x, y: d.y, s: d.s }); this.demons = [];
+    this.emit('win', { x: v.x, y: v.y, team: this.over });
+  }
 }

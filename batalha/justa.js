@@ -41,11 +41,11 @@ export function comCamera(v, sim, cena) { // mostra só a arena, aproximada; o m
   v.vista = [cx - w / 2 / C.s, cx + w / 2 / C.s, cy - h / 2 / C.s]; g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.translate(x + w / 2, y + h / 2); g.scale(C.s, C.s); g.translate(-cx, -cy); cena(); g.restore(); v.vista = null; v.walls(); v.placa();
 }
 export function tensao(v, sim) { // batida do coração nas bordas quando alguém está por um fio
-  const g = v.g, { x, y, w, h } = ARENA, perto = sim.over === null && sim.etapa === 'luta' && sim.alive().some((o) => o.sangue && o.hp < o.max * 0.35); v.medo = lerp(v.medo ?? 0, perto ? 1 : 0, 0.06); if (v.medo < 0.02) return;
+  const g = v.g, { x, y, w, h } = ARENA, perto = sim.nivel !== undefined ? sim.over === null && sim.restam === 1 : sim.over === null && sim.etapa === 'luta' && sim.alive().some((o) => o.sangue && o.hp < o.max * 0.35); v.medo = lerp(v.medo ?? 0, perto ? 1 : 0, 0.06); if (v.medo < 0.02) return;
   const b = (v.f % 48) / 48, p = Math.max(Math.exp(-b * 9), 0.7 * Math.exp(-Math.abs(b - 0.28) * 16)), G = g.createRadialGradient(x + w / 2, y + h / 2, h * 0.36, x + w / 2, y + h / 2, h * 0.76); G.addColorStop(0, 'rgba(255,20,40,0)'); G.addColorStop(1, `rgba(255,20,40,${(0.2 + 0.4 * p) * v.medo})`); g.fillStyle = G; g.fillRect(x, y, w, h);
 }
 export function forcas(v, sim) { // as armas travadas: faíscas e o cabo de guerra das cores
-  const Q = sim.trava; if (!Q) return; const g = v.g, A = v.T[Q.a.team], B = v.T[Q.b.team], X = Q.x + Q.f * 62, alto = Q.a.porte || Q.b.porte ? 1.2 : 1, Y = Q.y - 88 * alto, k = clamp(Q.t / TORNEIO.trava.dura); v.halo(X, Y, 150 + 90 * k, '#fff1b0', 0.6 + 0.4 * Math.sin(v.f * 1.1));
+  const Q = sim.trava; if (!Q) return; const g = v.g, A = Q.a.cor ?? v.T[Q.a.team], B = Q.b.cor ?? v.T[Q.b.team], X = Q.x + Q.f * 62, alto = Q.a.porte || Q.b.porte ? 1.2 : 1, Y = Q.y - 88 * alto, k = clamp(Q.t / TORNEIO.trava.dura); v.halo(X, Y, 150 + 90 * k, '#fff1b0', 0.6 + 0.4 * Math.sin(v.f * 1.1));
   if (v.f % 2 === 0) v.burst(X, Y, 3 + Math.floor(k * 5), v.f % 4 ? '#fff1b0' : '#ffffff', 620 + 400 * k, { s: 4 + 3 * k, t: 0.35 }); v.shake = Math.max(v.shake, 3 + 9 * k);
   const L = 400, x = clamp(X, ARENA.x + 270, ARENA.x + ARENA.w - 270) - L / 2, y = Q.y + 46, m = L * (0.5 + clamp(Q.f, -1, 1) * 0.5); v.path(FUNDO, (g) => g.roundRect(x - 6, y - 6, L + 12, 44, 14), 8); g.fillStyle = A.c; g.fillRect(x, y, m, 32); g.fillStyle = B.c; g.fillRect(x + m, y, L - m, 32); v.path('#fff', (g) => g.roundRect(x + m - 7, y - 12, 14, 56, 6), 5);
 }

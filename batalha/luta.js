@@ -1,7 +1,7 @@
 // Tipos de luta e sorteio: simula sem desenhar e dá nota para a emoção.
 import { Sim, RULES, FPS, W, DEITADO, noMundo, conta, cede } from './sim.js';
 import { PRONTAS } from './prontas.js';
-import { SimDemonios } from './demonios.js';
+import { SimOndas } from './ondas.js';
 import { SimMasmorra } from './masmorra.js';
 import { SimGuerra } from './guerra.js';
 import { SimDuplas } from './duplas.js';
@@ -19,7 +19,7 @@ const SEM_FESTA = 5; // quando o Cavaleiro Negro vence não há ouro nem princes
 export const RESULTADO = 3.6; // segundos entre a vitória e o round seguinte, numa série
 const SORTE = 0.25; // torneio surpresa: a chance de o Cavaleiro Negro vencer
 const MAXIMO = 200, LONGO = 480, [curtoD, longoD] = TORNEIO.duelo; // segundos: nenhuma luta passa de MAXIMO; o torneio, de LONGO
-export const MODOS = { arena: Sim, demonios: SimDemonios, masmorra: SimMasmorra, guerra: SimGuerra, duplas: SimDuplas, magos: SimMagos, torres: SimTorres, campo: SimCampo, pontes: SimPontes, torneio: SimTorneio };
+export const MODOS = { arena: Sim, demonios: SimOndas, masmorra: SimMasmorra, guerra: SimGuerra, duplas: SimDuplas, magos: SimMagos, torres: SimTorres, campo: SimCampo, pontes: SimPontes, torneio: SimTorneio };
 export const corDe = (s, i = s.over) => s.cores?.[i] ?? i; // no modo de duplas os guerreiros são numerados à parte
 export const criar = (modo, seed, serie = null) => { // serie: { par, vez, final, ... } quando a luta é um dos rounds de um vídeo deitado
   const s = new MODOS[modo](seed, serie?.par), passo = s.step.bind(s); s.seed = seed; s.serie = serie; if (serie || (FRASES[modo] && !s.abre)) provocar(s, modo, serie ? serie.fala : seed, serie?.vez); // a guerra já provoca sozinha
@@ -42,15 +42,12 @@ function avaliarArena(seed, par, S = Sim) {
 
 // Quantos demônios ainda faltavam quando ninguém mais podia alcançar o líder (0: decidida no último).
 const decidida = (s, times) => { const k = times.map((t) => s.kills[t]).sort((a, b) => b - a); return k.length > 1 && k[0] - k[1] <= s.restam + (s.demons.some((d) => d.tipo === 'chefe') || (s.sala ?? 9) < 4 ? 4 : 0); };
-function avaliarDemonios(seed, par) { // ninguém morre: vence quem matar mais
-  const s = new SimDemonios(seed, par), [a, b] = s.dupla, D = []; let lead = -1, trocas = 0, ultima = 0, decide = 99, solta = 0, ini = 0;
-  while (s.over === null && s.frame < FPS * 150) {
-    s.step(); if (decidida(s, s.dupla)) decide = s.restam; for (const e of s.events) { if (e.type === 'solta') solta++; if (e.type === 'acerto') ini = s.t; if (e.type === 'acertou') D.push(+(s.t - ini).toFixed(1)); }
-    const l = s.kills[a] === s.kills[b] ? lead : s.kills[a] > s.kills[b] ? a : b; if (l !== lead) { lead = l; trocas++; ultima = s.t; }
-  }
-  if (s.over === null) return null; const dur = s.frame / FPS, dif = Math.abs(s.kills[a] - s.kills[b]); // boa disputa: apertada, com viradas, e com os dois acertos de contas num tamanho bom
-  const nota = (dif ? Math.max(0, 8 - dif * 1.5) : 1) + Math.min(trocas, 8) * 0.5 + (ultima / dur) * 4 + Math.max(0, 4 - decide) + Math.min(solta, 5) * 0.4 + (dur > 72 && dur < 92 ? 3 : 0) + D.filter((x) => x > 4 && x < 10).length;
-  return { seed, nota: +nota.toFixed(2), valida: dur > 60 && dur < 105, dur: +dur.toFixed(1), vence: CORES[s.over], dupla: s.dupla.map((t) => CORES[t]).join(' x '), lado: s.dupla.indexOf(s.over), mortos: s.dupla.map((t) => s.kills[t]).join('/'), dif, decide, trocas, ultima: +ultima.toFixed(1), solta, acerto1: D[0], acerto2: D[1] };
+function avaliarDemonios(seed, par) { // três ondas de duelos; ninguém morre e vence quem matar mais
+  const s = new SimOndas(seed, par), [a, b] = s.dupla, c = { solta: 0, esquiva: 0, contra: 0, trava: 0, combo: 0, disputa: 0, passa: 0 }, T = [0, 0, 0, 0]; let decide = 99, ultima = 0;
+  while (s.over === null && s.frame < FPS * 170) { s.step(); if (decidida(s, s.dupla)) decide = s.restam; for (const e of s.events) { if (e.type in c) c[e.type]++; if (e.type === 'passa') ultima = s.t; if (e.type === 'claw' && e.forte) T[e.victim]++; } }
+  if (s.over === null) return null; const dur = s.frame / FPS, dif = Math.abs(s.kills[a] - s.kills[b]); // boa disputa: só o último demônio decide, a frente troca de mão e os dois mostram serviço
+  const nota = Math.max(0, 9 - dif * 2) + Math.max(0, 3 - decide) * 1.5 + Math.min(c.passa, 3) * 1.5 + (ultima / dur) * 2 + Math.min(c.esquiva, 14) * 0.15 + Math.min(c.contra, 10) * 0.2 + Math.min(c.trava, 4) * 0.5 + Math.min(c.solta, 6) * 0.25 + (dur > 78 && dur < 100 ? 3 : 0);
+  return { seed, nota: +nota.toFixed(2), valida: dur > 62 && dur < 108 && c.solta > 1, dur: +dur.toFixed(1), vence: CORES[s.over], dupla: s.dupla.map((t) => CORES[t]).join(' x '), lado: s.dupla.indexOf(s.over), mortos: s.dupla.map((t) => s.kills[t]).join('/'), dif, decide, ...c, tombos: T[a] + T[b] };
 }
 
 function avaliarMasmorra(seed, par) {

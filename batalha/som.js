@@ -59,7 +59,7 @@ export function compor(roteiro, fps, trilha = null, ef = trilha?.efeitos) {
   const b = ef ? gravados(ef) : banco(), G = b.novos, dur = roteiro.total / fps, N = Math.floor(dur * SR), novo = () => [new Float32Array(N), new Float32Array(N)], fx = novo(), mu = novo(), plano = planejar(roteiro, fps, trilha?.bpm), tom = trilha ? plano.vel : 1; r = rng(roteiro.seed);
   const put = (o, t, s, g = 1, x = 540) => { if (Array.isArray(s)) s = s[Math.floor(r() * s.length)]; const a = Math.max(0, Math.floor(t * SR)), p = (0.5 + (x / 1080 - 0.5) * 0.6) * Math.PI / 2, l = g * Math.cos(p) * 1.41, d = g * Math.sin(p) * 1.41, n = Math.min(s.length, N - a), L = o[0], R = o[1]; for (let i = 0; i < n; i++) { L[a + i] += s[i] * l; R[a + i] += s[i] * d; } };
   const cor = (t) => roteiro.cores?.[t] ?? t, X = (x) => (x === undefined ? 540 : (x * 1080) / (roteiro.larg ?? 1080)); // no quadro deitado, a tela inteira também vai de um ouvido ao outro
-  const pick = (k) => b[k][Math.floor(r() * b[k].length)], mortes = [], salas = [], cartas = [], ev = roteiro.eventos; let win = dur;
+  const pick = (k) => b[k][Math.floor(r() * b[k].length)], mortes = [], ondas = [], salas = [], cartas = [], ev = roteiro.eventos; let win = dur;
   const livre = {}, cabe = (k, t, d) => { if (t < (livre[k] ?? -1)) return false; livre[k] = t + d; return true; }; // com 200 na tela, nem todo golpe faz barulho
   for (const e of ev) {
     const t = e.frame / fps, x = X(e.x);
@@ -106,8 +106,16 @@ export function compor(roteiro, fps, trilha = null, ef = trilha?.efeitos) {
       case 'solta': if (cor(e.team) > 3) { put(fx, t, b.especial[3], 0.8, x); put(fx, t, b.d1, 1.1, x); put(fx, t, b.ronco, 0.9, x); break; } if (G) { put(fx, t, b.especial[cor(e.team)], 1.15, x); put(fx, t, b.d1, 0.8, x); break; } put(fx, t, b.d1, 1.05, x); put(fx, t, b.d2, 0.5, x); put(fx, t, b.especial[cor(e.team)], 0.8, x); break;
       case 'faltam': if (e.n > 5) put(fx, t, b.gongo, 0.5); else put(fx, t, b.bip, 0.9); break;
       case 'fala': put(fx, t, b.bolha, 0.16, x); break;
-      case 'acerto': put(fx, t, b.gongo, 0.8); put(fx, t, b.d1, 0.6); break;
-      case 'acertou': put(fx, t, b.d1, 1, x); put(fx, t, pick('crit'), 0.7, x); put(fx, t + 0.15, b.buff, 0.6, x); break;
+      case 'onda': ondas.push(t); put(fx, t, b.gongo, 0.9); put(fx, t + 0.15, b.ronco, 0.8); put(fx, t, b.d1, 0.8); break;
+      case 'ondafim': put(fx, t, b.buff, 0.6); if (G) put(fx, t, G.torcida[0], 0.6); break;
+      case 'esquiva': put(fx, t, pick('swing'), 0.6, x); put(fx, t + 0.05, b.charge, 0.3, x); break;
+      case 'contra': put(fx, t, b.sblock, 0.8, x); put(fx, t, pick('clash'), 0.6, x); break;
+      case 'salta': put(fx, t, b.charge, 0.4, x); break;
+      case 'esmaga': put(fx, t, b.d1, e.forte ? 1.2 : 0.7, x); put(fx, t, b.crit, e.forte ? 0.9 : 0.5, x); break;
+      case 'enfurece': put(fx, t, b.ronco, 0.8, x); break;
+      case 'final': mortes.push(t); put(fx, t, b.carga, 0.7, x); if (G) put(fx, t + 0.5, G.torcida[0], 0.45); break;
+      case 'risco': put(fx, t, pick('swing'), 1, x); put(fx, t, b.crit, 0.9, x); break;
+      case 'disputa': case 'passa': put(fx, t, b.bip, 0.8); if (G && e.type === 'passa') put(fx, t, G.torcida[0], 0.5); break;
       case 'pula': put(fx, t, pick('swing'), 0.7, x); put(fx, t, b.charge, 0.4, x); break;
       case 'pousa': put(fx, t, b.d1, 1.2, x); put(fx, t, b.d2, 0.6, x); put(fx, t, b.gongo, e.duelo ? 0.8 : 0.5, x); break;
       case 'heroicaiu': if (G) { mortes.push(t); put(fx, t, G.morte, 1.1, x); put(fx, t, b.d1, 0.8); put(fx, t, b.gongo, 0.4); break; } mortes.push(t); put(fx, t, b.d1, 1.2); put(fx, t, b.d2, 0.5); put(fx, t, b.gongo, 0.5); break;
@@ -168,7 +176,7 @@ export function compor(roteiro, fps, trilha = null, ef = trilha?.efeitos) {
       const pat = [1, 0, 0, 0.5, 0, 0, 0.8, 0, 1, 0, 0.5, 0, 0.8, 0, 0.6, 0.6], full = [1, 0.3, 0.5, 0.6, 0.4, 0.3, 0.9, 0.4, 1, 0.4, 0.6, 0.4, 0.9, 0.5, 0.8, 0.8];
     for (let t = 0, i = 0; t < win - 0.05; i++) {
       const escolhendo = cartas.some((c) => t > c && t < c + 3), sala = salas.filter((d) => d <= t).length - 1;
-      const lv = roteiro.modo === 'masmorra' ? (escolhendo ? 0 : Math.min(3, sala)) : roteiro.modo === 'guerra' ? (t < avanco ? 0 : Math.min(3, 1 + (mortes.filter((d) => d <= t).length >> 1))) : roteiro.modo === 'demonios' ? Math.min(3, Math.floor(t / 22)) : roteiro.modo === 'magos' ? Math.min(3, Math.floor(t / 10)) : mortes.filter((d) => d <= t).length, st = 60 / (118 + 12 * lv) / 4, j = i % 16, v = (lv ? full : pat)[j];
+      const lv = roteiro.modo === 'masmorra' ? (escolhendo ? 0 : Math.min(3, sala)) : roteiro.modo === 'guerra' ? (t < avanco ? 0 : Math.min(3, 1 + (mortes.filter((d) => d <= t).length >> 1))) : roteiro.modo === 'demonios' ? Math.min(3, ondas.filter((d) => d <= t).length) : roteiro.modo === 'magos' ? Math.min(3, Math.floor(t / 10)) : mortes.filter((d) => d <= t).length, st = 60 / (118 + 12 * lv) / 4, j = i % 16, v = (lv ? full : pat)[j];
       if (pat[j] > 0.7) put(mu, t, b.big, 0.6 * pat[j]); else if (v) put(mu, t, b.tom, 0.33 * v, 300 + 480 * (i % 2));
       if (lv >= 2) put(mu, t, b.hat, 0.12);
       if (i % 64 === 0) put(mu, t, horn([73.4, 73.4, 87.3, 65.4][(i / 64) % 4], Math.min(st * 60, Math.max(0.4, win - t))), 0.34);
