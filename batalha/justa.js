@@ -56,7 +56,7 @@ export function ameaca(v, sim) { // logo na abertura, a sombra de quem espera o 
 
 // ---- acontecimentos ----
 export function eventoTorneio(v, e, sim) { // devolve true se já cuidou de tudo
-  if (['salvou', 'sangue', 'trava', 'reforco'].includes(e.type)) v.baloes = []; // nos grandes momentos, ninguém fala por cima
+  if (['salvou', 'sangue', 'trava', 'reforco', 'tudo', 'tomba'].includes(e.type)) v.baloes = []; // nos grandes momentos, ninguém fala por cima
   const T = v.T[e.team];
   if (e.type === 'derruba') {
     chega(v, e.x, e.y, 1.3, 1); const w = v.T[e.by]; v.burst(e.x, e.y - 40, 46, T.c, 820, { s: 11, t: 0.8 }); v.burst(e.x, e.y, 14, '#cfc4b5', 260, { s: 22, t: 0.7, g: -50, kind: 'dust' }); v.rings.push({ x: e.x, y: e.y, r: 20, v: 1000, a: 1.2, c: w.c, w: 20 }); v.shake = 24; v.flash = 0.35; v.pop[e.by] = 1; v.ganhou = v.f;
@@ -67,6 +67,8 @@ export function eventoTorneio(v, e, sim) { // devolve true se já cuidou de tudo
   if (e.type === 'sangue') { v.text('Sangue nos olhos!', e.x, e.y - 255, '#ff4354', 62, { life: 1.3, m: 235 }); v.rings.push({ x: e.x, y: e.y - 50, r: 30, v: 560, a: 1.1, c: '#ff2020', w: 16 }); v.shake = Math.max(v.shake, 10); chega(v, e.x, e.y, 1.16, 0.7); return true; }
   if (e.type === 'trava') { v.banner = { s: 'Medindo forças!', c: '#fff', t: 0, life: 1.3, z: 118 }; v.burst(e.x, e.y - 30, 30, '#fff1b0', 900, { s: 5, t: 0.5 }); v.shake = 14; v.flash = 0.25; return true; }
   if (e.type === 'travafim') { v.burst(e.x, e.y - 60, 50, '#fff1b0', 1100, { s: 6, t: 0.6 }); v.burst(e.x, e.y - 60, 34, T.c, 900, { s: 11, t: 0.8 }); v.rings.push({ x: e.x, y: e.y - 50, r: 20, v: 1200, a: 1.3, c: T.c, w: 24 }); v.shake = 32; v.flash = 0.45; return true; }
+  if (e.type === 'tudo') { v.banner = { s: 'Tudo ou nada!', c: '#ff4354', sub: 'Agora cada golpe dói mais', subC: '#fff', t: 0, life: 1.5, z: 118 }; v.shake = 14; return true; }
+  if (e.type === 'tomba') { v.banner = null; v.text('O gigante caiu!', e.x, Math.max(ARENA.y + 200, e.y - 300), OURO, 84, { life: 1.6, m: 235 }); v.shake = 26; v.rings.push({ x: e.x, y: e.y - 40, r: 30, v: 700, a: 1.2, c: v.T[e.team].c, w: 20 }); chega(v, e.x, e.y, 1.2, 1.3); return true; }
   if (e.type === 'reforco') { v.banner = { s: 'Todos contra ele!', c: '#fff', sub: 'Os escudeiros entraram', subC: OURO, t: 0, life: 1.7, z: 118 }; v.shake = 16; for (const s of sim.squires) if (s.team !== e.team) v.rings.push({ x: s.x, y: s.y - 30, r: 16, v: 520, a: 1, c: v.T[s.team].c, w: 12 }); return true; }
   if (e.type === 'ameaca') { v.shake = 26; return true; }
   if (e.type === 'confronto') { v.marks = []; v.banner = null; return true; }

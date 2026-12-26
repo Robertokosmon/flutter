@@ -18,7 +18,7 @@ export const FINAL = FESTA.fim; // segundos de festa depois da vitória
 const SEM_FESTA = 5; // quando o Cavaleiro Negro vence não há ouro nem princesa
 export const RESULTADO = 3.6; // segundos entre a vitória e o round seguinte, numa série
 const SORTE = 0.25; // torneio surpresa: a chance de o Cavaleiro Negro vencer
-const MAXIMO = 200; // segundos: nenhuma luta passa disso
+const MAXIMO = 200, LONGO = 480, [curtoD, longoD] = TORNEIO.duelo; // segundos: nenhuma luta passa de MAXIMO; o torneio, de LONGO
 export const MODOS = { arena: Sim, demonios: SimDemonios, masmorra: SimMasmorra, guerra: SimGuerra, duplas: SimDuplas, magos: SimMagos, torres: SimTorres, campo: SimCampo, pontes: SimPontes, torneio: SimTorneio };
 export const corDe = (s, i = s.over) => s.cores?.[i] ?? i; // no modo de duplas os guerreiros são numerados à parte
 export const criar = (modo, seed, serie = null) => { // serie: { par, vez, final, ... } quando a luta é um dos rounds de um vídeo deitado
@@ -109,15 +109,15 @@ function avaliarPontes(seed, par) {
     dur: +dur.toFixed(1), vence: CORES[s.over], dupla: s.dupla.map((t) => CORES[t]).join(' x '), lado: v, fim: +fim.toFixed(2), queda1: quedas[0][0], caidas: quedas.length, dele, cerco: +cerco.toFixed(1), trocas, ultima: +ultima.toFixed(1), solta };
 }
 function avaliarTorneio(seed, quer = null) { // bom torneio: a vaga só se decide no último duelo, ninguém dispara e a final é apertada
-  const s = new SimTorneio(seed), c = { solta: 0, flag: 0, buff: 0, crit: 0, salvou: 0, trava: 0, virada: 0 }, D = [], salvos = new Set(); let ini = 0, aberta = false, menor = 1, igual = false, final0 = 0;
-  while (s.over === null && s.frame < FPS * MAXIMO) {
+  const s = new SimTorneio(seed), c = { solta: 0, flag: 0, buff: 0, crit: 0, salvou: 0, trava: 0, virada: 0 }, D = [], salvos = new Set(); let golpes = 0, ini = 0, aberta = false, menor = 1, igual = false, final0 = 0;
+  while (s.over === null && s.frame < FPS * LONGO) {
     s.step(); for (const e of s.events) {
-      if (e.type in c) c[e.type]++; if (e.type === 'salvou') salvos.add(e.team); if ((e.type === 'derruba' && salvos.has(e.by)) || (e.type === 'win' && salvos.has(e.team))) c.virada++; if (e.type === 'lutem') { salvos.clear(); ini = s.t; if (e.final) final0 = s.t; if (s.n === 5) aberta = s.jogos[5].some((t, i) => { const T = s.tabela, o = s.jogos[5][1 - i], fora = T.filter((x) => x.team !== t && x.team !== o); return T[t].v + 1 >= Math.max(...fora.map((x) => x.v)) && T[t].v <= Math.max(T[o].v, ...fora.map((x) => x.v)); }); }
-      if (e.type === 'derruba') { D.push(s.t - ini); if (quer !== null && D.at(-1) > 30) return null; } if (e.type === 'classifica') { const [a, b] = s.classificacao(); igual = a.v === b.v; if ((igual && Math.round(a.vida / 3) === Math.round(b.vida / 3)) || (quer !== null && ((quer !== NEGRO && a.team !== quer) || s.frame > 138 * FPS))) return null; }
+      if (e.final && e.type === 'lutem') golpes = 0; if (e.type === 'hit' && s.final && e.team !== NEGRO) golpes++; if (e.type in c) c[e.type]++; if (e.type === 'salvou') salvos.add(e.team); if ((e.type === 'derruba' && salvos.has(e.by)) || (e.type === 'win' && salvos.has(e.team))) c.virada++; if (e.type === 'lutem') { salvos.clear(); ini = s.frame; if (e.final) final0 = s.frame; if (s.n === 5) aberta = s.jogos[5].some((t, i) => { const T = s.tabela, o = s.jogos[5][1 - i], fora = T.filter((x) => x.team !== t && x.team !== o); return T[t].v + 1 >= Math.max(...fora.map((x) => x.v)) && T[t].v <= Math.max(T[o].v, ...fora.map((x) => x.v)); }); }
+      if (e.type === 'derruba') { D.push((s.frame - ini) / FPS); if (quer !== null && (D.at(-1) < curtoD || D.at(-1) > longoD)) return null; } if (e.type === 'classifica') { const [a, b] = s.classificacao(); igual = a.v === b.v; if ((igual && Math.round(a.vida / 3) === Math.round(b.vida / 3)) || (quer !== null && ((quer !== NEGRO && a.team !== quer)))) return null; }
     } if (final0 && s.negro.alive) menor = Math.min(menor, s.negro.hp / s.negro.max);
   }
-  if (s.over === null) return null; const dur = s.frame / FPS, fim = s.t - final0, w = s.warriors[s.over], resta = w.hp / w.max, curto = Math.min(...D), longo = Math.max(...D), negro = s.over === NEGRO;
-  return { seed, nota: +((aberta ? 4 : 0) + (igual ? 0 : 1.5) + (1 - resta) * 5 + (negro ? (1 - menor) * 3 : 0) + (fim > 18 && fim < 34 ? 2 : 0) + Math.min(c.virada, 3) * 1.6 + Math.min(c.salvou, 4) * 0.5 + Math.min(c.trava, 6) * 0.25 + Math.min(c.solta, 8) * 0.15).toFixed(2), valida: curto > 7 && longo < 30 && fim > 15 && fim < 42 && dur > 130 && dur < TORNEIO.maximo && resta < 0.75 && c.salvou > 0,
+  if (s.over === null) return null; const dur = s.frame / FPS, fim = (s.frame - final0) / FPS, w = s.warriors[s.over], resta = w.hp / w.max, curto = Math.min(...D), longo = Math.max(...D), negro = s.over === NEGRO;
+  return { seed, nota: +((aberta ? 4 : 0) + (igual ? 0 : 1.5) + (1 - resta) * 5 + (negro ? (1 - menor) * 3 : 0) + (fim > 38 && fim < 52 ? 2 : 0) + Math.min(c.virada, 3) * 1.6 + Math.min(c.salvou, 4) * 0.5 + Math.min(c.trava, 6) * 0.25 + Math.min(c.solta, 8) * 0.15).toFixed(2), valida: curto >= curtoD && longo <= longoD && fim >= curtoD && fim < 60 && golpes >= 10 && resta < 0.75 && c.salvou > 0, golpes,
     dur: +dur.toFixed(1), vence: negro ? 'negro' : CORES[s.over], vaga: CORES[s.campeao], aberta: +aberta, igual: +igual, curto: +curto.toFixed(1), longo: +longo.toFixed(1), duelo: +(D.reduce((a, b) => a + b) / 6).toFixed(1), final: +fim.toFixed(1), resta: +resta.toFixed(2), ...c };
 }
 export const avaliar = (seed, modo, par = null) => ({ torneio: avaliarTorneio, pontes: avaliarPontes, torres: avaliarTorres, campo: avaliarCampo, magos: avaliarMagos, duplas: (n, p) => avaliarArena(n, p, SimDuplas), arena: avaliarArena, demonios: avaliarDemonios, masmorra: avaliarMasmorra, guerra: avaliarGuerra })[modo](seed, par);
@@ -125,7 +125,7 @@ export const avaliar = (seed, modo, par = null) => ({ torneio: avaliarTorneio, p
 // Luta inteira de uma vez: duração, vencedor e todos os eventos (o som precisa saber o futuro).
 export function roteiro(seed, modo = 'arena', serie = null) {
   const s = criar(modo, seed, serie), fim = () => (s.over === NEGRO && modo === 'torneio' ? SEM_FESTA : !serie || serie.final ? FINAL : RESULTADO), eventos = [], { rival } = s, inicio = saida(s);
-  while (s.over === null || s.overFrames < fim() * FPS) { s.step(); eventos.push(...s.events); if (s.frame > FPS * MAXIMO) break; }
+  while (s.over === null || s.overFrames < fim() * FPS) { s.step(); eventos.push(...s.events); if (s.frame > FPS * (modo === 'torneio' ? LONGO : MAXIMO)) break; }
   return { seed, modo, saida: inicio, rival, dupla: s.dupla ?? s.par, cores: s.cores, larg: s.larg ?? W, formacao: s.formacao, fala: s.fala, total: s.frame, vencedor: corDe(s), eventos };
 }
 

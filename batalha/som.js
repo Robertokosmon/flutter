@@ -142,6 +142,8 @@ export function compor(roteiro, fps, trilha = null, ef = trilha?.efeitos) {
       case 'sangue': for (let i = 0; i < 6; i++) { put(fx, t + 0.15 + i * 0.8, b.sdrum, 1.05 - i * 0.08); put(fx, t + 0.38 + i * 0.8, b.sdrum, 0.7 - i * 0.05); } put(fx, t, b.buff, 0.4, x); break; // o coração
       case 'trava': put(fx, t, pick('clash'), 0.8, x); for (let q = 0.1; q < e.dura; q += 0.13) put(fx, t + q, pick(r() < 0.5 ? 'block' : 'clash'), 0.12 + 0.2 * (q / e.dura), x + 60 * (r() - 0.5)); put(fx, t + e.dura - 0.6, b.carga, 0.9, x); if (G) put(fx, t + 0.2, G.torcida[0], 0.4); break;
       case 'travafim': put(fx, t, b.crit, 1, x); put(fx, t, b.d1, 0.9); put(fx, t, pick('clash'), 0.8, x); if (G) put(fx, t + 0.1, G.torcida[1], 0.5); break;
+      case 'tudo': put(fx, t, b.d1, 0.9); put(fx, t + 0.25, b.d1, 1); put(fx, t, horn(146.8 * tom, 0.9), 0.45); break;
+      case 'tomba': put(fx, t, b.d1, 1.2, x); put(fx, t + 0.35, b.ronco, 0.8, x); if (G) put(fx, t + 0.3, G.torcida[1], 0.9); break;
       case 'reforco': put(fx, t, horn(196 * tom, 0.5), 0.5); put(fx, t + 0.4, horn(293.7 * tom, 1.1), 0.55); put(fx, t, b.d1, 0.7); if (G) put(fx, t + 0.2, G.torcida[1], 0.8); break;
       case 'negro': put(fx, t, b.gongo, 0.8); put(fx, t, b.charge, 0.5, x); break;
       case 'negrocai': put(fx, t, b.d1, 1.3); put(fx, t, b.d2, 0.7, x); put(fx, t + 0.25, b.ronco, 1.1, x); if (G) put(fx, t, G.cratera, 1.1, x); break;
