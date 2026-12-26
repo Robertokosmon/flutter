@@ -407,7 +407,7 @@ export class View {
     sim.dupla.forEach((i, c) => {
       const w = sim.warriors[i], T = this.T[i], x = x0 + c * (bw + gap), n = sim.kills[i], s = 1 + this.pop[i] * 0.3, lider = w.alive && n > 0 && sim.dupla.every((o) => sim.kills[o] <= n); g.save(); if (!w.alive) g.globalAlpha = 0.42;
       this.label(T.name, x + 2, y, 56, w.alive ? T.c : '#8b8794', { align: 'left' }); g.save(); g.translate(x + bw - 40, y - 4); g.scale(s, s); this.label(String(n), 0, 0, 76, lider ? GOLD : '#fff'); g.restore();
-      if (!sim.melhorias) { this.gains(sim, w, x + bw / 2 - 20); this.path('#1d1924', (g) => g.roundRect(x, y + 38, bw, 30, 8), 8); g.fillStyle = '#fff'; g.fillRect(x + 3, y + 41, (bw - 6) * clamp(this.hp[i]), 24); g.fillStyle = T.c; g.fillRect(x + 3, y + 41, (bw - 6) * clamp(w.hp / w.max), 24); if (!w.alive) this.label('morreu', x + bw / 2, y + 54, 34, '#ff7a86'); } // contra os demônios, a barra é a vida
+      if (!sim.melhorias) { this.gains(sim, w, x + bw / 2 - 20); this.path('#1d1924', (g) => g.roundRect(x, y + 38, bw, 30, 8), 8); g.fillStyle = '#fff'; g.fillRect(x + 3, y + 41, (bw - 6) * clamp(this.hp[i]), 24); g.fillStyle = T.c; g.fillRect(x + 3, y + 41, (bw - 6) * clamp(w.hp / w.max), 24); if (!w.alive) { g.globalAlpha = 1; this.label('morreu', x + bw / 2, y + 53, 42, '#ff7a86'); } } // contra os demônios, a barra é a vida
       Object.entries(sim.melhorias?.[i] ?? {}).forEach(([kind, q], k) => { const N = this.novo, z = N?.team === i && N.kind === kind ? back((this.f - N.f) / 18) : 1, X = x + 34 + k * 78; g.save(); g.translate(X, y - 82); g.scale(z, z); this.path('#1d1924', (g) => g.arc(0, 0, 33, 0, TAU)); this.melhoria(kind, 0, 0, 0.47); if (q > 1) this.label('x' + q, 24, 24, 34, '#fff'); g.restore(); });
       g.restore();
     });
