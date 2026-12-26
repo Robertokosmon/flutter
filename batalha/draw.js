@@ -286,9 +286,10 @@ export class View {
     const drawW = () => { if (w.semArma) return; g.save(); g.translate(hx, hy); g.rotate(wa); g.save(); g.scale(ws, ws); if (T.arma) T.arma(this, T); else this.weapon(TEAMS.indexOf(T)); g.restore(); this.path(T.mao ?? SKIN, (g) => g.arc(0, 0, T.mao ? 17 : 12, 0, TAU)); g.restore(); };
     const guard = w.state === 'block', sx = guard ? 26 + Math.cos(aim) * 34 : 34, sy = guard ? -66 + Math.sin(aim) * 34 : -46, ss = (w.shield > 0 ? 1.28 : 0.92) * (guard ? 1.15 : 1);
     const drawS = () => { if (w.semEscudo) return; g.save(); g.translate(sx, sy); g.rotate(guard ? aim * 0.25 : 0.12); g.scale(ss, ss); if (T.escudo) T.escudo(this, T); else this.shield(T, w.shield > 0); g.restore(); };
+    if (T.bracos) { T.bracos(this, T, w, false); this.offBody(w, T); T.bracos(this, T, w, true); } else { // o gigante da saga usa os próprios braços
     if (up) drawW(); if (up && guard) drawS();
     this.offBody(w, T);
-    if (!(up && guard)) drawS(); if (!up) drawW();
+    if (!(up && guard)) drawS(); if (!up) drawW(); }
     g.restore();
     if (w.state === 'swing' || (w.state === 'recover' && w.st < 0.1)) this.slash(w, T);
   }

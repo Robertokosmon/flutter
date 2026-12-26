@@ -131,11 +131,14 @@ export function compor(roteiro, fps, trilha = null, ef = trilha?.efeitos) {
       case 'passo': put(fx, t, b.knock, 0.35, x); put(fx, t + 0.17, b.knock, 0.22, x); break;
       case 'desce': put(fx, t, whoosh(2.2, 150, 1800), 0.5); break;
       case 'jorro': if (cabe('j', t, 0.12)) { put(fx, t, env(noise(0.9, 70, 1500), (q) => Math.min(1, q * 14) * Math.exp(-q * 3.4)), 0.6, x); put(fx, t, b.d2, 0.35, x); } break;
-      case 'esmaga': put(fx, t, b.d1, 1.1, x); put(fx, t, b.crit, 0.55, x); put(fx, t + 0.05, env(noise(0.6, 60, 600), (q) => Math.exp(-q * 6)), 0.6, x); break;
+      case 'esmaga': if (e.pedra) for (let i = 0; i < 4; i++) put(fx, t + 0.08 + i * 0.07, b.knock, 0.3 - i * 0.05, x + (i % 2 ? 120 : -120)); { const f = e.pedra ? 0.62 : 1; put(fx, t, b.d1, 1.1 * f, x); put(fx, t, b.crit, 0.55 * f, x); put(fx, t + 0.05, env(noise(0.6, 60, 600), (q) => Math.exp(-q * 6)), 0.6 * f, x); } break;
       case 'mare': { const d = e.dura; put(fx, t, env(noise(d, 60, 900), (q) => Math.sin((Math.PI * q) / d) ** 0.6 * (0.7 + 0.3 * Math.sin(q * 9))), 0.5, x); break; }
       case 'arremessa': put(fx, t, whoosh(0.5, 200, 1400), 0.6, x); put(fx, t, b.charge, 0.35, x); break;
       case 'chia': put(fx, t, env(noise(1.7, 2600, 8800), (q) => Math.min(1, q * 9) * Math.exp(-q * 1.9)), 0.26, x); break;
       case 'brota': put(fx, t, env(noise(0.5, 80, 800), (q) => Math.exp(-q * 5) * (0.5 + 0.5 * Math.sin(q * 70))), 0.5, x); for (const q of [0, 0.12, 0.26]) put(fx, t + q, pick('claw'), 0.2, x); break;
+      case 'treme': { const d = e.dura ?? 1; put(fx, t, env(noise(d, 40, 260), (q) => Math.min(1, q * 8) * Math.sin(Math.PI * Math.min(1, q / d)) ** 0.5), 0.45, x); break; }
+      case 'baque': put(fx, t, b.d1, 0.6, x); put(fx, t, b.knock, 0.6, x); break;
+      case 'lento': put(fx, t, whoosh(1.1, 900, 90), 0.5); put(fx, t + 0.2, drum(46, 0.6, 5), 0.8); break;
       case 'estilhaca': put(fx, t, b.crit, 0.8, x); put(fx, t, b.d1, 0.9, x); for (let i = 0; i < 7; i++) put(fx, t + 0.03 + i * 0.05, pick('block'), 0.3 - i * 0.03, x + (i % 2 ? 140 : -140)); break;
       case 'acende': put(fx, t, b.especial[cor(e.team ?? 0)], 0.7, x); put(fx, t, b.flag, 0.7, x); if (G) put(fx, t + 0.2, G.torcida[1], 0.7); break;
       // magos
@@ -197,7 +200,7 @@ const VALE = { arena: ['hit', 'block', 'clash', 'superblock'], demonios: ['dhit'
 // A música explode no primeiro choque e o golpe final cai na vitória: conta quantos compassos cabem e ajusta a velocidade um tiquinho.
 export function planejar(roteiro, fps, bpm = 140) {
   const seg = (k) => k.frame / fps, win = seg(roteiro.eventos.find((e) => e.type === 'win') ?? { frame: roteiro.total }), choque = roteiro.eventos.find((e) => VALE[roteiro.modo].includes(e.type) && seg(e) > 1.6), bar = 240 / bpm;
-  let entra = Math.min(choque ? seg(choque) : 3, roteiro.entra ?? 8.5, win - bar * 4), n = Math.max(4, Math.round((win - entra) / bar)); const vel = Math.max(0.95, Math.min(1.05, (n * bar) / (win - entra))); entra = win - (n * bar) / vel;
+  let entra = Math.min(roteiro.saga ? roteiro.entra : choque ? seg(choque) : 3, roteiro.entra ?? 8.5, win - bar * 4), n = Math.max(4, Math.round((win - entra) / bar)); const vel = Math.max(0.95, Math.min(1.05, (n * bar) / (win - entra))); entra = win - (n * bar) / vel;
   const q = n >> 2, L = { 1: 'X', 2: 'C1 X', 3: 'B1 C1 X', 4: 'B1 B2 C1 X', 5: 'A2 B1 B2 C1 X', 6: 'A1 B1 B2 C1 C2 X', 7: 'A1 A2 B1 B2 C1 C2 X', 8: 'A1 A2 B1 B2 K C1 C2 X', 9: 'A1 A2 B1 A2 B2 K C1 C2 X', 10: 'A1 A2 B1 A2 B1 B2 K C1 C2 X' };
   const meio = L[q] ?? 'A1 A2 B1 ' + 'A1 A2 B1 '.repeat(Math.floor((q - 10) / 3)) + ['', 'A2 ', 'A1 A2 '][(q - 10) % 3] + 'A2 B1 B2 K C1 C2 X';
   return { win, entra, vel, compasso: bar / vel, resto: n % 4, trechos: meio.split(' ') };

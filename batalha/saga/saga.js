@@ -5,7 +5,8 @@ import { balao } from './baloes.js';
 import { montar, COR_DE, clamp, GOLD } from './diretor.js';
 import { CASA1 } from './casa1.js';
 import { CASA2 } from './casa2.js';
-export const EPISODIOS = { 1: CASA1, 2: CASA2 };
+import { CASA3 } from './casa3.js';
+export const EPISODIOS = { 1: CASA1, 2: CASA2, 3: CASA3 };
 export const abrirSaga = (n) => montar(EPISODIOS[n] ?? CASA1);
 
 export class FilmeSaga {
@@ -25,11 +26,15 @@ export class FilmeSaga {
       case 'racha': v.burst(e.x, y, 30, '#cfd6e2', 800, { s: 14, t: 0.8 }); v.shake = 22; v.flash = 0.25; break;
       case 'solta': { const [a, b] = e.cores ?? ['#ff8a2a', '#ffd23a']; v.shake = 34; v.flash = 0.7; for (const [c, q] of [[e.cores ? a : '#ff7a1a', 1250], [b, 900], ['#fff', 620]]) v.rings.push({ x: e.x, y, r: 20, v: q, a: 1.2, c, w: 24 }); v.burst(e.x, y, 70, a, 1200, { s: 15, t: 0.9, g: -300 }); v.burst(e.x, y, 40, b, 900, { s: 9, t: 0.8, g: -400 }); break; }
       case 'surge': v.rings.push({ x: e.x, y, r: 10, v: 700, a: 1, c: e.cor ?? '#ff9cc8', w: 16 }); v.burst(e.x, y, 26, e.cor ?? '#ff9cc8', 560, { s: 12, t: 0.7, g: 200 }); break;
-      case 'esmaga': v.shake = 30; v.flash = Math.max(v.flash, 0.2); v.rings.push({ x: e.x, y: e.y, r: 20, v: 900, a: 1, c: '#ffb35a', w: 16 }); v.burst(e.x, e.y, 26, '#ff8a2a', 900, { s: 11, t: 0.6 }); v.burst(e.x, e.y, 16, '#cfc4b5', 480, { s: 24, t: 0.8, g: -60, kind: 'dust' }); break;
+      case 'esmaga': v.shake = 30; v.flash = Math.max(v.flash, 0.2); v.rings.push({ x: e.x, y: e.y, r: 20, v: 900, a: 1, c: '#ffb35a', w: 16 }); v.burst(e.x, e.y, 26, e.cor ?? '#ff8a2a', 900, { s: 11, t: 0.6 }); v.burst(e.x, e.y, 16, '#cfc4b5', 480, { s: 24, t: 0.8, g: -60, kind: 'dust' }); break;
       case 'jorro': v.shake = Math.max(v.shake, 13); v.burst(e.x, e.y, 18, '#ffb52a', 800, { s: 10, t: 0.7, g: 600 }); break;
-      case 'estilhaca': v.shake = 30; v.burst(e.x, y, 46, '#a29dab', 1100, { s: 22, t: 1, g: 900 }); v.burst(e.x, y, 26, '#7dff9b', 800, { s: 9, t: 0.8 }); break;
+      case 'estilhaca': v.shake = 30; v.burst(e.x, y, 46, '#a29dab', 1100, { s: 22, t: 1, g: 900 }); v.burst(e.x, y, 26, e.cor ?? '#7dff9b', 800, { s: 9, t: 0.8 }); break;
+      case 'errou': v.text('Errou!', e.x, e.y, '#ffd35a', e.big ? 128 : 96); break;
+      case 'raio': v.shake = Math.max(v.shake, 6); v.burst(e.x, e.y - 90, 12, '#ffe98a', 620, { s: 8, t: 0.4 }); break;
+      case 'treme': v.shake = Math.max(v.shake, e.forca ?? 16); break;
       case 'brota': v.shake = Math.max(v.shake, 9); v.burst(e.x, e.y, 14, '#7dff9b', 420, { s: 8, t: 0.7, g: -200 }); break;
       case 'porta': v.shake = 20; v.burst(e.x, e.y, 26, '#cfc4b5', 420, { s: 26, t: 0.8, g: -60, kind: 'dust' }); break;
+      case 'baque': v.shake = 14; v.burst(e.x, e.y, 12, '#cfc4b5', 260, { s: 22, t: 0.6, g: -60, kind: 'dust' }); break;
       case 'poeira': v.burst(e.x, e.y, 8, '#cfc4b5', 200, { s: 20, t: 0.5, g: -60, kind: 'dust' }); break;
       case 'acende': v.flash = 0.25; v.rings.push({ x: e.x, y: e.y, r: 30, v: 1100, a: 1.2, c: e.cor, w: 24 }); v.burst(e.x, e.y, 50, e.cor, 900, { s: 12, t: 1 }); break;
       case 'coracao': v.shake = Math.max(v.shake, 7); break;
@@ -48,6 +53,7 @@ export class FilmeSaga {
     const selo = (x, w, f) => { v.path('#f1ecf7', (g) => g.roundRect(x, 116, w, 66, 18), 8); v.path('#1d1924', (g) => g.roundRect(x + 5, 121, w - 10, 56, 14), 0); f(x + w / 2); };
     selo(44, 300, (x) => { v.label('CASA', x - 62, 151, 42, '#fff', { lw: 0.01 }); v.label(`${L.casa}/12`, x + 62, 151, 48, L.guardiao.c, { lw: 0.01 }); }); const d = Math.round(c.degrau?.(t) ?? 100 * (L.casa - 1)); selo(604, 432, (x) => { v.label(`Degrau ${d} de 1.200`, x, 151, 42, '#fff', { lw: 0.01 }); });
     if (c.vida) c.vida(t).forEach(([T, q, branco], i) => { const x = i ? 564 : 44, w = 472; v.label(T.name, i ? x + w : x, 222, 50, T.c, { align: i ? 'right' : 'left' }); v.path('#1d1924', (g) => g.roundRect(x, 250, w, 32, 9), 9); const barra = (k, cor) => { g.fillStyle = cor; const l = (w - 8) * clamp(k); g.fillRect(i ? x + w - 4 - l : x + 4, 254, l, 24); }; barra(branco, '#fff'); barra(q, q < 0.25 && v.f % 20 < 10 ? '#fff' : T.c); });
+    if (c.folego) { const [k, nome, cor] = c.folego(t); v.path('#1d1924', (g) => g.roundRect(44, 292, 330, 26, 8), 7); g.fillStyle = k < 0.2 && v.f % 16 < 8 ? '#ff4354' : cor; g.fillRect(48, 296, 322 * clamp(k), 18); v.label(nome, 386, 305, 38, cor, { align: 'left' }); }
     if (c.comente !== false) { g.save(); g.translate(W / 2, 1610); v.label('Comente sua cor', -118, 0, 50, '#fff'); for (let i = 0; i < 4; i++) { const T = TEAMS[i]; g.save(); g.translate(104 + i * 70, 0 + Math.sin(v.f * 0.08 + i) * 4); g.scale(0.62, 0.62); v.shield(T); g.restore(); } g.restore(); }
   }
 }
