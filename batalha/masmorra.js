@@ -1,7 +1,7 @@
 // Modo "Roguelike": corrida entre duas cores numa masmorra. Ninguém morre: quem apanha fica tonto e perde tempo.
 // A cada sala limpa, cada uma escolhe 1 de 3 melhorias (ataque, defesa ou velocidade), que acumulam. Ganha quem matar mais.
-import { RULES, ARENA, W } from './sim.js';
-import { SimDemonios, TIPOS, INFERNO } from './demonios.js';
+import { RULES, ARENA, W, DEITADO } from './sim.js';
+import { SimDemonios, INFERNO } from './demonios.js';
 
 export const MELHORIAS = {
   forca: { tipo: 'Ataque', nome: 'Lâmina pesada', texto: '+35% de dano' },
@@ -16,8 +16,8 @@ export const MELHORIAS = {
   botas: { tipo: 'Velocidade', nome: 'Botas de vento', texto: 'Corre 30% mais rápido' },
   furia: { tipo: 'Velocidade', nome: 'Fúria', texto: 'Acende a cada 6 mortes' },
 };
-const TONTO = { espectro: 0.25, gargula: 0.75, fera: 0.55, chefe: 1.1 }; // segundos parado depois de apanhar
 // fila: [espectros, gárgulas, feras]; maximo: quantos ao mesmo tempo; ritmo: segundos entre um e outro
+const MAIS = 1.6; // no vídeo em pé, quantas vezes mais demônios em cada sala
 export const SALAS = [
   { fila: [8, 4, 0], maximo: 7, ritmo: 0.35 },
   { fila: [10, 5, 0], maximo: 9, ritmo: 0.35 },
@@ -25,7 +25,8 @@ export const SALAS = [
   { fila: [11, 6, 2], maximo: 12, ritmo: 0.28 },
   { chefe: true, fila: [13, 5, 0], maximo: 8, ritmo: 1.1 },
 ];
-export const TOTAL = SALAS.reduce((n, S) => n + S.fila.reduce((a, b) => a + b) + (S.chefe ? 1 : 0), 0); // demônios da masmorra inteira
+const fila = (S) => (DEITADO ? S.fila : S.fila.map((n) => Math.round(n * MAIS))); // em pé é uma corrida só, e dura mais
+export const total = () => SALAS.reduce((n, S) => n + fila(S).reduce((a, b) => a + b) + (S.chefe ? 1 : 0), 0); // demônios da masmorra inteira
 export const RAIVA = { passo: 0.07, teto: 0.6 };
 export const CARTAS = { espera: 0.9, dura: 3.1, escolhe: [1.35, 1.75] }; // segundos
 const PODER = { raio: 105, explosao: 130, espinhos: 170, raioCada: 3, furiaCada: 6 };
@@ -35,14 +36,14 @@ export class SimMasmorra extends SimDemonios {
     const { x, y, w, h } = ARENA, L = this.lugar; this.modo = 'masmorra'; this.linha = 0; // os dois andam pela sala inteira, caçando
    
     this.dupla = [L[0], L[1]]; // sorteada; a ordem é o lado de cada uma
-    this.total = TOTAL; this.nascidos = this.abatidos = 0; this.squires = []; this.rival = null; this.demons = []; this.kills = [0, 0, 0, 0]; this.itemT = Infinity; this.sala = 0; this.fase = 'luta'; this.faseT = 0; this.ofertas = null; this.melhorias = [0, 1, 2, 3].map(() => ({}));
+    this.total = total(); this.nascidos = this.abatidos = 0; this.squires = []; this.rival = null; this.demons = []; this.kills = [0, 0, 0, 0]; this.itemT = Infinity; this.sala = 0; this.fase = 'luta'; this.faseT = 0; this.ofertas = null; this.melhorias = [0, 1, 2, 3].map(() => ({}));
     this.warriors.forEach((o, i) => { const k = this.dupla.indexOf(i); o.target = null; o.retarget = 0; o.max = RULES.hp; if (k < 0) { o.fora = true; o.alive = false; o.hp = 0; } else { o.x = x + w * (k ? 0.66 : 0.34); o.y = y + h * 0.78; } });
     this.entrar();
   }
   entrar() { // sala nova: todo mundo no lugar e fila de demônios embaralhada
     const S = SALAS[this.sala], { y, h } = ARENA; this.demons = []; this.waves = []; this.fila = [];
     this.spawnT = 0.3; this.reforco = 0;
-    ['espectro', 'gargula', 'fera'].forEach((t, i) => { for (let k = 0; k < (S.fila[i]); k++) this.fila.push(t); });
+    ['espectro', 'gargula', 'fera'].forEach((t, i) => { for (let k = 0; k < fila(S)[i]; k++) this.fila.push(t); });
     for (let i = this.fila.length - 1; i > 0; i--) { const j = Math.floor(this.r() * (i + 1)); [this.fila[i], this.fila[j]] = [this.fila[j], this.fila[i]]; }
     for (const w of this.alive()) { w.vx = w.vy = 0; w.target = null; this.setState(w, 'run'); w.shield = 3 * (this.melhorias[w.team].escudo ?? 0); }
     this.cells.fill(INFERNO); for (const w of this.alive()) this.paint(w.x, w.y, 190, w.team); // a sala é dos demônios até ser conquistada
@@ -101,18 +102,7 @@ export class SimMasmorra extends SimDemonios {
     if (m.furia && w.mortes % PODER.furiaCada === 0) { w.fury = RULES.furyTime * (0.6 + 0.4 * m.furia); this.emit('furia', { x: w.x, y: w.y, team: w.team }); }
     if (m.explosao) { const R = 150 + 25 * m.explosao; this.emit('explode', { x: d.x, y: d.y - 30, team: w.team, r: R }); for (const e of this.demons) if (e.hp > 0 && Math.hypot(e.x - d.x, e.y - d.y) < R + e.radius) this.ferir(w, e, PODER.explosao * m.explosao, Math.atan2(e.y - d.y, e.x - d.x)); }
   }
-  levar(w, d, a) { // não tira vida: deixa tonto e joga longe
-    const m = this.melhorias[w.team], { forte = false } = TIPOS[d.tipo], menos = 0.5 ** (m.armadura ?? 0); w.hurt = 1;
-    const tonto = !(this.t < w.firme); if (tonto) { const f = (forte ? 800 : 260) * menos; w.vx += Math.cos(a) * f; w.vy += Math.sin(a) * f; this.setState(w, 'stun'); w.stunFor = TONTO[d.tipo] * menos; w.firme = this.t + w.stunFor + 0.8; if (forte) this.freeze = 2; } // depois de um tombo, um respiro
-    this.emit('claw', { x: w.x, y: w.y - 55, tx: w.x, ty: w.y, a, victim: w.team, dmg: 0, tonto: tonto && w.stunFor > 0.3, forte: forte && tonto });
-    if (m.espinhos) this.ferir(w, d, PODER.espinhos * m.espinhos, Math.atan2(d.y - w.y, d.x - w.x));
-  }
-  ferir(w, d, dano, a, crit) { if (d.hp > 0 && !(d.surge > 0)) w.dano = (w.dano ?? 0) + Math.min(d.hp, dano); super.ferir(w, d, dano, a, crit); }
-
-  fim() { // empate: quem causou mais dano
-    const [v, p] = this.dupla.map((t) => this.warriors[t]).sort((a, b) => this.kills[b.team] - this.kills[a.team] || b.dano - a.dano), A = this.kills[v.team], B = this.kills[p.team];
-    this.over = v.team; this.slow = 40; this.freeze = 6; this.resumo = A === B ? `Empate em ${A}, mais dano` : `${A} a ${B}`;
-    for (const d of this.demons) this.emit('poof', { x: d.x, y: d.y, s: d.s }); this.demons = [];
-    this.emit('win', { x: v.x, y: v.y, team: this.over });
+  levar(w, d, a) {
+    const m = this.melhorias[w.team]; super.levar(w, d, a, 0.5 ** (m.armadura ?? 0)); if (m.espinhos) this.ferir(w, d, PODER.espinhos * m.espinhos, Math.atan2(d.y - w.y, d.x - w.x));
   }
 }

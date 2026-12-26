@@ -5,13 +5,13 @@ import { ABERTURA, provocar, avisar } from './provoca.js';
 
 const raiz = (x, y) => Math.sqrt(x * x + y * y), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const TORRE = {
-  hp: 1000, rx: 88, ry: 46, // rx e ry: o chão que ela ocupa
+  hp: 1580, rx: 88, ry: 46, // rx e ry: o chão que ela ocupa
   ousados: 0.9, furia: [4, 18], teima: 4, // ousados: quantos vão direto na torre, e entre que segundos isso sobe até ser todo mundo; teima: quantas levas seguidas vão na mesma torre
   leva: 3, cada: 2.3, passo: 0.24, limite: 24, // quantos saem, a cada quantos segundos, o tempo entre um e outro, e o máximo de cada cor em campo
   defesa: { vigia: 250, volta: 430, sobra: 1.3 }, // defender vem antes de atacar. vigia: inimigo a essa distância da torre é invasor; volta: todo soldado até essa distância larga tudo e defende; sobra: se faltar gente, os de longe também voltam, até ter esse tanto de defensor por invasor
   foco: 10, reforco: 0.7, // foco: o quanto as cores se juntam contra a torre mais fraca; reforco: quem derruba uma torre solta as levas mais depressa
   ritmo: [0.55, 0.72], // na torre a tropa espera menos entre os golpes, mas cada um tira menos: a vida desce aos poucos
-  garra: [15, 45, 1], // entre esses segundos os golpes na torre vão ficando mais fortes, até o dobro
+  garra: [30, 85, 1], // entre esses segundos os golpes na torre vão ficando mais fortes, até o dobro
   chega: 120, longe: 1, // arqueiro e mago também têm que chegar perto da torre; longe: quanto o tiro deles vale nela
   raio: 62, // até onde queima a bola do mago
   onda: 1600, olho: 1, // até onde vai a onda da torre que cai; olho: quanto cada um enxerga longe

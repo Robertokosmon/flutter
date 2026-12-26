@@ -18,5 +18,5 @@ export class SimDuplas extends Sim {
     const p = this.alive().find((e) => this.aliado(e, o)); if (!p || this.over !== null) return; p.vinga = true; p.poder = VINGANCA.poder; p.cheio = 0; p.hp = Math.min(1000, p.hp + VINGANCA.vida);
     this.emit('vinganca', { x: p.x, y: p.y, team: p.team });
   }
-  dano(w, o, d) { return d * (w.vinga ? VINGANCA.forca : 1) * (o.vinga ? VINGANCA.couro : 1); }
+  dano(w, o, d) { return d * this.peso * (w.vinga ? VINGANCA.forca : 1) * (o.vinga ? VINGANCA.couro : 1); }
 }

@@ -4,7 +4,7 @@ export const NOMES = ['Anel de Fogo', 'Cruz de Luz', 'Raízes Vivas', 'Lua Corta
 export const CENA = { carga: 30, solta: 0.1, fim: 0.42 }; // quadros com a luta parada; segundos até o golpe e até voltar a lutar
 export const ESPECIAL = { // quanto cada coisa enche (de 100), e o golpe: alcance, dano, quantos alvos espera ter por perto
   arena: { bate: 12, apanha: 12, defende: 5, raio: 310, perto: 235, dano: [150, 190], empurra: 1250, tonto: 0.6, alvos: 1 },
-  demonios: { bate: 4.6, apanha: 9, defende: 3, raio: 330, perto: 300, dano: [300, 380], empurra: 900, alvos: 4 },
+  demonios: { bate: 5, apanha: 9, defende: 4, raio: 330, perto: 300, dano: [300, 380], empurra: 900, tonto: 0.5, alvos: 3 },
   guerra: { bate: 5, apanha: 1.1, defende: 0.6, raio: 240, perto: 200, dano: [150, 240], empurra: 620, alvos: 6, heroi: 1.4 }, // heroi: quanto pesa a mais no herói inimigo
   duplas: { bate: 12, apanha: 12, defende: 5, raio: 310, perto: 235, dano: [150, 190], empurra: 1250, tonto: 0.6, alvos: 1 },
   torneio: { bate: 10, apanha: 10, defende: 5, raio: 310, perto: 235, dano: [150, 190], empurra: 1250, tonto: 0.6, alvos: 1 }, // o poder passa de um duelo para o outro

@@ -26,8 +26,8 @@ export const FRASES = { // {r} vira a cor de quem fala em seguida (ou do rival)
     ['Só 1 vai à final!', 'Já estou lá!', 'Vai é assistir!', 'Guardem o lugar!'], ['Venço os três!', 'Perde dos três!', 'Perde de mim!', 'Vamos à luta!'], ['Tabela? Sou o 1º!', 'De baixo pra cima!', 'Boa, {r}!', 'Riam depois!'], ['Essa espada vence!', 'Essa? Enferrujada!', 'A minha é nova!', 'Falem menos!'],
   ],
   demonios: [
-    ['Voltem pro inferno!', 'Eu mando mais que você!'], ['São só 100?', 'Deixa 10 pra você!'], ['Estamos cercados!', 'Eles é que estão!'], ['Que bichos feios!', 'Parecem com você!'], ['Quem tem medo?', 'Medo têm eles!'],
-    ['A coroa é minha!', 'Só se matar mais!'], ['Costas com costas!', 'Só não me atrapalha!'], ['Hoje eu mato 50!', 'Eu mato 51!'], ['Conta comigo, {r}!', 'Eu trabalho sozinho!'], ['Fica atrás de mim!', 'Fica você, {r}!'],
+    ['Voltem pro inferno!', 'Eu mando mais que você!'], ['São só esses?', 'Deixa um pra você!'], ['Estamos cercados!', 'Eles é que estão!'], ['Que bichos feios!', 'Parecem com você!'], ['Quem tem medo?', 'Medo têm eles!'],
+    ['A coroa é minha!', 'Só se matar mais!'], ['Costas com costas!', 'Só não me atrapalha!'], ['Hoje eu mato 20!', 'Eu mato 21!'], ['Conta comigo, {r}!', 'Eu trabalho sozinho!'], ['Fica atrás de mim!', 'Fica você, {r}!'],
   ],
   duplas: [ // fala um de cada dupla, alternando; {r} é sempre a cor de fora
     ['Dois contra dois!', 'Dois contra nada!', 'Ninguém nos separa!', 'Eu separo!'], ['Hoje o {r} cai!', 'Vem tentar, {r}!', 'Eu pego o da frente!', 'Pega nada!'], ['Somos irmãos!', 'E nós somos fortes!', 'Juntos até o fim!', 'O fim está perto!'], ['Cobre o meu lado!', 'Cobre a sua cova!', 'Deixa comigo!', 'Venham os dois!'],

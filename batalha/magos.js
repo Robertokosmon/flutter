@@ -3,9 +3,9 @@
 import { Sim, FPS, ARENA, CELL, COLS, ROWS, W, DEITADO } from './sim.js';
 import { especial, acumula } from './especial.js';
 const LIVRE = 4, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-export const MAGIA = {
-  andar: 235, cad: [0.5, 0.8], prepara: 0.2, esfera: { vel: 820, raio: 92 }, raio: { alcance: 640, larg: 40, dura: 0.34 }, meteoro: { raio: 150, aviso: 0.95, cada: [6.5, 9] },
-  tonto: 0.55, teleporte: { chance: 0.42, cada: 3.2, longe: 300 }, duelos: [0.5, 0.17], duelo: { dura: 2.7, explode: 250 }, // duelos: quando sobra essa parte do chão, os dois raios se chocam
+export const MAGIA = { // em pé, onde é um duelo só, cada magia pinta menos chão e a luta dura mais
+  andar: 235, get cad() { return DEITADO ? [0.5, 0.8] : [0.72, 1.1]; }, get prepara() { return DEITADO ? 0.2 : 0.26; }, esfera: { vel: 820, get raio() { return DEITADO ? 92 : 50; } }, raio: { alcance: 640, get larg() { return DEITADO ? 40 : 24; }, dura: 0.34 }, meteoro: { get raio() { return DEITADO ? 150 : 98; }, aviso: 0.95, cada: [6.5, 9] },
+  tonto: 0.55, teleporte: { chance: 0.42, cada: 3.2, longe: 300 }, get duelos() { return DEITADO ? [0.5, 0.17] : [0.7, 0.42, 0.16]; }, duelo: { get dura() { return DEITADO ? 2.7 : 3.4; }, get explode() { return DEITADO ? 250 : 165; } }, get rastro() { return DEITADO ? 48 : 21; }, // duelos: quando sobra essa parte do chão, os dois raios se chocam
   atraso: 0.25, // quem está perdendo mira mais no chão do outro
 };
 export class SimMagos extends Sim {
@@ -22,7 +22,7 @@ export class SimMagos extends Sim {
     const L = this.r() < 0.5 ? this.dupla : [...this.dupla].reverse(); for (const t of L) this.mago(this.warriors[t], dt);
     if (this.duelo) this.duelar(dt); this.voar(dt); this.separate(); if (this.over !== null) return;
     if (++this.tique % 12 === 0) this.fechar(); this.contar(); const f = this.restam / this.total;
-    if (!this.acabando && !this.duelo && this.feitos < 2 && f <= MAGIA.duelos[this.feitos] && L.every((t) => ['run', 'conjura'].includes(this.warriors[t].state)) && dist(this.warriors[L[0]], this.warriors[L[1]]) > 330) this.comecarDuelo();
+    if (!this.acabando && !this.duelo && this.feitos < MAGIA.duelos.length && f <= MAGIA.duelos[this.feitos] && L.every((t) => ['run', 'conjura'].includes(this.warriors[t].state)) && dist(this.warriors[L[0]], this.warriors[L[1]]) > 330) this.comecarDuelo();
     if (this.avisos.length && f <= this.avisos[0] && this.restam) { this.avisos.shift(); const [a, b] = this.dupla, d = this.kills[a] - this.kills[b]; this.emit('faltamchao', { n: Math.max(1, Math.round(f * 100)), lider: d >= 0 ? a : b, dif: Math.abs(d) }); }
     if (!this.restam) this.acabando = true; // acabou o chão livre: ninguém lança mais nada e o que já está no ar ainda decide
     if (this.acabando && !this.duelo && !this.esferas.length && !this.meteoros.length && L.every((t) => this.warriors[t].state !== 'especial')) this.fim();
@@ -49,7 +49,7 @@ export class SimMagos extends Sim {
     // anda rodeando o outro, à procura de chão livre
     if (!w.rumo || (w.rumo.t -= dt) <= 0 || Math.hypot(w.rumo.x - w.x, w.rumo.y - w.y) < 40) w.rumo = { ...this.ponto(w, 110, 480, 7), t: this.rand(0.8, 1.6) };
     const rx = w.rumo.x - w.x, ry = w.rumo.y - w.y, k = Math.hypot(rx, ry) || 1, foge = d < 330 ? (1 - d / 330) * 2 : 0, ax = rx / k - Math.cos(a) * foge, ay = ry / k - Math.sin(a) * foge, m = Math.hypot(ax, ay) || 1, sp = MAGIA.andar * (w.state === 'conjura' ? 0.25 : 1);
-    w.vx += ((ax / m) * sp - w.vx) * Math.min(1, 7 * dt); w.vy += ((ay / m) * sp - w.vy) * Math.min(1, 7 * dt); this.move(w, dt); this.paint(w.x, w.y, 48, w.team);
+    w.vx += ((ax / m) * sp - w.vx) * Math.min(1, 7 * dt); w.vy += ((ay / m) * sp - w.vy) * Math.min(1, 7 * dt); this.move(w, dt); this.paint(w.x, w.y, MAGIA.rastro, w.team);
     if (w.state === 'run') { w.aim = a; if (Math.abs(Math.cos(a)) > 0.15) w.face = Math.cos(a) > 0 ? 1 : -1; }
   }
   escolher(w, o, a, d) {
@@ -77,7 +77,7 @@ export class SimMagos extends Sim {
     for (const e of this.esferas) {
       if (e.fim) continue; e.t += dt; e.x += e.vx * dt; e.y += e.vy * dt; e.falta -= MAGIA.esfera.vel * dt; const o = this.warriors[e.team] && this.outro(this.warriors[e.team]);
       const i = this.esferas.find((x) => x.team !== e.team && !x.fim && Math.hypot(x.x - e.x, x.y - e.y) < 62); // duas esferas se chocam: cada uma pinta o seu lado
-      if (i) { const x = (e.x + i.x) / 2, y = (e.y + i.y) / 2; for (const q of [e, i]) { q.fim = true; this.paint(x, y, 125, q.team, (cx, cy) => cx * q.vx + cy * q.vy <= 0); } this.emit('choquemagia', { x, y, team: e.team, victim: i.team }); continue; }
+      if (i) { const x = (e.x + i.x) / 2, y = (e.y + i.y) / 2; for (const q of [e, i]) { q.fim = true; this.paint(x, y, DEITADO ? 125 : 90, q.team, (cx, cy) => cx * q.vx + cy * q.vy <= 0); } this.emit('choquemagia', { x, y, team: e.team, victim: i.team }); continue; }
       if (this.over === null && !this.duelo && Math.hypot(o.x - e.x, (o.y - e.y) * 0.8) < 62 && o.state !== 'especial') { this.estourar(e); this.acertar(this.warriors[e.team], o, Math.atan2(e.vy, e.vx)); continue; }
       if (e.falta <= 0 || e.x < ARENA.x + 16 || e.x > ARENA.x + ARENA.w - 16 || e.y < ARENA.y + 16 || e.y > ARENA.y + ARENA.h - 16) this.estourar(e);
     }
@@ -98,7 +98,7 @@ export class SimMagos extends Sim {
     const D = this.duelo, a = this.warriors[D.a], b = this.warriors[D.b], T = MAGIA.duelo.dura, s = D.vence === D.a ? 1 : -1; D.t += dt; const u = D.t / T, luta = Math.sin(D.f[0] + D.t * D.f[1]) * 0.14 + Math.sin(D.t * D.f[2]) * 0.05, finta = -s * D.finta * Math.sin(Math.min(1, Math.max(0, (u - 0.35) / 0.45)) * Math.PI), vira = Math.max(0, (u - 0.8) / 0.2) ** 2 * 0.62 * s; // o perdedor quase ganha antes da virada
     D.m = clamp(0.5 + luta * Math.min(1, u * 4) * (1 - Math.max(0, (u - 0.8) / 0.2)) + finta + vira, 0.06, 0.94); const L = Math.hypot(b.x - a.x, b.y - a.y), c = (b.x - a.x) / L, q = (b.y - a.y) / L; for (let r = 0; r < L; r += 26) this.paint(a.x + c * r, a.y + q * r, 46, r / L < D.m ? a.team : b.team);
     if (D.t < T) return; const w = s > 0 ? a : b, o = s > 0 ? b : a, g = Math.atan2(o.y - w.y, o.x - w.x); this.duelo = null; for (const e of [a, b]) { this.setState(e, 'run'); e.cd = 0.35; }
-    for (let r = 0; r < L; r += 40) this.paint(w.x + Math.cos(g) * r, w.y + Math.sin(g) * r, 74, w.team); this.paint(o.x, o.y, MAGIA.duelo.explode, w.team); this.emit('duelofim', { x: o.x, y: o.y, team: w.team, victim: o.team, r: MAGIA.duelo.explode }); o.t0 = 0; this.acertar(w, o, g, 2); this.freeze = 5; this.slow = 24;
+    for (let r = 0; r < L; r += 40) this.paint(w.x + Math.cos(g) * r, w.y + Math.sin(g) * r, DEITADO ? 74 : 50, w.team); this.paint(o.x, o.y, MAGIA.duelo.explode, w.team); this.emit('duelofim', { x: o.x, y: o.y, team: w.team, victim: o.team, r: MAGIA.duelo.explode }); o.t0 = 0; this.acertar(w, o, g, 2); this.freeze = 5; this.slow = 24;
   }
   fim() {
     const [a, b] = this.dupla, v = this.campo[a] > this.campo[b] ? a : b, p = Math.max(1, Math.min(99, Math.round((this.campo[v] / this.total) * 1000) / 10)), s = (x) => String(x).replace('.', ','); this.over = v; const n = Math.abs(this.campo[a] - this.campo[b]); this.resumo = n === 1 ? 'Por um quadradinho!' : n < 20 ? `Só ${n} quadradinhos a mais!` : `${s(p)}% a ${s(Math.round((100 - p) * 10) / 10)}% do campo`; this.slow = 40; this.freeze = 6; this.esferas = []; this.meteoros = [];

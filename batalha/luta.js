@@ -1,5 +1,5 @@
 // Tipos de luta e sorteio: simula sem desenhar e dá nota para a emoção.
-import { Sim, RULES, FPS, W, noMundo, conta, cede } from './sim.js';
+import { Sim, RULES, FPS, W, DEITADO, noMundo, conta, cede } from './sim.js';
 import { PRONTAS } from './prontas.js';
 import { SimDemonios } from './demonios.js';
 import { SimMasmorra } from './masmorra.js';
@@ -27,31 +27,30 @@ export const criar = (modo, seed, serie = null) => { // serie: { par, vez, final
 };
 const KEYS = ['solta', 'flag', 'weapon', 'shield', 'fury', 'block', 'clash', 'superblock', 'hit'];
 
+const entre = (v, deitado, emPe) => { const [a, b] = DEITADO ? deitado : emPe; return v > a && v < b; }; // a boa duração muda com o formato: a luta única, em pé, é mais longa que um round
 function avaliarArena(seed, par, S = Sim) {
   const s = new S(seed, par), c = Object.fromEntries(KEYS.map((k) => [k, 0])); let lead = -1, trocas = 0, first = 0, clump = 0, n = 0, sozinho = -1;
-  while (s.over === null && s.frame < FPS * 120) {
+  while (s.over === null && s.frame < FPS * 150) {
     s.step(); for (const e of s.events) { if (e.type in c) c[e.type]++; if (e.type === 'buff') c[e.kind]++; if (e.type === 'death' && !first) { first = s.frame / FPS; sozinho = e.team; } }
     if (s.frame % 10) continue; const al = s.alive(), l = s.par ? ((v) => (Math.abs(v) < 120 ? lead : v > 0 ? 0 : 1))(s.warriors[0].hp + s.warriors[1].hp - s.warriors[2].hp - s.warriors[3].hp) : al.reduce((a, b) => (b.hp > a.hp + 60 ? b : a)).team; if (l !== lead) { lead = l; trocas++; }
     if (al.length > 2) { n++; const X = al.map((w) => w.x), Y = al.map((w) => w.y); if (conta.hypot(Math.max(...X) - Math.min(...X), Math.max(...Y) - Math.min(...Y)) < 420) clump++; }
   }
   if (s.over === null) return null; const dur = s.frame / FPS, vivos = s.alive(), fim = vivos.reduce((a, w) => a + w.hp, 0) / RULES.hp / (s.par ? 2 : 1), virou = s.par && sozinho >> 1 === s.over >> 1 ? 1 : 0, bolo = clump / n;
-  const nota = (dur >= 30 && dur <= 45 ? 4 : 0) + (1 - fim) * 4 + Math.min(trocas, 10) * 0.25 + Math.min(c.flag, 5) * 0.5 + ['weapon', 'shield', 'fury'].filter((k) => c[k]).length + (first > 10 && first < 22 ? 2 : 0) + Math.min(c.clash, 6) * 0.2 + Math.min(c.superblock, 3) * 0.3 + Math.min(c.solta, 5) * 0.6 - bolo * 6 + virou * 2;
+  const nota = (entre(dur, [30, 45], [66, 88]) ? 4 : 0) - (DEITADO ? 0 : Math.max(0, dur - 90) * 0.3) + (1 - fim) * 4 + Math.min(trocas, 10) * 0.25 + Math.min(c.flag, 5) * 0.5 + ['weapon', 'shield', 'fury'].filter((k) => c[k]).length + (entre(first, [10, 22], [20, 48]) ? 2 : 0) + Math.min(c.clash, 6) * 0.2 + Math.min(c.superblock, 3) * 0.3 + Math.min(c.solta, 5) * 0.6 - bolo * 6 + virou * 2;
   return { seed, nota: +nota.toFixed(2), dur: +dur.toFixed(1), first: +first.toFixed(1), vence: CORES[corDe(s)], vivos: vivos.length, virou, fim: +fim.toFixed(2), bolo: +bolo.toFixed(2), trocas, ...c };
 }
 
 // Quantos demônios ainda faltavam quando ninguém mais podia alcançar o líder (0: decidida no último).
 const decidida = (s, times) => { const k = times.map((t) => s.kills[t]).sort((a, b) => b - a); return k.length > 1 && k[0] - k[1] <= s.restam + (s.demons.some((d) => d.tipo === 'chefe') || (s.sala ?? 9) < 4 ? 4 : 0); };
-function avaliarDemonios(seed, par) {
-  const s = new SimDemonios(seed, par), c = { flag: 0, weapon: 0, shield: 0, fury: 0 }, mortes = []; let lead = -1, trocas = 0, decide = 100;
-  while (s.over === null && s.frame < FPS * 120) {
-    s.step(); if (decidida(s, s.alive().map((w) => w.team))) decide = s.restam; for (const e of s.events) { if (e.type === 'flag') c.flag++; if (e.type === 'buff') c[e.kind]++; if (e.type === 'death') mortes.push(s.t); }
-    const m = Math.max(...s.kills), l = s.kills.indexOf(m); if (l !== lead && s.kills[l] > (s.kills[lead] ?? -1)) { lead = l; trocas++; }
+function avaliarDemonios(seed, par) { // ninguém morre: vence quem matar mais
+  const s = new SimDemonios(seed, par), [a, b] = s.dupla, D = []; let lead = -1, trocas = 0, ultima = 0, decide = 99, solta = 0, ini = 0;
+  while (s.over === null && s.frame < FPS * 150) {
+    s.step(); if (decidida(s, s.dupla)) decide = s.restam; for (const e of s.events) { if (e.type === 'solta') solta++; if (e.type === 'acerto') ini = s.t; if (e.type === 'acertou') D.push(+(s.t - ini).toFixed(1)); }
+    const l = s.kills[a] === s.kills[b] ? lead : s.kills[a] > s.kills[b] ? a : b; if (l !== lead) { lead = l; trocas++; ultima = s.t; }
   }
-  if (s.over === null) return null;
-  const dur = s.frame / FPS, vivos = s.alive(), dem = s.over === 4, k = vivos.map((w) => s.kills[w.team]).sort((a, b) => b - a), dif = k.length > 1 ? k[0] - k[1] : 9;
-  const nota = 5 * vivos.length + (dif === 0 ? -2 : dif <= 8 ? 3 : 0) + Math.min(trocas, 8) * 0.4 + Object.values(c).filter(Boolean).length * 0.6 + (mortes[0] > 14 ? 1.5 : 0) + (vivos.length > 1 ? Math.max(0, 3 - decide * 0.15) : 2) - (dur > 56 ? 4 : 0);
-  // se os dois morrem não há cor vencedora: essas lutas ficam fora do sorteio
-  return { seed, nota: +nota.toFixed(2), valida: !dem, dur: +dur.toFixed(1), vence: dem ? 'demonios' : CORES[s.over], dupla: s.dupla.map((t) => CORES[t]).join(' x '), lado: s.dupla.indexOf(s.over), vivos: vivos.length, mortos: s.kills.join('/'), dif, decide, trocas, morte1: +(mortes[0] ?? 0).toFixed(1), ...c };
+  if (s.over === null) return null; const dur = s.frame / FPS, dif = Math.abs(s.kills[a] - s.kills[b]); // boa disputa: apertada, com viradas, e com os dois acertos de contas num tamanho bom
+  const nota = (dif ? Math.max(0, 8 - dif * 1.5) : 1) + Math.min(trocas, 8) * 0.5 + (ultima / dur) * 4 + Math.max(0, 4 - decide) + Math.min(solta, 5) * 0.4 + (dur > 72 && dur < 92 ? 3 : 0) + D.filter((x) => x > 4 && x < 10).length;
+  return { seed, nota: +nota.toFixed(2), valida: dur > 60 && dur < 105, dur: +dur.toFixed(1), vence: CORES[s.over], dupla: s.dupla.map((t) => CORES[t]).join(' x '), lado: s.dupla.indexOf(s.over), mortos: s.dupla.map((t) => s.kills[t]).join('/'), dif, decide, trocas, ultima: +ultima.toFixed(1), solta, acerto1: D[0], acerto2: D[1] };
 }
 
 function avaliarMasmorra(seed, par) {
@@ -62,7 +61,7 @@ function avaliarMasmorra(seed, par) {
   }
   if (s.over === null) return null;
   const dur = s.frame / FPS, dif = Math.abs(s.kills[a] - s.kills[b]); // boa corrida: apertada, com viradas, e a última perto do fim
-  const nota = (dif ? Math.max(0, 8 - dif) : 0) + Math.max(0, 3 - antesChefe * 0.4) + Math.min(trocas, 12) * 0.35 + (ultima / dur) * 4 + (dur < 62 ? 2 : 0) - (dur > 75 ? 4 : 0) + Math.max(0, 5 - decide * 0.7);
+  const nota = (dif ? Math.max(0, 8 - dif) : 0) + Math.max(0, 3 - antesChefe * 0.4) + Math.min(trocas, 12) * 0.35 + (ultima / dur) * 4 + (dur < (DEITADO ? 62 : 94) ? 2 : 0) - (dur > (DEITADO ? 75 : 106) ? 4 : 0) + Math.max(0, 5 - decide * 0.7);
   return { seed, nota: +nota.toFixed(2), dur: +dur.toFixed(1), vence: CORES[s.over], dupla: s.dupla.map((t) => CORES[t]).join(' x '), mortos: s.dupla.map((t) => s.kills[t]).join('/'), dif, decide, chefeEm, antesChefe, trocas, ultima: +ultima.toFixed(1), salas: salas.join(' ') };
 }
 function avaliarGuerra(seed, par) {
@@ -70,14 +69,14 @@ function avaliarGuerra(seed, par) {
   while (s.over === null && s.frame < FPS * 120) { s.step(); for (const e of s.events) { if (e.type === 'solta') solta++; if (e.type === 'heroicaiu') herois.push(+s.t.toFixed(1)); } const d = s.vivos[0] - s.vivos[1], l = d > 1 ? 0 : d < -1 ? 1 : lead; maior = Math.max(maior, Math.abs(d)); if (l !== lead) { lead = l; trocas++; ultima = s.t; } }
   if (s.over === null) return null;
   const dur = s.t, sobram = Math.max(...s.vivos); // boa guerra: poucos de pé no fim, com viradas, e a última tarde
-  const nota = Math.max(0, 9 - sobram * 0.6) + Math.min(trocas, 8) * 0.5 + (ultima / dur) * 5 + (dur > 26 && dur < 40 ? 2 : 0) + Math.min(solta, 5) * 0.5 + (herois.length && herois[0] < 14 ? -2 : 0);
+  const nota = Math.max(0, 9 - sobram * 0.6) + Math.min(trocas, 8) * 0.5 + (ultima / dur) * 5 + (entre(dur, [26, 40], [60, 80]) ? 2 : 0) + Math.min(solta, 5) * 0.5 + (herois.length && herois[0] < (DEITADO ? 14 : 28) ? -2 : 0);
   return { seed, nota: +nota.toFixed(2), dur: +dur.toFixed(1), vence: CORES[s.over], dupla: s.dupla.map((t) => CORES[t]).join(' x '), formacao: s.formacao, sobram, solta, heroi1: herois[0] ?? 99, heroiVence: s.herois.some((h) => h.team === s.over && h.vivo) ? 1 : 0, maior, trocas, ultima: +ultima.toFixed(1), lado: s.over === s.dupla[0] ? 0 : 1 };
 }
 function avaliarMagos(seed, par) {
   const s = new SimMagos(seed, par), [a, b] = s.dupla, c = { esfera: 0, relampago: 0, impacto: 0, atinge: 0, solta: 0, teleporte: 0, choquemagia: 0 }; let lead = -1, trocas = 0, ultima = 0, maior = 0;
   while (s.over === null && s.frame < FPS * 120) { s.step(); for (const e of s.events) if (e.type in c) c[e.type]++; const d = s.campo[a] - s.campo[b], l = d > 12 ? a : d < -12 ? b : lead; maior = Math.max(maior, Math.abs(d)); if (l !== lead) { lead = l; trocas++; ultima = s.t; } }
   if (s.over === null) return null; const dur = s.t, dif = Math.abs(s.campo[a] - s.campo[b]) / (s.total / 100); // bom duelo: decidido por pouco, com viradas até o fim
-  return { seed, nota: +(Math.max(0, 8 - dif * 0.8) + Math.min(trocas, 8) * 0.6 + (ultima / dur) * 5 + (dur > 30 && dur < 50 ? 2 : 0) + Math.min(c.solta, 4) * 0.5).toFixed(2), dur: +dur.toFixed(1), vence: CORES[s.over], dupla: s.dupla.map((t) => CORES[t]).join(' x '), dif: +dif.toFixed(1), maior: +(maior / (s.total / 100)).toFixed(0), trocas, ultima: +ultima.toFixed(1), ...c };
+  return { seed, nota: +(Math.max(0, 8 - dif * 0.8) + Math.min(trocas, 8) * 0.6 + (ultima / dur) * 5 + (entre(dur, [30, 50], [60, 82]) ? 2 : 0) + Math.min(c.solta, 4) * 0.5).toFixed(2), dur: +dur.toFixed(1), vence: CORES[s.over], dupla: s.dupla.map((t) => CORES[t]).join(' x '), dif: +dif.toFixed(1), maior: +(maior / (s.total / 100)).toFixed(0), trocas, ultima: +ultima.toFixed(1), ...c };
 }
 function avaliarTorres(seed) {
   const s = new SimTorres(seed), quedas = [], c = { racha: 0, levas: 99, perto: 99 }, levas = [0, 0, 0, 0], H = [[], [], [], []]; let tombo = 0, lead = -1, trocas = 0, ultima = 0, gente = 0;
@@ -87,7 +86,7 @@ function avaliarTorres(seed) {
     const V = s.torres.filter((h) => h.vivo), m = V.reduce((a, b) => (b.hp > a.hp ? b : a)); if (m.team !== lead && m.hp > (s.torres[lead]?.vivo ? s.torres[lead].hp + 25 : 0)) { lead = m.team; trocas++; ultima = s.t; }
   }
   if (s.over === null) return null; const dur = s.t, w = s.torres[s.over], fim = w.hp / w.max; // boa guerra: as torres caem uma de cada vez, quem vence quase caiu e já esteve atrás
-  const nota = (dur > 38 && dur < 62 ? 4 : 0) - Math.max(0, dur - 64) * 0.5 + (1 - fim) * 5 + Math.min(trocas, 8) * 0.4 + (ultima / dur) * 3 + (quedas[0] > 16 && quedas[0] < 34 ? 1.5 : 0) + Math.min(quedas[1] - quedas[0], quedas[2] - quedas[1], 6) * 0.5;
+  const nota = (dur > 74 && dur < 98 ? 4 : 0) - Math.max(0, dur - 100) * 0.5 + (1 - fim) * 5 + Math.min(trocas, 8) * 0.4 + (ultima / dur) * 3 + (quedas[0] > 28 && quedas[0] < 60 ? 1.5 : 0) + Math.min(quedas[1] - quedas[0], quedas[2] - quedas[1], 6) * 0.5;
   return { seed, nota: +nota.toFixed(2), valida: c.levas >= 3 && c.perto >= 2 && tombo < 0.34, // só vale luta em que toda torre caiu num cerco: gente em volta batendo, soldado ainda saindo dela, e a vida descendo aos poucos
     dur: +dur.toFixed(1), vence: CORES[s.over], canto: s.lugar[s.over], fim: +fim.toFixed(2), queda1: quedas[0], queda2: quedas[1], trocas, ultima: +ultima.toFixed(1), gente, ...c };
 }
@@ -98,15 +97,15 @@ function avaliarCampo(seed) { // boa disputa: a catapulta troca de mão, todas a
     dur: +dur.toFixed(1), vence: CORES[s.over], canto: s.lugar[s.over], fim: +fim.toFixed(2), queda1: quedas[0], queda2: quedas[1], trocas, donos, ultima: +ultima.toFixed(1), gente, cheio };
 }
 function avaliarPontes(seed, par) {
-  const s = new SimPontes(seed, par), quedas = [], forca = (c) => s.herois[c].hp / PONTES.principal.hp * 1.6 + s.guardas[c].reduce((a, g) => a + g.hp / PONTES.guarda.hp, 0) * 0.7; let solta = 0, lead = -1, trocas = 0, ultima = 0, maior = 0, cerco = 0, inicio = 0;
-  while (s.over === null && s.frame < FPS * 150) {
-    s.step(); for (const e of s.events) { if (e.type === 'solta') solta++; if (e.type === 'torrecai') quedas.push([+s.t.toFixed(1), s.dupla.indexOf(e.team), e.guarda]); }
-    const d = forca(0) - forca(1), l = d > 0.12 ? 0 : d < -0.12 ? 1 : lead; maior = Math.max(maior, Math.abs(d)); if (l !== lead) { lead = l; trocas++; ultima = s.t; } if (!inicio && s.herois.some((h) => h.hp < h.max * 0.95)) inicio = s.t;
+  const s = new SimPontes(seed, par), quedas = [], forca = (c) => s.sede[c].hp / PONTES.principal.hp * 1.6 + s.guardas[c].reduce((a, g) => a + g.hp / PONTES.guarda.hp, 0) * 0.7; let solta = 0, lead = -1, trocas = 0, ultima = 0, maior = 0, cerco = 0, inicio = 0, desce = 0, duelo = 0, abates = 0;
+  while (s.over === null && s.frame < FPS * 200) {
+    s.step(); for (const e of s.events) { if (e.type === 'solta') solta++; if (e.type === 'torrecai') quedas.push([+s.t.toFixed(1), s.dupla.indexOf(e.team), e.guarda]); if (e.type === 'pula') { if (e.duelo) duelo = s.t; else desce = s.t; } if (e.type === 'baixa' && desce && !duelo && s.desceu[1 - s.dupla.indexOf(e.team)]) abates++; }
+    const d = forca(0) - forca(1), l = d > 0.12 ? 0 : d < -0.12 ? 1 : lead; maior = Math.max(maior, Math.abs(d)); if (l !== lead) { lead = l; trocas++; ultima = s.t; } if (!inicio && s.sede.some((h) => h.hp < h.max * 0.95)) inicio = s.t;
   }
-  if (s.over === null) return null; const dur = s.t, v = s.dupla.indexOf(s.over), w = s.herois[v], fim = w.hp / w.max, dele = quedas.filter((q) => q[1] === v).length; cerco = dur - inicio; // boa batalha: cai guarda dos dois lados, a frente troca de mão e a principal de quem vence também apanha
-  const nota = (dur > 38 && dur < 62 ? 4 : 0) - Math.max(0, dur - 64) * 0.5 + (1 - fim) * 4 + dele * 2.5 + Math.min(trocas, 6) * 0.5 + (ultima / dur) * 4 + (quedas[0][0] > 14 && quedas[0][0] < 34 ? 1.5 : 0) + Math.min(solta, 4) * 0.5;
-  return { seed, nota: +nota.toFixed(2), valida: solta > 0 && dele > 0 && cerco > 5, // só vale batalha em que os dois lados perderam alguma guarda, houve especial e a principal não caiu num piscar de olhos
-    dur: +dur.toFixed(1), vence: CORES[s.over], dupla: s.dupla.map((t) => CORES[t]).join(' x '), lado: v, fim: +fim.toFixed(2), queda1: quedas[0][0], caidas: quedas.length, dele, cerco: +cerco.toFixed(1), trocas, ultima: +ultima.toFixed(1), solta };
+  if (s.over === null) return null; const dur = s.t, v = s.dupla.indexOf(s.over), w = s.herois[v], fim = w.hp / w.max, G = quedas.filter((q) => q[2]), dele = G.filter((q) => q[1] === v).length, so = (duelo || dur) - desce, virada = quedas.find((q) => !q[2])[1] === v ? 1 : 0; cerco = desce - inicio; // boa batalha: cai guarda dos dois lados, a frente troca de mão e a principal de quem vence também apanha
+  const teto = DEITADO ? 80 : 105, nota = (dur > teto * 0.67 && dur < teto ? 4 : 0) - Math.max(0, dur - teto - 3) * 0.5 + (1 - fim) * 4 + dele * 2.5 + Math.min(trocas, 6) * 0.5 + (ultima / dur) * 3 + Math.min(solta, 6) * 0.5 + Math.min(abates, 20) * 0.1 + (duelo ? 1.5 : 0);
+  return { seed, nota: +nota.toFixed(2), valida: solta > 0 && dele > 0 && cerco > 5 && so > 8 && dur < 118, // só vale batalha em que os dois lados perderam alguma torre, houve especial, a principal não caiu num piscar de olhos e o herói deu trabalho no chão
+    dur: +dur.toFixed(1), vence: CORES[s.over], dupla: s.dupla.map((t) => CORES[t]).join(' x '), lado: v, fim: +fim.toFixed(2), queda1: quedas[0][0], caidas: quedas.length, dele, cerco: +cerco.toFixed(1), so: +so.toFixed(1), duelo: duelo ? +(dur - duelo).toFixed(1) : 0, virada, abates, trocas, ultima: +ultima.toFixed(1), solta };
 }
 function avaliarTorneio(seed, quer = null) { // bom torneio: a vaga só se decide no último duelo, ninguém dispara e a final é apertada
   const s = new SimTorneio(seed), c = { solta: 0, flag: 0, buff: 0, crit: 0, salvou: 0, trava: 0, virada: 0 }, D = [], salvos = new Set(); let golpes = 0, ini = 0, aberta = false, menor = 1, igual = false, final0 = 0;
@@ -144,11 +143,10 @@ export async function sortear(vencedor = null, modo = 'arena', antes = null, ms 
   if (PRONTAS[modo]) { // lutas longas demais para simular na hora: a lista já vem conferida (node prontas.mjs)
     const L = PRONTAS[modo].flatMap((q, c) => (vencedor === null || c === vencedor ? q : [])); for (let k = 0; k < 400; k++) { const seed = L[Math.floor(Math.random() * L.length)]; if (seed !== antes?.seed && aberturaNova(seed, modo, antes)) return seed; }
   }
-  const t0 = performance.now(), negro = modo === 'torneio' && vencedor === null && Math.random() < SORTE; const depe = 1 + Math.floor(Math.random() * 2); let best = null, n = 0; // no torneio surpresa, às vezes quem ganha é o Cavaleiro Negro
+  const t0 = performance.now(), negro = modo === 'torneio' && vencedor === null && Math.random() < SORTE; let best = null, n = 0; // no torneio surpresa, às vezes quem ganha é o Cavaleiro Negro
   while (n < 5000 && (!best || performance.now() - t0 < ms)) {
     const seed = 1 + Math.floor(Math.random() * 1e9); if (!aberturaNova(seed, modo, antes)) continue; if (vencedor !== null && !['arena', 'torres', 'campo', 'torneio'].includes(modo)) { const s = criar(modo, seed); if (!(s.dupla ?? s.par).includes(vencedor)) continue; } // sem a cor pedida nem vale simular
     const l = avaliar(seed, modo, modo === 'torneio' ? (negro ? NEGRO : vencedor) : null); n++; // no torneio, larga logo a luta que não serve
-    if (modo === 'demonios' && l?.vivos !== depe) continue; // metade das lutas acaba com um só de pé, metade com os dois até o fim
     if (l && l.valida !== false && (modo === 'torneio' && vencedor === null ? (l.vence === 'negro') === negro : vencedor === null || l.vence === CORES[vencedor]) && (!best || l.nota > best.nota)) best = l;
     if (['guerra', 'torres', 'campo', 'pontes'].includes(modo) || n % 3 === 0) await cede();
   }

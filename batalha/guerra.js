@@ -12,7 +12,7 @@ export const CLASSES = { // quantos: soma 100
   arco: { quantos: 25, hp: 82, vel: 88, dano: [22, 34], alcance: 600, cad: 2.1, flecha: 0, corpo: 0 },
   mago: { quantos: 15, hp: 78, vel: 80, dano: [30, 46], alcance: 460, cad: 3.6, flecha: 0, corpo: 0 },
 };
-export const GUERRA = { ousados: 0.55, frente: 12, espera: 2.3, golpe: 0.16, raio: 74, moral: 1.8, pressa: 24, apressa: 0.045 }; // moral: quanto o lado em desvantagem bate mais forte
+export const GUERRA = { ousados: 0.55, frente: 12, espera: 2.3, golpe: 0.16, raio: 74, moral: 1.8, get pressa() { return DEITADO ? 24 : 50; }, apressa: 0.045, get folego() { return DEITADO ? 1 : 2.5; } }; // moral: quanto o lado em desvantagem bate mais forte; folego: em pé a guerra é uma só e dura mais, então todo mundo aguenta mais
 
 // Cada formação devolve [classe, x, profundidade]: x a partir do centro, profundidade a partir da linha de frente.
 const fila = (c, n, d, larg, f = () => 0) => Array.from({ length: n }, (_, i) => { const x = n > 1 ? (i / (n - 1) - 0.5) * larg : 0; return [c, x, d + f(x)]; });
@@ -38,9 +38,9 @@ export class SimGuerra extends Sim {
     this.modo = 'guerra'; this.dupla = [this.lugar[0], this.lugar[1]]; this.warriors = []; this.squires = []; this.kills = [0, 0, 0, 0]; this.tiros = []; this.rival = null;
     const nomes = Object.keys(FORMACOES); this.formacao = nomes[Math.floor(this.r() * nomes.length)]; const meio = ARENA.y + ARENA.h / 2 + 20, lugares = FORMACOES[this.formacao]();
     this.exercitos = this.dupla.map((team, lado) => { // lado 0 em cima (ou à esquerda, deitado), 1 embaixo (à direita): mesma formação, espelhada
-      const dir = lado ? -1 : 1; return lugares.map(([classe, x, d], i) => ({ i, team, lado, dir, classe, ...(DEITADO ? { x: W / 2 - dir * (200 + d * 1.6), y: meio + 10 + x * 0.71 } : { x: W / 2 + x, y: meio - dir * (185 + d) }), vx: 0, vy: 0, hp: CLASSES[classe].hp, cd: this.rand(0, 1) * CLASSES[classe].cad, st: 0, state: 'anda', alvo: null, re: this.r() * 0.4, face: DEITADO ? dir : x <= 0 ? 1 : -1, walk: this.r() * 6, hurt: 0, vivo: true, gana: this.rand(0.9, 1.1), ousado: classe !== 'escudo' && this.r() < GUERRA.ousados }));
+      const dir = lado ? -1 : 1; return lugares.map(([classe, x, d], i) => ({ i, team, lado, dir, classe, ...(DEITADO ? { x: W / 2 - dir * (200 + d * 1.6), y: meio + 10 + x * 0.71 } : { x: W / 2 + x, y: meio - dir * (185 + d) }), vx: 0, vy: 0, hp: CLASSES[classe].hp * GUERRA.folego, cd: this.rand(0, 1) * CLASSES[classe].cad, st: 0, state: 'anda', alvo: null, re: this.r() * 0.4, face: DEITADO ? dir : x <= 0 ? 1 : -1, walk: this.r() * 6, hurt: 0, vivo: true, gana: this.rand(0.9, 1.1), ousado: classe !== 'escudo' && this.r() < GUERRA.ousados }));
     });
-    this.herois = this.exercitos.map((E) => Object.assign(E[0], { alive: true, max: CLASSES.heroi.hp, poder: 0, aim: 0, esc: CLASSES.heroi.esc, ousado: false, gana: 1 }));
+    this.herois = this.exercitos.map((E) => Object.assign(E[0], { alive: true, max: CLASSES.heroi.hp * GUERRA.folego, poder: 0, aim: 0, esc: CLASSES.heroi.esc, ousado: false, gana: 1 }));
     this.soldados = lugares.flatMap((_, i) => [this.exercitos[0][i], this.exercitos[1][i]]); this.vivos = [100, 100]; this.cont = this.dupla.map(() => Object.fromEntries(Object.entries(CLASSES).map(([k, c]) => [k, c.quantos]))); this.contato = 0; this.marcos = [[50, 25, 10], [50, 25, 10]];
     this.t = -ABERTURA.guerra.dura; provocar(this, 'guerra', seed);
     for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) this.cells[r * COLS + c] = this.dupla[(DEITADO ? ARENA.x + (c + 0.5) * CELL < W / 2 : ARENA.y + (r + 0.5) * CELL < meio) ? 0 : 1];

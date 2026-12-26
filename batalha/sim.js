@@ -26,6 +26,7 @@ export const RULES = {
   squireSpeed: 350, squireCarrySpeed: 285,
   troca: [4.5, 6.5], // com os quatro vivos, os rivais trocam a cada tantos segundos
   suddenDeath: 26, // a partir daqui o dano cresce, para a luta não arrastar
+  longa: { dano: 0.56, decide: 56 }, // no vídeo em pé, que é uma luta só, ela dura mais: cada golpe tira menos e a pressa chega mais tarde. Nos rounds do vídeo deitado vale o de cima
 };
 
 export function rng(seed) {
@@ -76,7 +77,7 @@ export class Sim {
   }
   lugares() { const L = [0, 1, 2, 3]; for (let i = 3; i > 0; i--) { const j = Math.floor(this.r() * (i + 1)); [L[i], L[j]] = [L[j], L[i]]; } return L; }
   aliado(a, b) { return a.team === b.team; } // no modo de duplas, os parceiros também são aliados
-  dano(w, o, d) { return d; }
+  dano(w, o, d) { return d * this.peso; }
   // ganchos do torneio: alcance de cada um, quem não cai com qualquer golpe, distância entre os corpos e há quanto tempo a luta se arrasta
   alcance(w) { return w.big > 0 ? RULES.bigReach : RULES.reach; }
   aguenta(o, crit) { return false; }
@@ -85,7 +86,8 @@ export class Sim {
   senhor(s) { return this.warriors[s.team]; } // para quem o escudeiro leva o que pega
   cruza(w, o, x, y) { return false; } // arma contra arma pode virar medição de forças
   salva(o, w, dmg) { return false; } // o escudeiro pode se jogar na frente do golpe fatal
-  demora() { return Math.max(0, this.t - RULES.suddenDeath); }
+  demora() { return Math.max(0, this.t - (DEITADO ? RULES.suddenDeath : RULES.longa.decide)); }
+  get peso() { return DEITADO ? 1 : RULES.longa.dano; } // quanto cada golpe tira
   // sorteia quem enfrenta quem, sempre diferente das duplas de antes
   duplas() {
     const op = [[1, 0, 3, 2], [2, 3, 0, 1], [3, 2, 1, 0]].filter((p) => !this.rival || p[0] !== this.rival[0]);

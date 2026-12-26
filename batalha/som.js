@@ -106,6 +106,10 @@ export function compor(roteiro, fps, trilha = null, ef = trilha?.efeitos) {
       case 'solta': if (cor(e.team) > 3) { put(fx, t, b.especial[3], 0.8, x); put(fx, t, b.d1, 1.1, x); put(fx, t, b.ronco, 0.9, x); break; } if (G) { put(fx, t, b.especial[cor(e.team)], 1.15, x); put(fx, t, b.d1, 0.8, x); break; } put(fx, t, b.d1, 1.05, x); put(fx, t, b.d2, 0.5, x); put(fx, t, b.especial[cor(e.team)], 0.8, x); break;
       case 'faltam': if (e.n > 5) put(fx, t, b.gongo, 0.5); else put(fx, t, b.bip, 0.9); break;
       case 'fala': put(fx, t, b.bolha, 0.16, x); break;
+      case 'acerto': put(fx, t, b.gongo, 0.8); put(fx, t, b.d1, 0.6); break;
+      case 'acertou': put(fx, t, b.d1, 1, x); put(fx, t, pick('crit'), 0.7, x); put(fx, t + 0.15, b.buff, 0.6, x); break;
+      case 'pula': put(fx, t, pick('swing'), 0.7, x); put(fx, t, b.charge, 0.4, x); break;
+      case 'pousa': put(fx, t, b.d1, 1.2, x); put(fx, t, b.d2, 0.6, x); put(fx, t, b.gongo, e.duelo ? 0.8 : 0.5, x); break;
       case 'heroicaiu': if (G) { mortes.push(t); put(fx, t, G.morte, 1.1, x); put(fx, t, b.d1, 0.8); put(fx, t, b.gongo, 0.4); break; } mortes.push(t); put(fx, t, b.d1, 1.2); put(fx, t, b.d2, 0.5); put(fx, t, b.gongo, 0.5); break;
       case 'moedas': if (G) { put(fx, t + 0.6, G.moedas[1], 1, 420); put(fx, t + 1.9, G.moedas[0], 0.9, 680); for (let i = 0; i < 45; i++) put(fx, t + 0.6 + 2.9 * (i / 45) + r() * 0.06, b.moeda[Math.floor(r() * 5)], 0.05 + 0.08 * r(), 140 + 800 * r()); break; } for (let i = 0; i < 90; i++) { const q = t + 0.6 + 2.9 * (i / 90) + r() * 0.06; put(fx, q, b.moeda[Math.floor(r() * 5)], (0.1 + 0.16 * r()) * (i > 70 ? (90 - i) / 20 : 1), 140 + 800 * r()); } break;
       case 'bau': put(fx, t + 0.28, b.knock, 0.9, x); put(fx, t + 0.28, b.tom, 0.5, x); for (let i = 0; i < 12; i++) put(fx, t + 0.5 + i * 0.03, b.moeda[i % 5], 0.22, x); break;
@@ -164,7 +168,7 @@ export function compor(roteiro, fps, trilha = null, ef = trilha?.efeitos) {
       const pat = [1, 0, 0, 0.5, 0, 0, 0.8, 0, 1, 0, 0.5, 0, 0.8, 0, 0.6, 0.6], full = [1, 0.3, 0.5, 0.6, 0.4, 0.3, 0.9, 0.4, 1, 0.4, 0.6, 0.4, 0.9, 0.5, 0.8, 0.8];
     for (let t = 0, i = 0; t < win - 0.05; i++) {
       const escolhendo = cartas.some((c) => t > c && t < c + 3), sala = salas.filter((d) => d <= t).length - 1;
-      const lv = roteiro.modo === 'masmorra' ? (escolhendo ? 0 : Math.min(3, sala)) : roteiro.modo === 'guerra' ? (t < avanco ? 0 : Math.min(3, 1 + (mortes.filter((d) => d <= t).length >> 1))) : roteiro.modo === 'demonios' ? Math.min(3, Math.floor(t / 14)) : roteiro.modo === 'magos' ? Math.min(3, Math.floor(t / 10)) : mortes.filter((d) => d <= t).length, st = 60 / (118 + 12 * lv) / 4, j = i % 16, v = (lv ? full : pat)[j];
+      const lv = roteiro.modo === 'masmorra' ? (escolhendo ? 0 : Math.min(3, sala)) : roteiro.modo === 'guerra' ? (t < avanco ? 0 : Math.min(3, 1 + (mortes.filter((d) => d <= t).length >> 1))) : roteiro.modo === 'demonios' ? Math.min(3, Math.floor(t / 22)) : roteiro.modo === 'magos' ? Math.min(3, Math.floor(t / 10)) : mortes.filter((d) => d <= t).length, st = 60 / (118 + 12 * lv) / 4, j = i % 16, v = (lv ? full : pat)[j];
       if (pat[j] > 0.7) put(mu, t, b.big, 0.6 * pat[j]); else if (v) put(mu, t, b.tom, 0.33 * v, 300 + 480 * (i % 2));
       if (lv >= 2) put(mu, t, b.hat, 0.12);
       if (i % 64 === 0) put(mu, t, horn([73.4, 73.4, 87.3, 65.4][(i / 64) % 4], Math.min(st * 60, Math.max(0.4, win - t))), 0.34);
