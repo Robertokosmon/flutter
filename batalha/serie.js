@@ -1,6 +1,6 @@
 // Vídeo deitado (YouTube): melhor de 3 ou de 5 rounds, sempre com as mesmas duas cores. Quem ganha mais lutas ganha a série.
 // Aqui também fica o Filme, que passa qualquer vídeo quadro a quadro: uma luta só, em pé, ou a série inteira.
-import { FPS } from './sim.js';
+import { FPS, cede } from './sim.js';
 import { View } from './draw.js';
 import { avaliar, criar, roteiro, CORES } from './luta.js';
 import { cartao, apagar } from './placar.js';
@@ -25,7 +25,7 @@ export async function sortearSerie(vencedor, modo, n, antes = null, ms = n * (mo
   do { v = vencedor ?? Math.floor(Math.random() * 4); p = um([0, 1, 2, 3].filter((c) => c !== v)); } while (velha.includes(v) && velha.includes(p)); // nunca a mesma dupla de cores duas vezes seguidas
   const par = Math.random() < 0.5 ? [v, p] : [p, v], boas = { [CORES[v]]: [], [CORES[p]]: [] }, quer = { [CORES[v]]: (n + 1) / 2, [CORES[p]]: perde ?? um(PERDEDOR[n]) }, t0 = performance.now(), total = quer[CORES[v]] + quer[CORES[p]], poucas = (c) => modo === 'guerra' && quer[c] > 0 && performance.now() - t0 < ms * 3 && new Set(boas[c].map((l) => l.formacao)).size < total, falta = () => Object.keys(quer).some((c) => boas[c].length < quer[c] || poucas(c)); // no 100 contra 100, insiste até ter formações diferentes para todos os rounds
  
-  for (let k = 1; k < 3000 && (falta() || performance.now() - t0 < ms); k++) { const l = avaliar(1 + Math.floor(Math.random() * 1e9), modo, par); if (l && l.valida !== false) boas[l.vence].push(l); if (modo === 'guerra' || modo === 'pontes' || k % 3 === 0) await new Promise((r) => setTimeout(r)); }
+  for (let k = 1; k < 3000 && (falta() || performance.now() - t0 < ms); k++) { const l = avaliar(1 + Math.floor(Math.random() * 1e9), modo, par); if (l && l.valida !== false) boas[l.vence].push(l); if (modo === 'guerra' || modo === 'pontes' || k % 3 === 0) await cede(); }
   const usadas = new Set(), tira = (c) => { const L = boas[CORES[c]].sort((a, b) => b.nota - a.nota), i = Math.max(0, L.findIndex((l) => !l.formacao || !usadas.has(l.formacao))), [l] = L.splice(i, 1); usadas.add(l.formacao); return l.seed; }; // no 100 contra 100, cada round tem outra formação
   const ultimo = tira(v), resto = [...Array(quer[CORES[v]] - 1).fill(v), ...Array(quer[CORES[p]]).fill(p)].map(tira); for (let i = resto.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [resto[i], resto[j]] = [resto[j], resto[i]]; }
   return { modo, n, par, seeds: [...resto, ultimo], fala: 1 + Math.floor(Math.random() * 1e6) }; // a melhor luta do campeão fica para o fim

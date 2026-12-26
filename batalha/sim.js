@@ -2,6 +2,7 @@
 import { EXATAS } from './contas.js';
 import { especial, acumula } from './especial.js';
 import { avisar } from './provoca.js';
+export const cede = () => new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); }); // deixa a página respirar; ao contrário do setTimeout, não fica lento com a aba em segundo plano
 export const FPS = 60, CELL = 30;
 // O tamanho do quadro muda com o formato: em pé (TikTok, Reels, Shorts) ou deitado (YouTube). Quem importa sempre lê o valor de agora.
 export let W, H, ARENA, COLS, ROWS, DEITADO;

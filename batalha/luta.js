@@ -1,5 +1,5 @@
 // Tipos de luta e sorteio: simula sem desenhar e dá nota para a emoção.
-import { Sim, RULES, FPS, W, noMundo, conta } from './sim.js';
+import { Sim, RULES, FPS, W, noMundo, conta, cede } from './sim.js';
 import { PRONTAS } from './prontas.js';
 import { SimDemonios } from './demonios.js';
 import { SimMasmorra } from './masmorra.js';
@@ -134,7 +134,7 @@ export async function sortear(vencedor = null, modo = 'arena', antes = null, ms 
     const seed = 1 + Math.floor(Math.random() * 1e9); if (!aberturaNova(seed, modo, antes)) continue; if (vencedor !== null && !['arena', 'demonios', 'torres', 'campo'].includes(modo)) { const s = criar(modo, seed); if (!(s.dupla ?? s.par).includes(vencedor)) continue; } // sem a cor pedida nem vale simular
     const l = avaliar(seed, modo); n++;
     if (l && l.valida !== false && (vencedor === null || l.vence === CORES[vencedor]) && (!best || l.nota > best.nota)) best = l;
-    if (['guerra', 'torres', 'campo', 'pontes'].includes(modo) || n % 3 === 0) await new Promise((r) => setTimeout(r));
+    if (['guerra', 'torres', 'campo', 'pontes'].includes(modo) || n % 3 === 0) await cede();
   }
   return best.seed;
 }
